@@ -132,6 +132,7 @@ class CampaignController extends AbstractController
         }
         $merchantId = $this->resolveMerchantId($merchantIds);
 
+        Db::table('marketing_campaign')->where('id', $campaignId)->lockForUpdate()->first(['id']);
         $campaign = $this->visibleCampaignQuery()->where('c.id', $campaignId)->first($this->columns());
         if (! $campaign) {
             throw new BusinessException(ErrorCode::NOT_FOUND, 'campaign not found');
@@ -151,13 +152,19 @@ class CampaignController extends AbstractController
 
         $status = $action === 'accept' ? self::STATUS_ACCEPTED : self::STATUS_DECLINED;
         $data = [
-            'site_id' => (int) $campaign['site_id'],
+            'site_id' => MerchantContext::siteId(),
             'campaign_id' => $campaignId,
             'merchant_id' => $merchantId,
             'status' => $status,
             // 出资模式在参与时快照,后续平台改活动不影响已确认的结算口径
             'funding_source' => (int) $campaign['funding_source'],
             'funding_rules' => $campaign['funding_rules'] === [] ? null : json_encode($campaign['funding_rules'], JSON_UNESCAPED_UNICODE),
+            'accepted_terms' => $status === self::STATUS_ACCEPTED ? json_encode([
+                'terms' => $campaign['terms'], 'requirements' => $campaign['requirements'],
+                'starts_at' => $campaign['start_time'], 'ends_at' => $campaign['end_time'],
+                'coupon_ids' => $campaign['coupon_ids'], 'funding_source' => $campaign['funding_source'],
+                'funding_rules' => $campaign['funding_rules'],
+            ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : null,
             'responded_at' => date('Y-m-d H:i:s'),
             'remark' => mb_substr($this->strInput('remark'), 0, 500),
         ];
@@ -194,6 +201,10 @@ class CampaignController extends AbstractController
                 'site_id' => MerchantContext::siteId(), 'campaign_id' => $campaignId,
                 'participant_id' => $participant->id, 'merchant_id' => $merchantId,
                 'reason' => $reason, 'requested_by' => MerchantContext::adminId(),
+                'participation_snapshot' => $participant->accepted_terms ?? json_encode([
+                    'funding_source' => (int) $participant->funding_source,
+                    'funding_rules' => $this->jsonDecode($participant->funding_rules),
+                ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ]);
         });
         return Result::success(['id' => (int) $id, 'status' => 0], 'withdrawal pending approval');
@@ -207,7 +218,7 @@ class CampaignController extends AbstractController
      */
     private function visibleCampaignQuery(): mixed
     {
-        $now = date('Y-m-d H:i:s');
+        $now = gmdate('Y-m-d H:i:s');
         $merchantIds = $this->scopeMerchantIds();
         if (($selected = $this->intInput('merchantId')) > 0) {
             if (! in_array($selected, $merchantIds, true)) throw new BusinessException(ErrorCode::NO_DATA_PERMISSION);
@@ -226,7 +237,7 @@ class CampaignController extends AbstractController
                 $q->whereNull('c.start_time')->orWhere('c.start_time', '<=', $now);
             })
             ->where(static function ($q) use ($now) {
-                $q->whereNull('c.end_time')->orWhere('c.end_time', '>=', $now);
+                $q->whereNull('c.end_time')->orWhere('c.end_time', '>', $now);
             })
             ->where(static function ($q) {
                 // 定向邀请:必须有参与行;公开报名:全部可见

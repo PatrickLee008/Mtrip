@@ -72,7 +72,8 @@ const roomOptions = computed(() => props.options.roomTypes.filter((room) => form
 const timezone = computed(() => props.options.policy?.timezone || 'UTC');
 
 function reset(): void {
-  const next = props.detail ? formFromDetail(props.detail) : defaultForm(props.kind);
+  const kind = props.kind === PROMOTION_KIND.longStay ? PROMOTION_KIND.percentage : props.kind;
+  const next = props.detail ? formFromDetail(props.detail) : defaultForm(kind);
   Object.assign(form, next);
   stayRange.value = next.stayStart && next.stayEnd ? [dayjs(next.stayStart), dayjs(next.stayEnd)] : null;
   form.validType = 1;
@@ -127,17 +128,10 @@ watch(() => form.propertyIds.slice(), () => {
 
 function pickKind(kind: number): void {
   if (props.saving) return;
-  const longStay = form.promotionKind === PROMOTION_KIND.longStay && kind !== PROMOTION_KIND.promoCode;
   if (form.promotionKind === kind) return;
-  form.promotionKind = longStay ? PROMOTION_KIND.longStay : kind;
+  form.promotionKind = kind;
   form.discountUnit = kind === PROMOTION_KIND.fixedAmount ? DISCOUNT_UNIT.amount : DISCOUNT_UNIT.percent;
   form.discountValue = kind === PROMOTION_KIND.fixedAmount ? 0 : 20;
-  if (kind === PROMOTION_KIND.longStay && form.minNights < 2) form.minNights = 3;
-}
-
-function pickCondition(longStay: boolean): void {
-  form.promotionKind = longStay ? PROMOTION_KIND.longStay : (isPercentUnit.value ? PROMOTION_KIND.percentage : PROMOTION_KIND.fixedAmount);
-  if (longStay && form.minNights < 2) form.minNights = 3;
 }
 
 function pickUnit(unit: number): void {
@@ -231,13 +225,7 @@ function onKeydown(event: KeyboardEvent): void {
           </div>
         </section>
 
-        <section v-if="form.promotionKind !== PROMOTION_KIND.promoCode" class="form-field">
-          <span class="field-label">{{ t('promotions.drawer.promotionCondition') }}</span>
-          <div class="radio-cards">
-            <button type="button" class="radio-card" :class="{ active: form.promotionKind !== PROMOTION_KIND.longStay }" :aria-pressed="form.promotionKind !== PROMOTION_KIND.longStay" @click="pickCondition(false)">{{ t('promotions.standard') }}</button>
-            <button type="button" class="radio-card" :class="{ active: form.promotionKind === PROMOTION_KIND.longStay }" :aria-pressed="form.promotionKind === PROMOTION_KIND.longStay" @click="pickCondition(true)">{{ t('promotions.kind.4') }}</button>
-          </div>
-        </section>
+        <a v-if="!editing" href="/properties">{{ t('stayProposal.openHotelProfiles') }}</a>
 
         <section class="form-field">
           <span class="field-label">{{ t('promotions.drawer.name') }}</span>

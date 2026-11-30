@@ -83,14 +83,13 @@ await test('tutorial shortcut respects guide permission and support impersonatio
   assert.equal(h.navigations.length, 0);
 });
 
-await test('fixed long stay retains amount when moving between type and condition', () => {
-  const { s } = fixture(); valid(s);
-  s.pickKind(2); s.pickCondition(true); s.form.discountValue = 5000;
-  assert.equal(s.form.promotionKind, 4); assert.equal(s.isPercentUnit.value, false);
-  s.pickCondition(false); assert.equal(s.form.promotionKind, 2);
-  s.pickCondition(true); s.pickKind(1);
-  assert.equal(s.form.promotionKind, 4); assert.equal(s.isPercentUnit.value, true);
-  s.pickKind(3); assert.equal(s.form.promotionKind, 3);
+await test('creating from the Long Stay history filter defaults to an ordinary promotion', () => {
+  const { s } = fixture(drawerCode, { kind: 4 });
+  assert.equal(s.form.promotionKind, 1);
+  s.pickKind(2);
+  assert.equal(s.form.promotionKind, 2); assert.equal(s.isPercentUnit.value, false);
+  s.pickKind(3);
+  assert.equal(s.form.promotionKind, 3);
 });
 await test('changing a date preserves seconds while changing time preserves the date', () => {
   const { s } = fixture(); valid(s); s.endDate.value = '2027-02-02';

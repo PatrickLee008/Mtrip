@@ -158,17 +158,18 @@ INSERT IGNORE INTO `sys_menu` (`id`,`parent_id`,`menu_name`,`menu_name_en`,`perm
 -- ================= 500 促销与活动 =================
 INSERT IGNORE INTO `sys_menu` (`id`,`parent_id`,`menu_name`,`menu_name_en`,`i18n_key`,`perm_key`,`menu_type`,`route_path`,`component`,`icon`,`sort`) VALUES
 (501,500,'活动','Campaigns','','marketing:campaign:list',2,'/marketing/campaign','cops/campaign/index','',1),
-(502,500,'商户促销','Promotions','','marketing:activity:list',2,'/marketing/promotions','cops/campaign/index','',2),
+(502,500,'促销','Promotions','menu.marketingPromotions','marketing:activity:list',2,'/marketing/promotions','marketing/promotions/index','',2),
 (503,500,'代金券','Vouchers','','marketing:voucher:list',2,'/marketing/vouchers','marketing/vouchers/index','',3),
 (504,500,'促销码','Promotion Codes','','marketing:promocode:list',2,'/marketing/codes','marketing/codes/index','',4),
 (505,500,'新客奖励','Welcome Rewards','','marketing:welcome:list',2,'/marketing/welcome','marketing/welcome/index','',5),
-(506,500,'活动分析','Campaign Analytics','','marketing:campaign:list',2,'/marketing/analytics','stats/dashboard/index','',6),
+(506,500,'活动分析','Campaign Analytics','menu.marketingAnalytics','marketing:campaign:list',2,'/marketing/analytics','marketing/analytics/index','',6),
 (507,500,'优惠券','Coupons','menu.marketingCoupon','marketing:coupon:list',2,'/marketing/coupon','marketing/coupon/index','',7),
 (508,500,'长住梯度','Long-Stay Tiers','','marketing:longstay:list',2,'/cops/longstay','cops/longstay/index','',8);
 INSERT IGNORE INTO `sys_menu` (`id`,`parent_id`,`menu_name`,`menu_name_en`,`perm_key`,`menu_type`,`sort`) VALUES
 (50101,501,'保存活动','Save','marketing:campaign:save',3,1),
 (50102,501,'删除活动','Delete','marketing:campaign:delete',3,2),
 (50103,501,'审核活动撤回','Review Campaign Withdrawal','marketing:campaign:withdrawal-review',3,3),
+(50104,501,'审批平台活动资金','Review Platform Campaign Funding','marketing:campaign:funding-review',3,4),
 (50301,503,'保存代金券','Save Voucher','marketing:voucher:save',3,1),
 (50401,504,'保存促销码','Save Code','marketing:promocode:save',3,1),
 (50501,505,'保存新客奖励','Save Welcome','marketing:welcome:save',3,1),

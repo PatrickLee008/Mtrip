@@ -4,6 +4,7 @@ import { supportZh } from './support';
  */
 export default {
   stayProposal: {
+    openHotelProfiles: "前往酒店档案提交长住建议",
     title: "长住申请",
     submit: "提交建议",
     revise: "修改后提交",

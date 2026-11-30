@@ -107,8 +107,6 @@ export default function PromotionsScreen() {
           fetchAvailableCoupons({ page: 1, pageSize: 50 }),
           fetchMyCoupons(myType, { page: 1, pageSize: 50 }),
         ]);
-        // 全部展示中活动交给页签按类型筛选;曝光仍按默认展示的那一场(排序最前)报
-        const banner = liveCampaigns[0] ?? null;
         setCampaigns(liveCampaigns);
         setAvailable(availablePage.list);
         setMine(minePage.list);
@@ -116,7 +114,6 @@ export default function PromotionsScreen() {
         const items: ImpressionItem[] = availablePage.list
           .filter((item) => Number(item.coupon_id) > 0)
           .map((item) => ({ couponId: Number(item.coupon_id), source: 'app_list' }));
-        if (banner) items.push({ campaignId: Number(banner.id), source: 'campaign_page' });
         if (items.length > 0) void reportImpressions(items).catch(() => undefined);
       } catch {
         // request.ts 已经统一 Toast 过一次,这里只负责把页面退回空态

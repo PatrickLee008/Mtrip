@@ -36,3 +36,6 @@ export function apiWelcomeSave(data: Record<string, unknown>): Promise<{ id: num
 export function apiWelcomeDelete(id: number): Promise<null> {
   return post('/admin/marketing/welcome/delete', { id });
 }
+export function apiWelcomeGrants(params: Record<string, unknown>): Promise<PageData<Row>> {
+  return get('/admin/marketing/welcome/grants', params);
+}

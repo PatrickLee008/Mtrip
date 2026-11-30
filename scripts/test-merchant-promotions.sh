@@ -34,14 +34,37 @@ done
 sed "s/mtrip_business/$TEST_DB/g" "$REPO_ROOT/database/migrations/V20261117100000__merchant-commercial-settings.sql" | mysql_exec >/dev/null
 sed -e "s/mtrip_m12_s1_test/$TEST_DB/g" -e 's/SCAN_CACHEABLE=true/SCAN_CACHEABLE=false/' \
   "$REPO_ROOT/backend/shared/tests/integration/M12Bootstrap.php" > "$TEST_FILES/M12Bootstrap.php"
-cp "$REPO_ROOT/backend/services/marketing-service/test/merchant-promotions.php" "$TEST_FILES/merchant-promotions.php"
+MARKETING_TEST="${1:-merchant-promotions}"
+case "$MARKETING_TEST" in
+  merchant-promotions|m14-campaign-controls) ;;
+  *) echo "Unknown marketing test: $MARKETING_TEST" >&2; exit 1 ;;
+esac
+for pass in 1 2; do
+  for migration in "$REPO_ROOT"/database/migrations/V2026113009*.sql; do
+    sed -e "s/\`mtrip_business\`/\`$TEST_DB\`/g" -e "s/\`mtrip_system\`/\`$TEST_DB\`/g" "$migration" | mysql_exec >/dev/null
+  done
+done
+cp "$REPO_ROOT/backend/services/marketing-service/test/$MARKETING_TEST.php" "$TEST_FILES/$MARKETING_TEST.php"
 cp "$REPO_ROOT/backend/services/order-service/test/merchant-promotion-entitlements.php" "$TEST_FILES/merchant-promotion-entitlements.php"
 # A separate container keeps DI scan caches independent from the running service.
 docker run --rm --network mtrip_default --volumes-from "$SERVICE_CONTAINER:ro" \
   -v "$TEST_FILES:/tests:ro" -e DB_HOST=mysql -e DB_PASSWORD \
   -e DB_BUSINESS_DATABASE="$TEST_DB" -e DB_SYSTEM_DATABASE="$TEST_DB" \
-  --entrypoint php mtrip-marketing-service /tests/merchant-promotions.php
+  --entrypoint php mtrip-marketing-service "/tests/$MARKETING_TEST.php"
 
+if [ "$MARKETING_TEST" = m14-campaign-controls ]; then
+  cp "$REPO_ROOT/backend/services/finance-service/test/m14-subsidy-report.php" "$TEST_FILES/m14-subsidy-report.php"
+  docker run --rm --network mtrip_default --volumes-from mtrip-finance-service-1:ro \
+    -v "$TEST_FILES:/tests:ro" -e DB_HOST=mysql -e DB_PASSWORD \
+    -e DB_BUSINESS_DATABASE="$TEST_DB" -e DB_SYSTEM_DATABASE="$TEST_DB" \
+    --entrypoint php mtrip-finance-service /tests/m14-subsidy-report.php
+  cp "$REPO_ROOT/backend/services/order-service/test/m14-promotion-redemptions.php" "$TEST_FILES/m14-promotion-redemptions.php"
+  docker run --rm --network mtrip_default --volumes-from mtrip-order-service-1:ro \
+    -v "$TEST_FILES:/tests:ro" -e DB_HOST=mysql -e DB_PASSWORD \
+    -e DB_BUSINESS_DATABASE="$TEST_DB" -e DB_SYSTEM_DATABASE="$TEST_DB" \
+    --entrypoint php mtrip-order-service /tests/m14-promotion-redemptions.php
+  exit 0
+fi
 docker run --rm --network mtrip_default --volumes-from mtrip-order-service-1:ro \
   -v "$TEST_FILES:/tests:ro" -e DB_HOST=mysql -e DB_PASSWORD \
   -e DB_BUSINESS_DATABASE="$TEST_DB" -e DB_SYSTEM_DATABASE="$TEST_DB" \

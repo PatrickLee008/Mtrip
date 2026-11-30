@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Controller\AbstractController;
+use App\Service\CampaignFunding;
 
 use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Annotation\Permission;
@@ -27,11 +28,30 @@ class CouponController extends AbstractController
     {
         [$page, $pageSize] = $this->pageParams();
         $query = Db::table('marketing_coupon');
-        if ($this->intInput('merchantOwned') === 1) {
+        $monitor = $this->intInput('merchantOwned') === 1;
+        $lifecycle = "CASE WHEN deleted_at IS NOT NULL THEN 'archived' WHEN status = 3 THEN 'ended'
+            WHEN status <> 1 THEN 'disabled' WHEN valid_end < UTC_TIMESTAMP() THEN 'expired'
+            WHEN valid_start > UTC_TIMESTAMP() THEN 'scheduled' ELSE 'active' END";
+        if ($monitor) {
             $query->where('created_by_merchant_admin', '>', 0);
             if (($merchant = $this->intInput('merchantId')) > 0) $query->where('merchant_id', $merchant);
             if (($property = $this->intInput('propertyId')) > 0) {
                 $query->whereRaw('JSON_CONTAINS(property_ids, ?)', [json_encode($property)]);
+            }
+            if (($kind = $this->intInput('promotionKind')) > 0) {
+                $query->where('promotion_kind', $kind);
+            }
+            if (($enabled = $this->input('enabled')) !== null && $enabled !== '') {
+                $query->whereNull('deleted_at')->where('status', (int) $enabled === 1 ? '=' : '!=', 1);
+            }
+            if (($phase = $this->strInput('lifecycle')) !== '') {
+                $query->whereRaw("($lifecycle) = ?", [$phase]);
+            }
+            if (($from = $this->strInput('validFrom')) !== '') {
+                $query->where('valid_end', '>=', $from);
+            }
+            if (($to = $this->strInput('validTo')) !== '') {
+                $query->where('valid_start', '<=', $to);
             }
         } else {
             $query->where('created_by_merchant_admin', 0)->whereNull('deleted_at');
@@ -48,6 +68,9 @@ class CouponController extends AbstractController
             $query->where('status', (int) $status);
         }
         $total = (clone $query)->count();
+        if ($monitor) {
+            $query->selectRaw("*, ($lifecycle) AS lifecycle");
+        }
         $list = $query->orderByDesc('id')->forPage($page, $pageSize)->get()
             ->map(function ($row) {
                 $row = (array) $row;
@@ -100,8 +123,11 @@ class CouponController extends AbstractController
         $status = (int) $coupon['status'];
         if ($status === 0) {
             $data = $this->validatedPayload((int) $coupon['site_id']);
-            CouponVersion::change((int) $coupon['id'], 'edit', 'admin', AdminContext::adminId(), static function () use ($coupon, $data) {
-                Db::table('marketing_coupon')->where('id', $coupon['id'])->update($data);
+            CouponVersion::change((int) $coupon['id'], 'edit', 'admin', AdminContext::adminId(), static function (array $row) use ($data) {
+                if ((int) $row['status'] !== 0) {
+                    throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Only draft coupons allow changes to their terms.');
+                }
+                Db::table('marketing_coupon')->where('id', $row['id'])->update($data);
             });
             return Result::success(null, '优惠券已更新');
         }
@@ -114,7 +140,16 @@ class CouponController extends AbstractController
             if ($totalCount !== 0 && $totalCount < (int) $coupon['received_count']) {
                 throw new BusinessException(ErrorCode::PARAM_ERROR, '发行总量不得低于已领取数量');
             }
-            Db::table('marketing_coupon')->where('id', $coupon['id'])->update(['total_count' => $totalCount]);
+            Db::transaction(function () use ($coupon, $totalCount) {
+                $row = $this->findScoped((int) $coupon['id'], lock: true);
+                if ((int) $row['status'] !== 1 || ($totalCount > 0 && $totalCount < (int) $row['received_count'])) {
+                    throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Coupon availability changed. Reload and try again.');
+                }
+                if ($totalCount !== (int) $row['total_count'] && CampaignFunding::requiresApproval($row, 'coupon')) {
+                    throw new BusinessException(ErrorCode::DATA_CONFLICT, 'The issuance limit is part of the approved funding terms.');
+                }
+                Db::table('marketing_coupon')->where('id', $row['id'])->update(['total_count' => $totalCount]);
+            });
             return Result::success(null, '发行总量已调整');
         }
         throw new BusinessException(ErrorCode::DATA_CONFLICT, '已停发/已结束优惠券不可编辑');
@@ -124,11 +159,14 @@ class CouponController extends AbstractController
     #[Permission('marketing:coupon:edit')]
     public function publish(): array
     {
-        $coupon = $this->findScoped($this->requireId());
-        if ((int) $coupon['status'] !== 0) {
-            throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅未开始优惠券可发布');
-        }
-        Db::table('marketing_coupon')->where('id', $coupon['id'])->update(['status' => 1]);
+        Db::transaction(function () {
+            $coupon = $this->findScoped($this->requireId(), lock: true);
+            if ((int) $coupon['status'] !== 0) {
+                throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅未开始优惠券可发布');
+            }
+            CampaignFunding::assertApproved($coupon, 'coupon');
+            Db::table('marketing_coupon')->where('id', $coupon['id'])->update(['status' => 1]);
+        });
         return Result::success(null, '优惠券已发布');
     }
 
@@ -136,14 +174,19 @@ class CouponController extends AbstractController
     #[Permission('marketing:coupon:stop')]
     public function toggleStatus(): array
     {
-        $coupon = $this->findScoped($this->requireId());
-        $status = (int) $coupon['status'];
-        if (! in_array($status, [1, 2], true)) {
-            throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅进行中/已停发优惠券可切换');
-        }
-        $target = $status === 1 ? 2 : 1;
-        Db::table('marketing_coupon')->where('id', $coupon['id'])->update(['status' => $target]);
-        return Result::success(['status' => $target], $target === 2 ? '优惠券已停发' : '优惠券已恢复发放');
+        return Db::transaction(function (): array {
+            $coupon = $this->findScoped($this->requireId(), lock: true);
+            $status = (int) $coupon['status'];
+            if (! in_array($status, [1, 2], true)) {
+                throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅进行中/已停发优惠券可切换');
+            }
+            $target = $status === 1 ? 2 : 1;
+            if ($target === 1) {
+                CampaignFunding::assertApproved($coupon, 'coupon');
+            }
+            Db::table('marketing_coupon')->where('id', $coupon['id'])->update(['status' => $target]);
+            return Result::success(['status' => $target], $target === 2 ? '优惠券已停发' : '优惠券已恢复发放');
+        });
     }
 
     /** 结束:1/2 → 3已结束(不可逆) */
@@ -239,6 +282,7 @@ class CouponController extends AbstractController
             'max_discount' => round($this->floatInput('maxDiscount'), 2),
             'funding_source' => in_array($this->intInput('fundingSource', 1), [1, 2, 3, 4], true) ? $this->intInput('fundingSource', 1) : 1,
             'funding_rules' => is_array($fr = $this->input('fundingRules')) ? json_encode($fr, JSON_UNESCAPED_UNICODE) : null,
+            'stackable' => $this->intInput('stackable') === 1 ? 1 : 0,
             'goods_scope' => $goodsScope,
             'goods_ids' => $goodsIds === [] ? null : json_encode($goodsIds),
             'property_ids' => $propertyIds === [] ? null : json_encode($propertyIds),
@@ -295,9 +339,10 @@ class CouponController extends AbstractController
     }
 
     /** 取优惠券并校验站点数据权限 */
-    private function findScoped(int $id, bool $readOnly = false): array
+    private function findScoped(int $id, bool $readOnly = false, bool $lock = false): array
     {
-        $coupon = Db::table('marketing_coupon')->where('id', $id)->when(! $readOnly, static fn ($q) => $q->whereNull('deleted_at'))->first();
+        $query = Db::table('marketing_coupon')->where('id', $id)->when(! $readOnly, static fn ($q) => $q->whereNull('deleted_at'));
+        $coupon = ($lock ? $query->lockForUpdate() : $query)->first();
         if (! $coupon) {
             throw new BusinessException(ErrorCode::NOT_FOUND, '优惠券不存在');
         }

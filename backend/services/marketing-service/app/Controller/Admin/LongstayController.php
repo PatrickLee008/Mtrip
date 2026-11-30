@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Controller\AbstractController;
+use App\Service\CampaignFunding;
 
 use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Annotation\Permission;
@@ -27,7 +28,11 @@ class LongstayController extends AbstractController
         $this->applySiteScope($query);
         $total = (clone $query)->count();
         $list = $query->orderBy('min_nights')->orderBy('id')->forPage($page, $pageSize)
-            ->get()->map(static fn ($row) => (array) $row)->all();
+            ->get()->map(static function ($row): array {
+                $tier = (array) $row;
+                $tier['room_type_ids'] = LongStayOffer::roomTypes($tier);
+                return $tier;
+            })->all();
         return Result::page($list, $total, $page, $pageSize);
     }
 
@@ -67,6 +72,16 @@ class LongstayController extends AbstractController
             ->where('id', $propertyId)->where('business_type', 'hotel')->whereNull('deleted_at')->exists())) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, '请选择该站点内的酒店');
         }
+        $roomIds = $this->input('roomTypeIds', LongStayOffer::roomTypes((array) $row));
+        if (! is_array($roomIds)) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, 'Select applicable room types.');
+        }
+        $roomIds = array_values(array_unique(array_map('intval', $roomIds)));
+        sort($roomIds);
+        if ($roomIds !== [] && Db::table('hotel_room_type')->where('property_id', $propertyId)->where('site_id', $siteId)
+            ->whereNull('deleted_at')->whereIn('id', $roomIds)->count() !== count($roomIds)) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, 'Select room types from the configured hotel.');
+        }
         $startsAt = $this->parseSchedule('startsAt', $row->starts_at ?? null);
         $endsAt = $this->parseSchedule('endsAt', $row->ends_at ?? null);
         if ($startsAt !== null && $endsAt !== null && $startsAt >= $endsAt) {
@@ -77,7 +92,8 @@ class LongstayController extends AbstractController
         if (! in_array($source, ['platform', 'merchant'], true) || $platformShare < 0 || $platformShare > 100) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, 'Invalid Long Stay source or funding share');
         }
-        $data += ['property_id' => $propertyId, 'starts_at' => $startsAt, 'ends_at' => $endsAt,
+        $data += ['property_id' => $propertyId, 'room_type_ids' => $roomIds === [] ? null : json_encode($roomIds, JSON_THROW_ON_ERROR),
+            'starts_at' => $startsAt, 'ends_at' => $endsAt,
             'priority' => $this->intInput('priority', (int) ($row->priority ?? 0)),
             'coupon_stackable' => 1, 'max_nights' => $maxNights, 'offer_source' => $source, 'platform_funding_pct' => round($platformShare, 2)];
         return Db::transaction(function () use ($data, $siteId, $propertyId, $id, $endsAt, $startsAt, $source, $minNights, $maxNights, $status) {
@@ -87,6 +103,8 @@ class LongstayController extends AbstractController
                 throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Approve the hotel proposal before configuring its merchant rate');
             }
             if ($status === 1) {
+                $candidate = ['id' => $id, 'site_id' => $siteId] + $data;
+                CampaignFunding::assertApproved($candidate, 'longstay');
                 $conflict = LongStayOffer::conflictingTier($siteId, $propertyId, $source, $minNights, $maxNights, $startsAt, $endsAt, $id);
                 if ($conflict) throw new BusinessException(ErrorCode::DATA_CONFLICT, "Conflicting Long Stay tier #{$conflict}");
             }

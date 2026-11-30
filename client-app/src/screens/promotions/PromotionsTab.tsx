@@ -13,7 +13,7 @@
  *   未登录(接口挂 UserAuthMiddleware,调了必 401)才回落 promoSections.ts 的设计稿示例券。
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -26,6 +26,7 @@ import { fonts } from '@/config/typography';
 import type { CouponCardModel } from '@/screens/promotions/couponFormat';
 import { TERMS_KEYS } from '@/screens/promotions/promoSections';
 import type { CampaignItem } from '@/types/models';
+import { reportImpressions } from '@/api/marketing';
 
 export interface PromotionsTabProps {
   loading: boolean;
@@ -55,6 +56,20 @@ export default function PromotionsTab({
 
   const filtered = type === 'all' ? campaigns : campaigns.filter((c) => Number(c.campaign_type) === type);
   const campaign = filtered.find((c) => c.id === selectedId) ?? filtered[0] ?? null;
+  const seen = useRef(new Set<number>());
+  const campaignId = Number(campaign?.id ?? 0);
+  useEffect(() => {
+    if (!isLogin || !campaignId || seen.current.has(campaignId)) return;
+    seen.current.add(campaignId);
+    void reportImpressions([{ campaignId, source: 'campaign_page' }]).catch(() => undefined);
+  }, [isLogin, campaignId]);
+
+  function selectCampaign(id: number): void {
+    if (id !== campaignId) {
+      void reportImpressions([{ campaignId: id, source: 'campaign_page', event: 'click' }]).catch(() => undefined);
+    }
+    setSelectedId(id);
+  }
   /** 选了具体类型却没有活动:不回落设计稿示例横幅,直接提示该类暂无活动 */
   const typeEmpty = type !== 'all' && filtered.length === 0;
 
@@ -92,7 +107,7 @@ export default function PromotionsTab({
                 <Pressable
                   key={c.id}
                   style={[styles.pick, campaign?.id === c.id && styles.pickActive]}
-                  onPress={() => setSelectedId(c.id)}
+                  onPress={() => selectCampaign(Number(c.id))}
                 >
                   <Text style={[styles.pickText, campaign?.id === c.id && styles.pickTextActive]} numberOfLines={1}>
                     {c.title}

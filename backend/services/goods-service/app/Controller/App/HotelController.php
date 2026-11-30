@@ -203,13 +203,15 @@ final class HotelController extends AbstractController
         $checkOut = $this->strInput('checkOut');
         $valid = self::isDate($checkIn) && self::isDate($checkOut) && $checkOut > $checkIn;
         $nights = $valid ? (int) round((strtotime($checkOut) - strtotime($checkIn)) / 86400) : 0;
+        $tiers = $nights > LongStayOffer::ORDINARY_NIGHTS ? LongStayOffer::activeTiers($siteId, [$propertyId]) : [];
         $eligible = $valid && ($nights <= LongStayOffer::ORDINARY_NIGHTS
-            || LongStayOffer::tier(LongStayOffer::activeTiers($siteId, [$propertyId]), $propertyId, $nights));
+            || LongStayOffer::tier($tiers, $propertyId, $nights));
         $citizen = $this->intInput('citizen') === 1;
         $stocks = $eligible ? self::stockMap($siteId, [$propertyId], $checkIn, self::shiftDate($checkOut, -1)) : null;
-        return array_map(static function (array $room) use ($valid, $stocks, $checkIn, $nights, $citizen): array {
+        return array_map(static function (array $room) use ($valid, $stocks, $checkIn, $nights, $citizen, $tiers, $propertyId): array {
             if ($valid) $room['available'] = 0;
-            if ($stocks !== null) {
+            if ($stocks !== null && ($nights <= LongStayOffer::ORDINARY_NIGHTS
+                || LongStayOffer::tier($tiers, $propertyId, $nights, (int) $room['id']))) {
                 $room['available'] = self::minAvailable($room, $stocks, $checkIn, $nights);
                 $total = 0.0;
                 for ($i = 0; $i < $nights; $i++) {
@@ -258,18 +260,20 @@ final class HotelController extends AbstractController
 
         $result = [];
         foreach ($rows as $row) {
-            $tier = LongStayOffer::tier($tiers, (int) $row['property_id'], $nights);
-            if ($nights > LongStayOffer::ORDINARY_NIGHTS && $tier === null) continue;
+            $propertyId = (int) $row['property_id'];
+            if ($nights > LongStayOffer::ORDINARY_NIGHTS && ! LongStayOffer::tier($tiers, $propertyId, $nights)) continue;
             foreach ($offsets as $offset) {
                 $start = self::shiftDate($checkIn, $offset);
                 $available = false;
                 $offer = null;
-                foreach ($byProperty[(int) $row['property_id']] ?? [] as $room) {
+                foreach ($byProperty[$propertyId] ?? [] as $room) {
+                    $tier = LongStayOffer::tier($tiers, $propertyId, $nights, (int) $room['id']);
+                    if ($nights > LongStayOffer::ORDINARY_NIGHTS && $tier === null) continue;
                     if (self::minAvailable($room, $stocks, $start, $nights) < $roomCount) continue;
                     if ($adults > (int) $room['max_adults'] * $roomCount || $children > (int) $room['max_children'] * $roomCount
                         || $adults + $children > (int) $room['max_guests'] * $roomCount) continue;
                     $available = true;
-                    if ($tier === null) break;
+                    if ($tier === null) continue;
                     $original = 0.0;
                     for ($night = 0; $night < $nights; ++$night) {
                         $date = self::shiftDate($start, $night);
@@ -407,6 +411,7 @@ final class HotelController extends AbstractController
         $detail['longStay'] = $this->availableRows($siteId, [$summary])[0]['longStay'] ?? null;
         $detail['longStayTiers'] = array_values(array_map(static fn ($tier) => [
             'minNights' => (int) $tier['min_nights'], 'maxNights' => (int) $tier['max_nights'], 'rate' => (float) $tier['discount_rate'],
+            'roomTypeIds' => LongStayOffer::roomTypes($tier),
         ], LongStayOffer::activeTiers($siteId, [$propertyId])));
         /* 附加服务:只下发已发布配置里启用的项(Enhance Your Stay),计价规则见 shared HotelAddons */
         $detail['addons'] = HotelAddons::enabled($property['addons'] ?? null);

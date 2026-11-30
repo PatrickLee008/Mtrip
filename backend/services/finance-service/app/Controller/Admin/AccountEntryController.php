@@ -15,6 +15,13 @@ use Mtrip\Shared\Support\Result;
  */
 class AccountEntryController extends AbstractController
 {
+    // 与逐单到店结算一致：已退房且无成功退款时才把补贴计入应结金额。
+    private const COMPLETED_SUBSIDY = '(CASE WHEN COALESCE(refunds.refund_amount,0) = 0 AND EXISTS (
+        SELECT 1 FROM order_main o WHERE o.id = finance_account_entry.order_id AND o.pay_at_hotel = 1 AND o.booking_status = 4
+    ) THEN mtrip_pays + partner_pays ELSE 0 END)';
+    private const NET_MERCHANT = 'merchant_settlement - COALESCE(refunds.refund_hotel_deposit,0) - COALESCE(refunds.refund_addon,0) + ' . self::COMPLETED_SUBSIDY;
+    private const NET_PLATFORM = 'platform_revenue - COALESCE(refunds.refund_hotel_commission,0) - COALESCE(refunds.refund_transaction_fee,0) - ' . self::COMPLETED_SUBSIDY;
+
     /** 分账明细:筛选 merchantId / 日期 */
     public function index(): array
     {
@@ -29,8 +36,8 @@ class AccountEntryController extends AbstractController
                 Db::raw('COALESCE(refunds.refund_hotel_deposit,0) AS refunded_deposit'),
                 Db::raw('COALESCE(refunds.refund_transaction_fee,0) AS refunded_transaction_fee'),
                 Db::raw('COALESCE(refunds.refund_addon,0) AS refunded_addon'),
-                Db::raw('merchant_settlement - COALESCE(refunds.refund_hotel_deposit,0) - COALESCE(refunds.refund_addon,0) AS net_merchant_settlement'),
-                Db::raw('platform_revenue - COALESCE(refunds.refund_hotel_commission,0) - COALESCE(refunds.refund_transaction_fee,0) AS net_platform_revenue'),
+                Db::raw(self::NET_MERCHANT . ' AS net_merchant_settlement'),
+                Db::raw(self::NET_PLATFORM . ' AS net_platform_revenue'),
             ])->map(static fn ($row) => (array) $row)->all();
         return Result::page($list, $total, $page, $pageSize);
     }
@@ -52,8 +59,8 @@ class AccountEntryController extends AbstractController
             Db::raw('COALESCE(SUM(refunds.refund_hotel_deposit),0) as refunded_deposit'),
             Db::raw('COALESCE(SUM(refunds.refund_transaction_fee),0) as refunded_transaction_fee'),
             Db::raw('COALESCE(SUM(refunds.refund_addon),0) as refunded_addon'),
-            Db::raw('COALESCE(SUM(merchant_settlement - COALESCE(refunds.refund_hotel_deposit,0) - COALESCE(refunds.refund_addon,0)),0) as net_merchant_settlement'),
-            Db::raw('COALESCE(SUM(platform_revenue - COALESCE(refunds.refund_hotel_commission,0) - COALESCE(refunds.refund_transaction_fee,0)),0) as net_platform_revenue'),
+            Db::raw('COALESCE(SUM(' . self::NET_MERCHANT . '),0) as net_merchant_settlement'),
+            Db::raw('COALESCE(SUM(' . self::NET_PLATFORM . '),0) as net_platform_revenue'),
         ]);
         return Result::success($row);
     }
@@ -63,7 +70,7 @@ class AccountEntryController extends AbstractController
     {
         $refunds = Db::table('order_refund')->where('status', 3)->where('late_pay', 0)->whereNull('deleted_at')
             ->groupBy('order_id')->select('order_id')
-            ->selectRaw('SUM(refund_hotel_commission) AS refund_hotel_commission, SUM(refund_hotel_deposit) AS refund_hotel_deposit, SUM(refund_transaction_fee) AS refund_transaction_fee, SUM(refund_addon) AS refund_addon');
+            ->selectRaw('SUM(refund_amount) AS refund_amount, SUM(refund_hotel_commission) AS refund_hotel_commission, SUM(refund_hotel_deposit) AS refund_hotel_deposit, SUM(refund_transaction_fee) AS refund_transaction_fee, SUM(refund_addon) AS refund_addon');
         $query = Db::table('finance_account_entry')->leftJoinSub($refunds, 'refunds', 'finance_account_entry.order_id', '=', 'refunds.order_id');
         $this->applySiteScope($query);
         if (($status = $this->input('reconciliationStatus')) !== null && $status !== '') {

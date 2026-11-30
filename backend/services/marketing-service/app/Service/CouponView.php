@@ -58,7 +58,7 @@ class CouponView
 
     /** 券模板需要的列(领券中心 / 活动详情 / 券详情) */
     public const TEMPLATE_COLUMNS = [
-        'id', 'coupon_name', 'coupon_type', 'discount_value', 'min_amount', 'max_discount',
+        'id', 'site_id', 'coupon_name', 'coupon_type', 'discount_value', 'min_amount', 'max_discount',
         'merchant_policy', 'goods_scope', 'goods_ids', 'property_ids', 'sku_ids', 'room_type_ids', 'total_count', 'received_count', 'per_user_limit',
         'valid_type', 'valid_start', 'valid_end', 'valid_days', 'stackable', 'status', 'remark',
         'min_nights', 'max_nights', 'book_advance_days', 'min_room_count', 'min_hotel_count', 'stay_start', 'stay_end',
@@ -68,7 +68,7 @@ class CouponView
     public const RECEIVE_COLUMNS = [
         'v.rules_snapshot as entitlement_snapshot', 'r.rules_snapshot as claim_snapshot', 'r.coupon_version_id',
         'r.id as receive_id', 'r.coupon_code', 'r.status as receive_status',
-        'r.valid_start', 'r.valid_end', 'r.order_id',
+        'r.valid_start', 'r.valid_end', 'r.order_id', 'r.campaign_id',
         'c.id', 'c.coupon_name', 'c.coupon_type', 'c.discount_value', 'c.min_amount',
         'c.merchant_policy', 'c.max_discount', 'c.goods_scope', 'c.goods_ids', 'c.property_ids', 'c.sku_ids', 'c.room_type_ids', 'c.stackable',
         'c.status as template_status', 'c.remark',
@@ -119,13 +119,16 @@ class CouponView
      */
     public function receive(array $row, ?array $ctx = null, ?int $now = null): array
     {
-        $row = CouponVersion::overlay($row, $row['claim_snapshot'] ?? $row['entitlement_snapshot'] ?? null);
+        $claim = json_decode($row['claim_snapshot'] ?? 'null', true);
+        $row = CouponVersion::overlay($row, $claim ?? $row['entitlement_snapshot'] ?? null);
         $now ??= time();
         $view = $this->baseFields($row);
         $view['coupon_id'] = (int) $row['id'];
         $view['receive_id'] = (int) $row['receive_id'];
         $view['coupon_code'] = (string) $row['coupon_code'];
         $view['order_id'] = (int) ($row['order_id'] ?? 0);
+        $view['campaignId'] = (int) ($row['campaign_id'] ?? 0);
+        $view['campaignPriority'] = (int) ($claim['campaign_priority'] ?? 0);
 
         $status = (int) $row['receive_status'];
         $expired = $row['valid_end'] !== null && $now > strtotime((string) $row['valid_end']);

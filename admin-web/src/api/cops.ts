@@ -109,6 +109,55 @@ export function apiSortDelete(data: Record<string, unknown>): Promise<null> {
 export function apiCampaignList(params: Record<string, unknown>): Promise<PageData<Row>> {
   return get<PageData<Row>>('/admin/marketing/campaign/list', params);
 }
+export function apiCampaignHistory(params: Record<string, unknown>): Promise<PageData<Row>> {
+  return get('/admin/marketing/campaign/history', params);
+}
+export interface CampaignBudget {
+  siteId: number;
+  total: number;
+  reserved: number;
+  available: number;
+}
+export interface CampaignOverview {
+  activeCampaigns: number;
+  pendingWithdrawals: number;
+  claims: number;
+  budget: CampaignBudget;
+}
+export function apiCampaignOverview(siteId: number): Promise<CampaignOverview> {
+  return get('/admin/marketing/campaign/overview', { siteId });
+}
+export function apiCampaignBudget(siteId: number): Promise<CampaignBudget> {
+  return get('/admin/marketing/campaign/funding/budget', { siteId });
+}
+export function apiCampaignBudgetSave(siteId: number, amount: number): Promise<CampaignBudget> {
+  return post('/admin/marketing/campaign/funding/budget', { siteId, amount });
+}
+export function apiCampaignFundingList(params: Record<string, unknown>): Promise<PageData<Row>> {
+  return get('/admin/marketing/campaign/funding/requests', params);
+}
+export function apiCampaignFundingRequest(targetType: 'campaign' | 'coupon' | 'longstay', targetId: number, amount: number, reason: string): Promise<{ id: number }> {
+  return post('/admin/marketing/campaign/funding/request', { targetType, targetId, amount, reason });
+}
+export function apiCampaignFundingDecision(id: number, action: string, reason: string): Promise<null> {
+  return post('/admin/marketing/campaign/funding/decision', { id, action, reason });
+}
+export interface CampaignMetrics {
+  impressions: number;
+  clicks: number;
+  ctr: number | null;
+}
+export interface CampaignAnalytics extends CampaignMetrics {
+  startDate: string;
+  endDate: string;
+  claims: number;
+  bookings: number;
+  completedBookings: number;
+  sources: (CampaignMetrics & { campaign_id: number; title: string; source: string })[];
+}
+export function apiCampaignAnalytics(params: Record<string, unknown>): Promise<CampaignAnalytics> {
+  return get('/admin/marketing/campaign/analytics', params);
+}
 export function apiCampaignSave(data: Record<string, unknown>): Promise<{ id: number }> {
   return post('/admin/marketing/campaign/save', data);
 }

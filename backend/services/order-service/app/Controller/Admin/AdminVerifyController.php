@@ -46,7 +46,11 @@ class AdminVerifyController extends AbstractAdminController
                     BookingConst::OPERATOR_PLATFORM,
                 );
             } else {
-                Db::table('order_main')->where('id', $order['id'])->update(['order_status' => 2]);
+                $updated = Db::table('order_main')->where('id', $order['id'])->where('order_status', 1)->update(['order_status' => 2]);
+                if ($updated !== 1) {
+                    throw new BusinessException(ErrorCode::DATA_CONFLICT, '订单核销状态已更新');
+                }
+                \Mtrip\Shared\Support\WelcomeReward::onCompletedBooking(array_replace($order, ['order_status' => 2]));
             }
             Db::table('order_verify_log')->insert([
                 'site_id' => (int) $order['site_id'],

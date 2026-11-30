@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import FundingRequestModal from '@/views/cops/campaign/FundingRequestModal.vue';
 import { message } from 'ant-design-vue';
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import PageContainer from '@/components/PageContainer.vue';
@@ -25,6 +26,8 @@ import {
 } from '@/api/marketing';
 
 const { t } = useI18n();
+const props = defineProps<{ promotionWorkspace?: boolean }>();
+const fundingRow = ref<TableRow | null>(null);
 
 /**
  * 优惠券管理(文档 6.4.6):模板 + 领券记录双 Tab
@@ -68,6 +71,11 @@ const coupon = useTable(apiCouponList, {
   merchantOwned: 0,
   merchantId: undefined,
   propertyId: undefined,
+  promotionKind: undefined,
+  enabled: undefined,
+  lifecycle: undefined,
+  validFrom: undefined,
+  validTo: undefined,
 });
 
 const monitor = ref<TableRow | null>(null);
@@ -80,6 +88,7 @@ const couponColumns = computed(() => [
   { title: t('marketing.coupon.scope'), dataIndex: 'goods_scope', width: 100 },
   { title: t('marketing.coupon.totalCount') + '/' + t('marketing.coupon.receiveLog.title') + '/' + t('marketing.coupon.usedCount'), dataIndex: 'total_count', width: 130 },
   { title: t('marketing.coupon.validRange'), dataIndex: 'valid_type', width: 220 },
+  ...(coupon.query.merchantOwned ? [{ title: t('marketing.promotionWorkspace.lifecycle'), key: 'lifecycle', width: 120 }] : []),
   { title: t('marketing.coupon.status'), dataIndex: 'status', width: 90 },
   { title: t('common.action'), key: 'action_col', width: 250, fixed: 'right' as const },
 ]);
@@ -112,6 +121,7 @@ const form = reactive({
   discountValue: 0,
   minAmount: 0,
   maxDiscount: 0,
+  stackable: false,
   goodsScope: 0,
   goodsIds: [] as number[],
   propertyIds: [] as number[],
@@ -141,6 +151,7 @@ function openCreate(): void {
     discountValue: 0,
     minAmount: 0,
     maxDiscount: 0,
+    stackable: false,
     goodsScope: 0,
     goodsIds: [], propertyIds: [], skuIds: [], roomTypeIds: [],
     totalCount: 0,
@@ -168,6 +179,7 @@ function openEdit(row: TableRow): void {
     discountValue: Number(row.discount_value),
     minAmount: Number(row.min_amount),
     maxDiscount: Number(row.max_discount),
+    stackable: Number(row.stackable) === 1,
     goodsScope: row.goods_scope,
     goodsIds: Array.isArray(row.goods_ids) ? row.goods_ids : [],
     propertyIds: Array.isArray(row.property_ids) ? row.property_ids : [],
@@ -233,6 +245,7 @@ async function submitForm(): Promise<void> {
       discountValue: form.discountValue,
       minAmount: form.couponType === 3 ? 0 : form.minAmount,
       maxDiscount: form.couponType === 2 ? form.maxDiscount : 0,
+      stackable: form.stackable ? 1 : 0,
       goodsScope: form.goodsScope,
       goodsIds: form.goodsScope === 3 ? form.goodsIds : undefined,
       propertyIds: form.goodsScope === 3 ? form.propertyIds : undefined,
@@ -453,13 +466,14 @@ watch(() => form.siteId, (siteId, previous) => {
 
 <template>
   <PageContainer>
+    <h1 v-if="props.promotionWorkspace" class="promotion-workspace-heading">{{ t('marketing.promotionWorkspace.title') }}</h1>
     <a-card :bordered="false" class="mtrip-card-shadow">
       <a-tabs v-model:active-key="activeTab">
         <!-- ========== 优惠券模板 ========== -->
         <a-tab-pane key="coupon" :tab="t('marketing.coupon.title')">
           <a-radio-group v-model:value="coupon.query.merchantOwned" style="margin-bottom:16px" @change="coupon.search">
-            <a-radio-button :value="0">{{ t('marketing.merchantPromotion.platform') }}</a-radio-button>
-            <a-radio-button :value="1">{{ t('marketing.merchantPromotion.monitor') }}</a-radio-button>
+            <a-radio-button :value="0">{{ t(props.promotionWorkspace ? 'marketing.promotionWorkspace.platform' : 'marketing.merchantPromotion.platform') }}</a-radio-button>
+            <a-radio-button :value="1">{{ t(props.promotionWorkspace ? 'marketing.promotionWorkspace.merchant' : 'marketing.merchantPromotion.monitor') }}</a-radio-button>
           </a-radio-group>
           <a-alert v-if="coupon.query.merchantOwned" :message="t('marketing.merchantPromotion.readOnly')" type="info" show-icon style="margin-bottom:16px" />
           <a-form layout="inline" class="tab-toolbar">
@@ -469,6 +483,28 @@ watch(() => form.siteId, (siteId, previous) => {
               </a-form-item>
               <a-form-item :label="t('marketing.merchantPromotion.properties') + ' ID'">
                 <a-input-number v-model:value="coupon.query.propertyId" :min="1" style="width:120px" />
+              </a-form-item>
+              <a-form-item :label="t('marketing.promotionWorkspace.kind')">
+                <a-select v-model:value="coupon.query.promotionKind" allow-clear style="width: 136px">
+                  <a-select-option v-for="key in [1, 2, 3, 4]" :key="key" :value="key">{{ t('marketing.promotionWorkspace.kind' + key) }}</a-select-option>
+                </a-select>
+              </a-form-item>
+              <a-form-item :label="t('marketing.promotionWorkspace.enabled')">
+                <a-select v-model:value="coupon.query.enabled" allow-clear style="width: 108px">
+                  <a-select-option :value="1">{{ t('common.enabled') }}</a-select-option>
+                  <a-select-option :value="0">{{ t('common.disabled') }}</a-select-option>
+                </a-select>
+              </a-form-item>
+              <a-form-item :label="t('marketing.promotionWorkspace.lifecycle')">
+                <a-select v-model:value="coupon.query.lifecycle" allow-clear style="width: 120px">
+                  <a-select-option v-for="key in ['scheduled', 'active', 'expired', 'disabled', 'ended', 'archived']" :key="key" :value="key">{{ t('marketing.promotionWorkspace.' + key) }}</a-select-option>
+                </a-select>
+              </a-form-item>
+              <a-form-item :label="t('marketing.promotionWorkspace.from')">
+                <a-date-picker v-model:value="coupon.query.validFrom" show-time value-format="YYYY-MM-DD HH:mm:ss" />
+              </a-form-item>
+              <a-form-item :label="t('marketing.promotionWorkspace.to')">
+                <a-date-picker v-model:value="coupon.query.validTo" show-time value-format="YYYY-MM-DD HH:mm:ss" />
               </a-form-item>
             </template>
             <a-form-item :label="t('marketing.coupon.name')">
@@ -517,9 +553,14 @@ watch(() => form.siteId, (siteId, previous) => {
               <template v-else-if="column.dataIndex === 'status'">
                 <StatusTag :value="record.status" :map="STATUS_MAP" />
               </template>
+              <template v-else-if="column.key === 'lifecycle'">{{ t('marketing.promotionWorkspace.' + record.lifecycle) }}</template>
               <template v-else-if="column.key === 'action_col'">
                 <a-button v-if="record.created_by_merchant_admin > 0" type="link" @click="viewMerchantPromotion(record)">{{ t('marketing.merchantPromotion.history') }}</a-button>
                 <a-space v-else :size="0">
+                  <a-button v-if="[0, 2].includes(Number(record.status)) && [1, 4].includes(Number(record.funding_source))"
+                            v-perm="'marketing:coupon:edit'" type="link" size="small" @click="fundingRow = record">
+                    {{ t('marketing.campaignFunding.request') }}
+                  </a-button>
                   <a-button
                     v-if="record.status === 0"
                     v-perm="'marketing:coupon:edit'"
@@ -531,7 +572,7 @@ watch(() => form.siteId, (siteId, previous) => {
                     <a-button v-perm="'marketing:coupon:edit'" type="link" size="small">{{ t('marketing.coupon.actions.enable') }}</a-button>
                   </a-popconfirm>
                   <a-button
-                    v-if="record.status === 1"
+                    v-if="record.status === 1 && ![1, 4].includes(Number(record.funding_source))"
                     v-perm="'marketing:coupon:edit'"
                     type="link"
                     size="small"
@@ -621,6 +662,7 @@ watch(() => form.siteId, (siteId, previous) => {
       </a-tabs>
     </a-card>
 
+    <FundingRequestModal :target="fundingRow ? { type: 'coupon', id: fundingRow.id, title: fundingRow.coupon_name } : null" @close="fundingRow = null" />
     <!-- 新增/编辑 Modal -->
     <a-drawer :open="monitor !== null" width="640" :title="t('marketing.merchantPromotion.monitor')" @close="monitor = null">
       <template v-if="monitor">
@@ -695,6 +737,9 @@ watch(() => form.siteId, (siteId, previous) => {
         </a-form-item>
         <a-form-item v-if="isSuper && editingId === 0" :label="t('common.site')" required>
           <SiteTreeSelect v-model:value="form.siteId" style="width: 240px" />
+        </a-form-item>
+        <a-form-item :label="t('marketing.promotionWorkspace.longStayStack')">
+          <a-switch v-model:checked="form.stackable" />
         </a-form-item>
         <a-form-item :label="t('marketing.coupon.scope')" required>
           <a-select v-model:value="form.goodsScope" style="width: 180px">
@@ -816,6 +861,11 @@ watch(() => form.siteId, (siteId, previous) => {
 </template>
 
 <style scoped>
+.promotion-workspace-heading {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 650;
+}
 .tab-toolbar {
   margin-bottom: 16px;
 }

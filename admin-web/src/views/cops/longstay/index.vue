@@ -5,9 +5,11 @@ import { message } from 'ant-design-vue';
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import PageContainer from '@/components/PageContainer.vue';
 import SiteTreeSelect from '@/components/SiteTreeSelect.vue';
+import FundingRequestModal from '@/views/cops/campaign/FundingRequestModal.vue';
 import { useTable, type TableRow } from '@/composables/useTable';
 import { useUserStore } from '@/stores/user';
 import { apiLongstayDelete, apiLongstayList, apiLongstayProposals, apiLongstayReview, apiLongstaySave } from '@/api/cops';
+import { apiPropertyRoomList } from '@/api/goods';
 
 /** 长住折扣梯度:按住宿夜数配置折扣率(PRD 模块2.1) */
 const { t } = useI18n();
@@ -29,15 +31,51 @@ const columns = [
 ];
 
 const modalOpen = ref(false);
+const fundingRow = ref<TableRow | null>(null);
 const submitting = ref(false);
 const editingId = ref(0);
 const form = reactive({ siteId: 0, propertyId: 0, maxNights: 30, offerSource: 'platform', platformFundingPct: 0, minNights: 7, discountRate: null as number | null, status: 2,
-  priority: 0, startsAt: '', endsAt: '' });
+  priority: 0, startsAt: '', endsAt: '', roomTypeIds: [] as number[] });
+const roomOptions = ref<{ value: number; label: string }[]>([]);
+const loadingRooms = ref(false);
+let roomsRequest = 0;
+
+function resetRooms(ids: number[] = []): void {
+  roomsRequest++;
+  loadingRooms.value = false;
+  form.roomTypeIds = ids;
+  roomOptions.value = ids.map((id) => ({ value: id, label: '#' + id }));
+}
+
+function changeSite(): void {
+  form.propertyId = 0;
+  resetRooms();
+}
+
+function onRoomOptionsOpen(open: boolean): void {
+  if (open) void fetchRooms();
+}
+
+async function fetchRooms(): Promise<void> {
+  if (!form.propertyId || loadingRooms.value) return;
+  const request = ++roomsRequest;
+  loadingRooms.value = true;
+  try {
+    const rows = await apiPropertyRoomList(form.propertyId);
+    if (request !== roomsRequest) return;
+    const options = new Map(form.roomTypeIds.map((id) => [id, { value: id, label: '#' + id }]));
+    for (const row of rows) options.set(Number(row.id), { value: Number(row.id), label: row.room_name });
+    roomOptions.value = [...options.values()];
+  } finally {
+    if (request === roomsRequest) loadingRooms.value = false;
+  }
+}
 
 function openCreate(): void {
   editingId.value = 0;
   Object.assign(form, { siteId: query.siteId, propertyId: 0, minNights: 7, maxNights: 30, offerSource: 'platform', platformFundingPct: 0, discountRate: null, status: 2,
     priority: 0, startsAt: '', endsAt: '' });
+  resetRooms();
   modalOpen.value = true;
 }
 
@@ -46,6 +84,7 @@ function openEdit(row: TableRow): void {
   Object.assign(form, { siteId: Number(row.site_id), propertyId: Number(row.property_id), minNights: row.min_nights, maxNights: row.max_nights, offerSource: row.offer_source, platformFundingPct: Number(row.platform_funding_pct),
     discountRate: Number(row.discount_rate), status: row.status, priority: Number(row.priority),
     startsAt: row.starts_at ?? '', endsAt: row.ends_at ?? '' });
+  resetRooms(row.room_type_ids ?? []);
   modalOpen.value = true;
 }
 
@@ -126,6 +165,10 @@ onMounted(() => {
           <template v-else-if="column.key === 'action_col'">
             <a-space>
               <a-button v-perm="'marketing:longstay:save'" type="link" size="small" @click="openEdit(record)">编辑</a-button>
+              <a-button v-if="Number(record.status) === 2 && Number(record.platform_funding_pct) > 0"
+                        v-perm="'marketing:longstay:save'" type="link" size="small" @click="fundingRow = record">
+                {{ t('marketing.campaignFunding.request') }}
+              </a-button>
               <a-popconfirm title="确认删除该梯度?" @confirm="remove(record)">
                 <a-button v-perm="'marketing:longstay:delete'" type="link" size="small" danger>删除</a-button>
               </a-popconfirm>
@@ -134,6 +177,7 @@ onMounted(() => {
         </template>
       </a-table>
     </a-card>
+    <FundingRequestModal :target="fundingRow ? { type: 'longstay', id: fundingRow.id, title: '#' + fundingRow.id } : null" @close="fundingRow = null" />
 
     <a-card v-perm="'marketing:longstay:save'" :title="t('stayProposal.title')">
       <a-table :data-source="requests" :pagination="requestPager" row-key="id" size="middle">
@@ -157,11 +201,16 @@ onMounted(() => {
     <a-modal v-model:open="modalOpen" :title="editingId ? '编辑梯度' : '新增梯度'" :confirm-loading="submitting" @ok="submit">
       <a-form :label-col="{ span: 6 }" :wrapper-col="{ span: 15 }">
         <a-form-item v-if="isSuper && !editingId" label="站点" required>
-          <SiteTreeSelect v-model:value="form.siteId" />
+          <SiteTreeSelect v-model:value="form.siteId" @change="changeSite" />
         </a-form-item>
         <a-form-item label="酒店 ID">
-          <a-input-number v-model:value="form.propertyId" :min="0" :precision="0" style="width: 100%" />
+          <a-input-number v-model:value="form.propertyId" :min="0" :precision="0" style="width: 100%" @change="resetRooms()" />
 
+        </a-form-item>
+        <a-form-item :label="t('stayProposal.roomTypes')">
+          <a-select v-model:value="form.roomTypeIds" mode="multiple" show-search option-filter-prop="label"
+                    :placeholder="t('stayProposal.allRoomTypes')" :options="roomOptions" :disabled="!form.propertyId"
+                    :loading="loadingRooms" @dropdown-visible-change="onRoomOptionsOpen" />
         </a-form-item>
         <a-form-item label="最低夜数" required>
           <a-input-number v-model:value="form.minNights" :min="1" :precision="0" style="width: 100%" />

@@ -1,0 +1,39 @@
+# M14 活动与促销管理验收差距
+
+2026-11-27 核对超级管理后台 Enterprise v1.0.20 的 M14 正文、AC14、本机 8443 原型、开发库实际菜单及 dev 工作区 `7f104c9`。本次在浏览器打开原型的活动、商户自费、超管创建及新建促销抽屉，另核对原型提供的券、码、欢迎奖励和分析页面源码。系统侧沿管理端表单、API、商户参与、消费者领取及订单计价做静态核查，开发库查询使用只读事务。未执行真实领券、审批、扣款或发布验收。[M14](<../../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/03-功能模块/M14-活动与促销管理.md>) · [AC14](<../../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/04-验收标准/AC14-活动与促销管理.md>) · [8443 原型](http://localhost:8443/)
+
+## 原型与本机入口
+
+| 原型或 PRD 入口 | 本机现状 |
+| --- | --- |
+| 活动 | 原型首页显示平台活动资金、进行中活动和总领取量，包含 All Campaigns、退出申请数量、出资类型及已处理记录的 View。原型的 All Campaigns 当前仅弹提示。实际后台有可操作的活动列表及退出审批，两张表上下排列，缺资金和领取概览、待审计数、原参与条款及决定详情。 |
+| 促销 | 原型有 Super Admin Created 和 Merchant Self-Funded (Monitoring Only) 两个入口。平台创建抽屉可配置服务、全部或指定商户、折扣、起止和申请金额，并提交给财务。本机菜单 501 活动、502 商户促销均加载同一个活动组件。已有平台券管理和商户监管位于 507 优惠券。 |
+| 代金券、促销码、欢迎奖励、分析 | 本机 503–505 有独立配置页。506 活动分析加载通用统计看板。原型券、码、欢迎奖励和分析视图可作为字段与交互参考，演示金额、计数和提示不作为交易记录。 |
+
+菜单映射已与本机数据库八个营销子菜单逐项核对。[菜单定义](../../../database/seed/02-menu.sql#L159) · [当前原型路由](http://localhost:8443/src/App.tsx?raw) · [活动原型](http://localhost:8443/src/pages/CampaignWithdrawalRequestsPage.tsx?raw) · [促销原型](http://localhost:8443/src/pages/PromotionsManagementPage.tsx?raw)
+
+## 逐项验收差距
+
+| # | 范围 | 当前差距及验收场景 |
+| --- | --- | --- |
+| 1 | 平台资金独立审批 | 促销管理者可以保存出资规则并上架活动、发布平台券或启用有平台出资的长住档。对应发布与领取路径未见检查独立资金批准。缺资金申请、财务/运营专属批准或驳回、决定通知，以及促销与资金各自的状态和审计。应验证仅有运营权限者无法动用资金，待批、被驳回和超可用余额时权益不能生效。[活动保存与上架](../../../backend/services/marketing-service/app/Controller/Admin/CampaignController.php#L107) · [平台券发布](../../../backend/services/marketing-service/app/Controller/Admin/CouponController.php#L124) · [长住启用](../../../backend/services/marketing-service/app/Controller/Admin/LongstayController.php#L78) |
+| 2 | 资金使用与释放 | 订单可保存出资拆分，未找到活动资金账户串联已批总额、分配、预留、实用、释放与可用余额的台账。应能按活动对上批准金额、订单实际补贴、结束后释放额，并发分配不超支。联验 M13 时，已有到店单示例显示逐单结算应付 18,000，而分账报表计算 8,000，差额为平台补贴 10,000。[订单出资快照](../../../backend/services/order-service/app/Service/PricingService.php#L238) · [M13 对账差异](./2026-11-27-m13-booking-review.md#L30) |
+| 3 | 平台活动及参与商户 | 能建活动、改标题、上下架及关联优惠券模板 ID。活动目标、奖励类型、参与资格、参与条款、邀请名单、关联代金券和码的明细缺少运营入口。默认保存为定向邀请，商户可见性依赖已有邀请记录，后台不能完成“默认全部商户”或选定名单并邀请。超管在站点 0 建活动时，消费者活动列表和详情又仅匹配当前具体站点。验收应从超管新建开始，让预期站点的合资格商户可见并参与，再由用户领到对应权益。[活动表单](../../../admin-web/src/views/cops/campaign/index.vue#L84) · [保存字段](../../../backend/services/marketing-service/app/Controller/Admin/CampaignController.php#L109) · [商户可见范围](../../../backend/services/marketing-service/app/Controller/Merchant/CampaignController.php#L208) · [消费者入口](../../../backend/services/marketing-service/app/Controller/App/MarketingController.php#L32) |
+| 4 | 编辑活动保留既有条款 | 页面编辑时不回填或提交出资规则、参与条件、条款和报名方式，保存接口会以空值或默认值覆盖。对已有共担、公开报名的活动，即使只改标题，原配置也可能改变。应验证活动编辑前后已接受的条款、已领取权益和后续报名方式。[页面提交](../../../admin-web/src/views/cops/campaign/index.vue#L105) · [保存逻辑](../../../backend/services/marketing-service/app/Controller/Admin/CampaignController.php#L119) |
+| 5 | 自动排期与优先级 | 消费者列表已有时间过滤，但详情只检查上架状态，未来或已结束的上架活动仍可能从旧链接打开。后台仅显示草稿、上架、下架，保存未校验结束晚于开始。展示排序不参与计价，推荐券按抵扣金额排序。需验开始/截止边界、暂停恢复、结束，以及两项活动同时命中时按优先级或明确叠加规则选择。[活动列表及详情](../../../backend/services/marketing-service/app/Controller/App/MarketingController.php#L32) · [券排序](../../../backend/services/marketing-service/app/Controller/App/MarketingController.php#L348) |
+| 6 | 多业务资格与组合 | 平台券已有酒店、门票和指定物业/商品范围，但活动没有酒店、餐厅、机票、玩乐、交通、水疗的服务选择与跨服务优惠次数设置。参加活动的商户领取资格还会收窄到酒店物业，并排除纯门票范围。无法验证“合计一次、每类一次、任选一次”，以及无合资格服务或商户时禁止启动。[平台券范围](../../../backend/services/marketing-service/app/Controller/Admin/CouponController.php#L213) · [活动领取资格](../../../backend/services/marketing-service/app/Service/CampaignCouponEligibility.php#L12) |
+| 7 | 平台促销与商户只读监管 | 本机“商户促销”入口指向活动页，未对齐原型的两个工作区。优惠券页已有平台创建、商户只读、原版本与关联领取明细。监管查询按名称、商户/门店 ID、券种和存储状态过滤，缺有效时间区间、独立启用状态与按日期推导的生命周期筛选，且券种难以区分优惠码等业务形态。应可单独检索某门店某时段已启用、尚未开始的商户码。[实际菜单](../../../database/seed/02-menu.sql#L160) · [筛选与版本](../../../backend/services/marketing-service/app/Controller/Admin/CouponController.php#L26) · [监管页](../../../admin-web/src/views/marketing/coupon/index.vue#L460) |
+| 8 | 商户退出审批 | 已有待审、批准/驳回、通知及新旧领取保护。当前审批列表缺出资类型、原参与条款、处理人和生效时间详情。申请保存参与记录 ID，未冻结原条款或关联当时的领取版本。前后端还强制填写审批意见，M14 将审批意见列为可选，商户申请原因另属必填。验收需能从一次退出还原当时条款、影响哪些新领取，以及原权益依据。[退出申请](../../../backend/services/marketing-service/app/Controller/Merchant/CampaignController.php#L179) · [决定与通知](../../../backend/services/marketing-service/app/Controller/Admin/CampaignController.php#L35) · [审批列表](../../../admin-web/src/views/cops/campaign/index.vue#L17) |
+| 9 | 商户长住旧入口 | 正式建议流程已有提交、退回重提、审核、批准后再启用和通知。商户 Web 的普通促销表单仍提供“长住”条件，另一保存路径可直接创建并启用带间夜条件的长住券，无需关联已批准建议或校验门店长住冲突。该券与后台房价档位分别存储。按 M14 验收需覆盖两条入口，如产品保留独立间夜券，须明确其与受审长住活动的适用边界。[商户表单](../../../merchant-web/src/views/promotions/components/PromoDrawer.vue#L237) · [直接创建](../../../backend/services/marketing-service/app/Controller/Merchant/PromotionController.php#L303) · [正式建议](../../../backend/services/merchant-service/app/Controller/Merchant/PropertyController.php#L54) |
+| 10 | 长住配置、审批与叠券 | 当前按酒店逐档配置，缺活动级多店、多档成组管理和可选房型。已有门店锁及跨来源冲突检查，但同来源仅比较间夜区间，无法区分同一方案的合法多档与两个独立方案。审批队列在“长住梯度”，缺房型和冲突结果列，规则编辑也缺完整的可查看版本历史。长住折后可用合资格券，但报价读取券的叠加标记，平台优惠券创建表单未提供该设置，模板默认关闭。应通过正常后台入口创建可叠加券，并分别验证指定房型、多店部分冲突、同店独立方案以及历史订单金额。[冲突与叠券规则](../../../backend/shared/src/Support/LongStayOffer.php#L14) · [审批队列](../../../admin-web/src/views/cops/longstay/index.vue#L136) · [券字段默认值](../../../database/marketing/08-consumer-coupon-promo.sql#L36) |
+| 11 | 平台代金券 | 独立页可维护面额、有效期和各种上限，适用商户仅有范围标记或数量，缺实际名单、用户分群和活动选择。消费者领取与订单核销走优惠券模板和领取记录，在业务代码中未找到独立代金券转成用户权益、回写领取和核销次数的路径。验收应从此页建券，指定商户/人群，再核对领取、核销、过期及次数限制。[代金券保存](../../../backend/services/marketing-service/app/Controller/Admin/PromotionController.php#L31) · [发券](../../../backend/services/marketing-service/app/Controller/App/MarketingController.php#L504) · [核销](../../../backend/services/order-service/app/Service/PricingService.php#L72) |
+| 12 | 平台优惠码 | 已有全平台唯一索引、手输码、状态管理，已绑定模板的码可记录兑换和用量。平台新建页缺生成码、活动及券模板绑定，保存不写模板 ID。消费者兑换明确拒绝未绑定码。验收需从后台建码，再验证用户首兑、限次、过期和用量；商户码有独立的模板同步逻辑。[后台建码](../../../backend/services/marketing-service/app/Controller/Admin/PromotionController.php#L66) · [消费者兑换](../../../backend/services/marketing-service/app/Controller/App/MarketingController.php#L214) · [唯一索引](../../../database/marketing/06-promotion-extras.sql#L65) |
+| 13 | 欢迎奖励 | 新用户、注册、首单奖励均有配置及计数列。当前业务代码仅在后台维护这张奖励表，未找到注册或首单按该配置判定、发放、兑换、关联到用户及更新转化与收入的路径。已有邀请返利另有推荐关系条件。验收可用无邀请的新用户验证首次达标、重复触发及到期处理。[奖励配置](../../../backend/services/marketing-service/app/Controller/Admin/PromotionController.php#L117) · [独立推荐返利](../../../backend/services/order-service/app/Service/ReferralService.php#L14) |
+| 14 | 活动效果分析 | 本机“活动分析”进入通用统计看板，报表中心的 Campaign Reports 又指向财务报表。已有促销曝光和商户促销统计。平台缺活动级曝光、CTR、转化、归因收入、ROI，以及从曝光到完成预订与收入的漏斗；未见按活动来源、商户参与、券码或奖励拆解、双活动/双时段比较及导出。验收须按同一活动核对事件、订单、收入和导出数字。[后台看板](../../../admin-web/src/views/stats/dashboard/index.vue#L43) · [报表入口](../../../admin-web/src/views/stats/business/index.vue#L12) · [曝光采集](../../../backend/services/marketing-service/app/Controller/App/MarketingController.php#L424) |
+| 15 | 写权限与操作审计 | 代金券、平台码、欢迎奖励列表按站点过滤，但更新/删除未见对目标记录执行同等站点校验。通用后台写日志已有，营销业务成功和日志落库分开，日志失败不回滚业务；退出原条款、长住最终规则版本、两项审批决定仍缺可串联的业务历史。需以站点管理员验证读写范围一致，并从记录查回当时条款与审批依据。[促销管理写入](../../../backend/services/marketing-service/app/Controller/Admin/PromotionController.php#L150) · [通用写日志](../../../backend/shared/src/Middleware/OperationLogMiddleware.php#L38) |
+
+## 已有实现、历史证据及待确认事项
+
+- 普通非长住商户自费促销已有免审批、自主管理、平台折扣上限与最低应付校验、软归档、按领取时版本兑换。已有隔离测试覆盖原券保留和退出前后新领取。引入版本机制前的旧领取，只能追溯首次冻结时的最后已知模板。M14 末段残留“审核商户促销请求”的措辞，按正文和 AC14 的明确范围，普通自费促销继续只读，长住审批、活动退出、资金审批分别验收。[历史验证](./2026-11-05-merchant-promotions-v1012.md) · [领取及退出用例](../../../backend/services/marketing-service/test/merchant-promotions.php#L189)
+- 长住已有按店和间夜区间匹配、整段库存约束、适格酒店超过 30 晚、单笔订单出资快照和长住后用券的隔离证据。60 晚为已测示例。首发房型清单、优惠券资格在消费者两种模式的一致性、真实出资对账与 QA 签核仍待验证。[11 月 26 日复测](./2026-11-26-qa-workbook-review.md#L70) · [长住跨端用例](../../../test/pay-at-hotel-261120/integration.py#L506)
+- 本机开发库核查时没有有效的未归档促销码记录，平台码结论来自创建字段、数据库默认值和兑换校验。本次未运行全量隔离测试或核验生产版本。原型上的静态资金和领取数量不作为本机应达到的指标值。

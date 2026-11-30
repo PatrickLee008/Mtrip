@@ -61,6 +61,14 @@ Router::addGroup('/api/v1/admin/marketing', static function () {
     Router::post('/longstay/delete', [LongstayController::class, 'delete']);
     // 促销中心活动(PRD 模块6.1)
     Router::get('/campaign/list', [CampaignController::class, 'index']);
+    Router::get('/campaign/overview', [CampaignController::class, 'overview']);
+    Router::get('/campaign/history', [CampaignController::class, 'history']);
+    Router::get('/campaign/analytics', [\App\Controller\Admin\CampaignAnalyticsController::class, 'overview']);
+    Router::get('/campaign/funding/budget', [\App\Controller\Admin\CampaignFundingController::class, 'budget']);
+    Router::post('/campaign/funding/budget', [\App\Controller\Admin\CampaignFundingController::class, 'saveBudget']);
+    Router::get('/campaign/funding/requests', [\App\Controller\Admin\CampaignFundingController::class, 'index']);
+    Router::post('/campaign/funding/request', [\App\Controller\Admin\CampaignFundingController::class, 'requestFunding']);
+    Router::post('/campaign/funding/decision', [\App\Controller\Admin\CampaignFundingController::class, 'decide']);
     Router::get('/campaign/withdrawals', [CampaignController::class, 'withdrawals']);
     Router::post('/campaign/withdrawal-decision', [CampaignController::class, 'withdrawalDecision']);
     Router::post('/campaign/save', [CampaignController::class, 'save']);
@@ -74,6 +82,7 @@ Router::addGroup('/api/v1/admin/marketing', static function () {
     Router::post('/promo-code/save', [PromotionController::class, 'codeSave']);
     Router::post('/promo-code/delete', [PromotionController::class, 'codeDelete']);
     Router::get('/welcome/list', [PromotionController::class, 'welcomes']);
+    Router::get('/welcome/grants', [PromotionController::class, 'welcomeGrants']);
     Router::post('/welcome/save', [PromotionController::class, 'welcomeSave']);
     Router::post('/welcome/delete', [PromotionController::class, 'welcomeDelete']);
 }, [

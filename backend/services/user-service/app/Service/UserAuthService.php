@@ -89,6 +89,7 @@ class UserAuthService
                 }
                 // 生成本人推荐码 + (可选)绑定推荐关系;推荐码无效则拦截注册(PRD 模块14)
                 $this->setupReferral($siteId, $userId, $referralCode, $referralPropertyId);
+                \Mtrip\Shared\Support\WelcomeReward::onRegistration($siteId, $userId);
                 return $userId;
             });
             $this->actionLog($siteId, $userId, 1, '注册并登录', $ip);
@@ -353,6 +354,7 @@ class UserAuthService
                     $identityData['provider_refresh_token'] = $refreshToken !== '' ? CryptoHelper::encrypt($refreshToken, $this->aesKey()) : null;
                 }
                 Db::table('user_social_identity')->insert($identityData);
+                \Mtrip\Shared\Support\WelcomeReward::onRegistration($siteId, $userId);
                 return $userId;
             });
             return ['userId' => $userId, 'isNewUser' => true];

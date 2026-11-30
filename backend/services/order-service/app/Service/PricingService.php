@@ -74,7 +74,7 @@ class PricingService
             ->where('status', 0)
             ->whereNull('deleted_at')
             ->lockForUpdate()
-            ->first(['id', 'coupon_id', 'valid_end']);
+            ->first(['id', 'coupon_id', 'valid_end', 'voucher_id', 'rules_snapshot']);
         if (! $rec) {
             throw new BusinessException(ErrorCode::DATA_CONFLICT, '该订单使用的优惠券已被其他订单使用或已失效,请取消后重新下单');
         }
@@ -97,6 +97,20 @@ class PricingService
             'used_time' => date('Y-m-d H:i:s'),
         ]);
         Db::table('marketing_coupon')->where('id', $rec->coupon_id)->increment('used_count');
+        if ((int) $rec->voucher_id > 0) {
+            $limit = (int) (json_decode($rec->rules_snapshot ?? 'null', true)['voucher_redemption_limit'] ?? 0);
+            $voucher = Db::table('marketing_voucher')->where('id', $rec->voucher_id);
+            if ($limit > 0) {
+                $voucher->where('redeemed', '<', $limit);
+            }
+            if ($voucher->increment('redeemed') !== 1) {
+                throw new BusinessException(ErrorCode::DATA_CONFLICT, 'The voucher redemption limit has been reached.');
+            }
+        }
+        $rewardId = Db::table('marketing_welcome_reward_grant')->where('receive_id', $rec->id)->value('reward_id');
+        if ($rewardId) {
+            Db::table('marketing_welcome_reward')->where('id', $rewardId)->increment('usage_count');
+        }
     }
 
     /**
@@ -116,7 +130,7 @@ class PricingService
         $owner = (int) ($order['trip_id'] ?? 0) > 0 ? (int) $order['trip_id'] : (int) $order['id'];
         $rec = Db::table('marketing_coupon_receive')
             ->where('id', $receiveId)->where('status', 1)->where('order_id', $owner)
-            ->whereNull('deleted_at')->lockForUpdate()->first(['id', 'coupon_id', 'valid_end']);
+            ->whereNull('deleted_at')->lockForUpdate()->first(['id', 'coupon_id', 'valid_end', 'voucher_id']);
         if (! $rec) {
             return false;
         }
@@ -132,6 +146,13 @@ class PricingService
             'used_time' => null,
         ]);
         Db::table('marketing_coupon')->where('id', $rec->coupon_id)->where('used_count', '>', 0)->decrement('used_count');
+        if ((int) $rec->voucher_id > 0) {
+            Db::table('marketing_voucher')->where('id', $rec->voucher_id)->where('redeemed', '>', 0)->decrement('redeemed');
+        }
+        $rewardId = Db::table('marketing_welcome_reward_grant')->where('receive_id', $rec->id)->value('reward_id');
+        if ($rewardId) {
+            Db::table('marketing_welcome_reward')->where('id', $rewardId)->where('usage_count', '>', 0)->decrement('usage_count');
+        }
         return true;
     }
 
@@ -242,8 +263,11 @@ class PricingService
     {
         $decode = static fn ($v) => is_string($v) ? (json_decode($v, true) ?: []) : (array) ($v ?? []);
         $source = (int) ($coupon['funding_source'] ?? 1);
+        $claim = $decode($rec['rules_snapshot'] ?? null);
         return json_encode([
             'receiveId' => (int) $rec['id'],
+            'campaignId' => (int) ($rec['campaign_id'] ?? 0),
+            'campaignPriority' => (int) ($claim['campaign_priority'] ?? 0),
             'couponVersionId' => (int) ($rec['coupon_version_id'] ?? 0),
             'couponId' => (int) $coupon['id'],
             'couponName' => (string) ($coupon['coupon_name'] ?? ''),

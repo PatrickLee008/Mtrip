@@ -70,8 +70,14 @@ Db::table('merchant_info')->where('id', $merchant)->update(['commission_rate' =>
 rejects(40001, fn () => createPromotion(['promotionKind' => 2, 'discountValue' => 75000]), 'merchant commission raises protected floor');
 check(createPromotion(['discountValue' => 75, 'minAmount' => 200000]) > 0, 'protected floor is based on official price, not minimum spend');
 Db::table('merchant_info')->where('id', $merchant)->update(['commission_rate' => 10]);
-$fixed = createPromotion(['promotionKind' => 4, 'discountUnit' => 2, 'discountValue' => 5000, 'minNights' => 3]);
-$percent = createPromotion(['promotionKind' => 4, 'discountUnit' => 1, 'discountValue' => 10, 'minNights' => 3]);
+rejects(40901, fn () => createPromotion(['promotionKind' => 4, 'discountUnit' => 2, 'discountValue' => 5000, 'minNights' => 3]), 'new Long Stay promotions require the hotel proposal flow');
+$fixed = createPromotion(['promotionKind' => 2, 'discountValue' => 5000]);
+$percent = createPromotion(['promotionKind' => 1, 'discountValue' => 10]);
+Db::table('marketing_coupon')->whereIn('id', [$fixed, $percent])->update(['promotion_kind' => 4, 'min_nights' => 3]);
+setRequest(['id' => $fixed]);
+rejects(40901, fn () => $controller->duplicate(), 'a legacy Long Stay cannot be copied into a new proposal bypass');
+$controller->toggleStatus();
+rejects(40901, fn () => $controller->toggleStatus(), 'a legacy Long Stay can be disabled and requires review before re-enabling');
 $row = (array) Db::table('marketing_coupon')->find($fixed);
 check((int) $row['coupon_type'] === 1 && (float) $row['discount_value'] === 5000.0, 'fixed long stay never becomes a percentage');
 setRequest(['promotionKind' => 2]);
@@ -186,12 +192,13 @@ $fixedView = $consumer->couponDetail()['data'];
 check((float) $fixedView['discount_value'] === 5000.0 && $fixedView['status'] === 'available'
     && $fixedView['valid_end'] === $fixedReceipt['valid_end'], 'P_TC_038 claimed fixed amount remains visible under original terms and validity');
 
-$campaignId = (int) Db::table('marketing_campaign')->insertGetId(['site_id' => 991, 'title' => 'Campaign fixture', 'status' => 1, 'invite_mode' => 1]);
+$campaignId = (int) Db::table('marketing_campaign')->insertGetId(['site_id' => 991, 'title' => 'Campaign fixture', 'status' => 1, 'invite_mode' => 1, 'terms' => 'Terms accepted by merchant']);
 $participant = (int) Db::table('marketing_campaign_participant')->insertGetId(['site_id' => 991, 'campaign_id' => $campaignId, 'merchant_id' => $merchant, 'status' => 0]);
 $campaignCoupon = (int) Db::table('marketing_coupon')->insertGetId(['site_id' => 991, 'coupon_name' => 'Campaign entitlement', 'coupon_type' => 1, 'discount_value' => 1000, 'goods_scope' => 3, 'property_ids' => json_encode([$property]), 'valid_type' => 1, 'valid_start' => '2026-01-01 00:00:00', 'valid_end' => '2028-12-31 23:59:59', 'status' => 1, 'total_count' => 100, 'per_user_limit' => 10]);
 Db::table('marketing_campaign')->where('id', $campaignId)->update(['coupon_ids' => json_encode([$campaignCoupon])]);
 $campaign = $container->get(\App\Controller\Merchant\CampaignController::class);
 setRequest(['id' => $campaignId, 'action' => 'accept']); $campaign->respond();
+Db::table('marketing_campaign')->where('id', $campaignId)->update(['terms' => 'Later terms']);
 setRequest(['id' => $campaignId, 'action' => 'decline']);
 rejects(40901, fn () => $campaign->respond(), 'accepted offers cannot bypass withdrawal approval by declining');
 setRequest(['id' => $campaignId, 'reason' => 'Test withdrawal']);
@@ -205,10 +212,13 @@ Db::table('marketing_campaign')->where('id', $campaignId)->update(['deleted_at' 
 rejects(40901, fn () => $consumer->claim(), 'deleted campaign never turns its coupon into standalone claims');
 Db::table('marketing_campaign')->where('id', $campaignId)->update(['deleted_at' => null]);
 $reviewer = $container->get(\App\Controller\Admin\CampaignController::class);
+setRequest(['siteId' => 991]);
+$withdrawal = $reviewer->withdrawals()['data']['list'][0];
+check($withdrawal['participation_snapshot']['terms'] === 'Terms accepted by merchant', 'withdrawal retains the accepted terms after campaign edits');
 setRequest(['id' => $requestId, 'action' => 'reject', 'reason' => 'Continue participation']); $reviewer->withdrawalDecision();
 check((int) Db::table('marketing_campaign_participant')->where('id', $participant)->value('status') === 1, 'rejection leaves participation unchanged');
 setRequest(['id' => $campaignId, 'reason' => 'Second request']); $requestId = $campaign->withdraw()['data']['id'];
-setRequest(['id' => $requestId, 'action' => 'approve', 'reason' => 'Approved end']); $reviewer->withdrawalDecision();
+setRequest(['id' => $requestId, 'action' => 'approve']); $reviewer->withdrawalDecision();
 check((int) Db::table('marketing_campaign_participant')->where('id', $participant)->value('status') === 3, 'approval ends participation');
 rejects(40901, fn () => $reviewer->withdrawalDecision(), 'decision cannot be repeated');
 setRequest(['couponId' => $campaignCoupon]);

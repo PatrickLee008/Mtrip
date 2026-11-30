@@ -7,10 +7,20 @@ import PageContainer from '@/components/PageContainer.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { useTable, type TableRow } from '@/composables/useTable';
 import type { StatusItem } from '@/components/StatusTag.vue';
-import { apiWelcomes, apiWelcomeSave, apiWelcomeDelete } from '@/api/promotion';
+import { apiWelcomes, apiWelcomeGrants, apiWelcomeSave, apiWelcomeDelete } from '@/api/promotion';
+import { apiCouponList } from '@/api/marketing';
 
 /** 新客欢迎奖励(Super Admin Portal 模块 05) */
 const { t } = useI18n();
+const audit = useTable(apiWelcomeGrants, { id: 0 });
+const auditOpen = ref(false);
+const grantColumns = computed(() => ['user_id', 'order_id', 'receive_id', 'created_at', 'valid_end', 'used_time']
+  .map((key) => ({ title: t('marketing.welcomeEvent.' + key), dataIndex: key })));
+function showAudit(row: TableRow): void {
+  audit.query.id = row.id;
+  auditOpen.value = true;
+  audit.search();
+}
 
 const W_STATUS: Record<number, StatusItem> = {
   1: { text: 'Active', color: 'success' }, 2: { text: 'Paused', color: 'warning' }, 3: { text: 'Draft', color: 'default' },
@@ -26,34 +36,49 @@ const columns = computed(() => [
   { title: t('common.id'), dataIndex: 'id', width: 70 },
   { title: 'Name', dataIndex: 'name', ellipsis: true },
   { title: 'Reward Type', dataIndex: 'reward_type', width: 130 },
+  { title: t('marketing.promoCodeBinding.template'), key: 'template', width: 110 },
   { title: 'Discount', dataIndex: 'discount_display', width: 120 },
   { title: 'Validity', dataIndex: 'validity_days', width: 100 },
   { title: 'Used', dataIndex: 'usage_count', width: 90 },
   { title: 'Converted', dataIndex: 'new_users_converted', width: 110 },
   { title: 'Status', dataIndex: 'status', width: 100 },
-  { title: t('common.action'), key: 'action_col', width: 130, fixed: 'right' as const },
+  { title: t('common.action'), key: 'action_col', width: 215, fixed: 'right' as const },
 ]);
 
 const modalOpen = ref(false);
 const saving = ref(false);
 const editingId = ref(0);
+const bound = ref(false);
+const templates = ref<{ value: number; label: string }[]>([]);
+let templateQuery = 0;
 const form = reactive({
   name: '', rewardType: 'new_user', discountType: 'fixed', discountValue: 0, discountDisplay: '',
-  status: 1, validityDays: 30, usageLimit: 0, minSpend: 0,
+  status: 3, validityDays: 30, usageLimit: 0, minSpend: 0, couponId: undefined as number | undefined,
 });
+async function searchTemplates(keyword = ''): Promise<void> {
+  const current = ++templateQuery;
+  const data = await apiCouponList({ couponName: keyword, status: 0, merchantOwned: 0, page: 1, pageSize: 30 });
+  if (current === templateQuery) {
+    templates.value = data.list.map((row) => ({ value: Number(row.id), label: `${row.coupon_name} · #${row.id}` }));
+  }
+}
 function openCreate(): void {
   editingId.value = 0;
-  Object.assign(form, { name: '', rewardType: 'new_user', discountType: 'fixed', discountValue: 0, discountDisplay: '', status: 1, validityDays: 30, usageLimit: 0, minSpend: 0 });
+  bound.value = false;
+  Object.assign(form, { name: '', rewardType: 'new_user', discountType: 'fixed', discountValue: 0, discountDisplay: '', status: 3, validityDays: 30, usageLimit: 0, minSpend: 0, couponId: undefined });
   modalOpen.value = true;
+  void searchTemplates();
 }
 function openEdit(row: TableRow): void {
   editingId.value = row.id;
+  bound.value = Number(row.coupon_id) > 0;
   Object.assign(form, {
     name: row.name, rewardType: row.reward_type, discountType: row.discount_type, discountValue: Number(row.discount_value ?? 0),
     discountDisplay: row.discount_display ?? '', status: Number(row.status) || 1, validityDays: Number(row.validity_days ?? 30),
-    usageLimit: Number(row.usage_limit ?? 0), minSpend: Number(row.min_spend ?? 0),
+    usageLimit: Number(row.usage_limit ?? 0), minSpend: Number(row.min_spend ?? 0), couponId: Number(row.coupon_id) || undefined,
   });
   modalOpen.value = true;
+  if (!bound.value) void searchTemplates();
 }
 async function save(): Promise<void> {
   if (!form.name.trim()) { message.warning('Name is required'); return; }
@@ -102,8 +127,10 @@ onMounted(() => { void load(); });
       <a-table :columns="columns" :data-source="list" :loading="loading" :pagination="pagination" row-key="id" size="middle" :scroll="{ x: 1050 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'"><StatusTag :value="record.status" :map="W_STATUS" /></template>
+          <template v-else-if="column.key === 'template'">{{ record.coupon_id ? '#' + record.coupon_id : t('marketing.promoCodeBinding.unbound') }}</template>
           <template v-else-if="column.key === 'action_col'">
             <a-space :size="0">
+              <a-button type="link" size="small" @click="showAudit(record)">{{ t('marketing.welcomeEvent.history') }}</a-button>
               <a-button v-perm="'marketing:welcome:save'" type="link" size="small" @click="openEdit(record)">{{ t('common.edit') }}</a-button>
               <a-popconfirm title="Delete this reward?" @confirm="remove(record)">
                 <a-button v-perm="'marketing:welcome:save'" type="link" size="small" danger>{{ t('common.delete') }}</a-button>
@@ -114,11 +141,15 @@ onMounted(() => { void load(); });
       </a-table>
     </a-card>
 
-    <a-modal v-model:open="modalOpen" :title="editingId ? t('common.edit') : 'New Welcome Reward'" width="600px" :confirm-loading="saving" @ok="save">
-      <a-form :label-col="{ style: { width: '110px' } }" style="margin-top: 12px">
+    <a-drawer v-model:open="modalOpen" :title="editingId ? t('common.edit') : 'New Welcome Reward'" :width="576">
+      <a-form layout="vertical">
         <a-form-item label="Name" required><a-input v-model:value="form.name" /></a-form-item>
+        <a-form-item :label="t('marketing.promoCodeBinding.template')" :required="form.status === 1" :extra="t('marketing.promoCodeBinding.templateHint')">
+          <a-input v-if="bound" :value="'#' + form.couponId" disabled />
+          <a-select v-else v-model:value="form.couponId" show-search :filter-option="false" :options="templates" @search="searchTemplates" />
+        </a-form-item>
         <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="Reward Type"><a-select v-model:value="form.rewardType"><a-select-option v-for="r in REWARD_TYPES" :key="r" :value="r">{{ r }}</a-select-option></a-select></a-form-item></a-col>
+          <a-col :span="12"><a-form-item label="Reward Type"><a-select v-model:value="form.rewardType"><a-select-option v-for="r in REWARD_TYPES" :key="r" :value="r">{{ t('marketing.welcomeEvent.' + r) }}</a-select-option></a-select></a-form-item></a-col>
           <a-col :span="12"><a-form-item label="Discount Type"><a-select v-model:value="form.discountType"><a-select-option v-for="d in DISCOUNT_TYPES" :key="d" :value="d">{{ d }}</a-select-option></a-select></a-form-item></a-col>
           <a-col :span="12"><a-form-item label="Value"><a-input-number v-model:value="form.discountValue" :min="0" style="width: 100%" /></a-form-item></a-col>
           <a-col :span="12"><a-form-item label="Display"><a-input v-model:value="form.discountDisplay" /></a-form-item></a-col>
@@ -136,6 +167,11 @@ onMounted(() => { void load(); });
           </a-col>
         </a-row>
       </a-form>
-    </a-modal>
+      <template #extra><a-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</a-button></template>
+    </a-drawer>
+    <a-drawer v-model:open="auditOpen" :title="t('marketing.welcomeEvent.history')" :width="860">
+      <a-table :columns="grantColumns" :data-source="audit.list.value" :loading="audit.loading.value"
+               :pagination="audit.pagination.value" row-key="id" size="middle" />
+    </a-drawer>
   </PageContainer>
 </template>

@@ -69,11 +69,11 @@ const { t } = useI18n();
         </span>
       </span>
       <span class="c-runtime">
-        <button v-perm="'mch:promotions:status'" type="button" class="status-switch" role="switch" :aria-checked="Number(row.status) === 1" :disabled="['ended', 'expired'].includes(lifecycleKey(row))" :aria-label="Number(row.status) === 0 ? t('promotions.actions.start') : (Number(row.status) === 1 ? t('promotions.actions.pause') : t('promotions.actions.resume'))" @click="Number(row.status) === 0 ? $emit('publish', row) : $emit('toggle', row)"><span /></button>
+        <button v-perm="'mch:promotions:status'" type="button" class="status-switch" role="switch" :aria-checked="Number(row.status) === 1" :disabled="['ended', 'expired'].includes(lifecycleKey(row)) || (Number(row.promotion_kind) === 4 && Number(row.status) !== 1)" :aria-label="Number(row.status) === 0 ? t('promotions.actions.start') : (Number(row.status) === 1 ? t('promotions.actions.pause') : t('promotions.actions.resume'))" @click="Number(row.status) === 0 ? $emit('publish', row) : $emit('toggle', row)"><span /></button>
       </span>
       <span class="c-actions">
         <button
-          v-if="[0, 1, 2].includes(Number(row.status))"
+          v-if="Number(row.promotion_kind) !== 4 && [0, 1, 2].includes(Number(row.status))"
           v-perm="'mch:promotions:edit'"
           type="button"
           class="icon-btn"
@@ -83,6 +83,7 @@ const { t } = useI18n();
           <PromoIcon name="edit" :size="14" />
         </button>
         <button
+          v-if="Number(row.promotion_kind) !== 4"
           v-perm="'mch:promotions:duplicate'"
           type="button"
           class="icon-btn"

@@ -326,9 +326,9 @@ async function main() {
 
   const card2 = strip(await bundle.renderPromoCard({ promotion: fx.cards[1], currency: 'MMK', propertyNames: fx.propertyNames, roomNames: fx.roomNames }));
   check('草稿与已启用的待开始活动区分', card2.includes('>Draft<') && !card2.includes('>Upcoming<'));
-  check('草稿卡操作键为 `Start`', card2.includes('aria-label="Start"'));
+  check('旧长住草稿不能直接启用', !card2.includes('aria-label="Start"'));
   check('房型范围取房型名 `Deluxe King Only`', card2.includes('>Deluxe King Only<'));
-  check('草稿卡带编辑与更多菜单', card2.includes('>Edit Promotion<') && classesOf(card2, 'more-btn').length === 1);
+  check('旧长住草稿保留更多菜单', !card2.includes('>Edit Promotion<') && classesOf(card2, 'more-btn').length === 1);
 
   const card3 = strip(await bundle.renderPromoCard({ promotion: fx.cards[2], currency: 'MMK', propertyNames: fx.propertyNames, roomNames: fx.roomNames }));
   check('固定金额卡折扣文案 `MMK 10,000 Off`', textsOf(card3, 'meta-value').includes('MMK 10,000 Off'));
@@ -343,7 +343,7 @@ async function main() {
   for (const option of ['% Percentage', '$ Fixed Amount', 'Promo Code']) {
     check(`折扣类型卡片「${option}」`, drawer.includes(option));
   }
-  for (const label of ['Promotion Name', 'Description', 'Discount Value', 'Applicable Properties', 'Select Room Types', 'Usage Limit', 'Limit total number of uses', 'Promotion Condition', 'Start Date', 'Start Time', 'End Date', 'End Time', 'Redemption Rules', 'Terms &amp; Notes', 'Internal Staff Notes']) {
+  for (const label of ['Promotion Name', 'Description', 'Discount Value', 'Applicable Properties', 'Select Room Types', 'Usage Limit', 'Limit total number of uses', 'Start Date', 'Start Time', 'End Date', 'End Time', 'Redemption Rules', 'Terms &amp; Notes', 'Internal Staff Notes']) {
     check(`字段「${label}」`, drawer.includes(label));
   }
   check('百分比促销折扣单位只读显示 `%`', drawer.includes('>%<'));
@@ -365,8 +365,8 @@ async function main() {
   const longStayDrawer = strip(await bundle.renderPromoDrawer({
     open: true, detail: null, kind: 4, options: fx.options, saving: false,
   }));
-  check('长住抽屉字段 `Long Stay Rules`', longStayDrawer.includes('>Long Stay Rules<'));
-  check('长住抽屉字段 `Minimum nights` / `Maximum nights`', longStayDrawer.includes('>Minimum nights<') && longStayDrawer.includes('>Maximum nights<'));
+  check('从长住筛选创建时提供酒店档案建议入口', longStayDrawer.includes('Submit a Long Stay proposal from a hotel profile') && longStayDrawer.includes('href="/properties"'));
+  check('普通促销创建页不直接配置长住档', !longStayDrawer.includes('>Long Stay Rules<') && !longStayDrawer.includes('>Minimum nights<'));
 
   // ---------- 活动卡 ----------
   console.log('\nCampaignCard(功能需求:参与平台活动)');

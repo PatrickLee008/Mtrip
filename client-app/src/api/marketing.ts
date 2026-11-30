@@ -123,9 +123,9 @@ export function fetchBestCoupon(params: BestCouponParams): Promise<BestCoupon | 
 }
 
 export interface CouponMatchList {
-  /** 本人全部未使用券:可用的排前面并按抵扣额从大到小,不可用的带 unusableReason */
+  /** 本人未使用券:推荐券及可用券排前面,不可用的带 unusableReason */
   list: CouponView[];
-  /** 抵扣最高的一张;无可用券时为 null */
+  /** 服务端按活动优先级及抵扣额推荐的一张;无可用券时为 null */
   best: BestCoupon | null;
 }
 
@@ -144,6 +144,7 @@ export function fetchCouponMatchList(params: BestCouponParams): Promise<CouponMa
 export interface ImpressionItem {
   couponId?: number;
   campaignId?: number;
+  event?: 'impression' | 'click';
   /** 来源口径:app_list / app_detail / campaign_page,与后端 marketing_promotion_impression.source 一致 */
   source: string;
   count?: number;

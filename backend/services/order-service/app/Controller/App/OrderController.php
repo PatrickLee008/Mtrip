@@ -113,7 +113,7 @@ class OrderController extends AbstractController
             throw new BusinessException(ErrorCode::PARAM_ERROR, "该票种单人限购{$sku['book_limit']}张");
         }
 
-        $dates = $this->stockService->datesOf($orderType, $useDate, $endDate, $siteId, $propertyId);
+        $dates = $this->stockService->datesOf($orderType, $useDate, $endDate, $siteId, $propertyId, $roomTypeId);
         if (strtotime($dates[0]) < strtotime(date('Y-m-d'))) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, '使用日期不能早于今天');
         }
@@ -157,7 +157,7 @@ class OrderController extends AbstractController
             );
             // 长住优惠:仅酒店,按住宿夜数命中最高梯度,对原总价打折
             $tier = $orderType === 1 ? \Mtrip\Shared\Support\LongStayOffer::tier(
-                \Mtrip\Shared\Support\LongStayOffer::activeTiers($siteId, [$propertyId]), $propertyId, count($dates)
+                \Mtrip\Shared\Support\LongStayOffer::activeTiers($siteId, [$propertyId]), $propertyId, count($dates), $roomTypeId
             ) : null;
             $longstay = \Mtrip\Shared\Support\LongStayOffer::discount($tier, $totalAmount);
             // 优惠券(可选):校验归属/状态/有效期/适用范围/门槛,计算抵扣(不在此消耗,支付时消耗)

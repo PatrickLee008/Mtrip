@@ -167,6 +167,9 @@ try:
         tables=sql(f"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='{source}' AND TABLE_TYPE='BASE TABLE';").splitlines()
         sql(''.join(f'CREATE TABLE `{target}`.`{table}` LIKE `{source}`.`{table}`;' for table in tables))
     migrations=['V20261117100000__merchant-commercial-settings.sql','V20261120100100__multi-hotel-checkout-sessions.sql','V20261120120000__property-commercial-commission.sql','V20261120120100__pay-at-hotel-booking-settlements.sql','V20261123090000__scope-long-stay-tiers.sql','V20261124070000__consumer-affiliate-access.sql','V20261125080000__consumer-affiliate-link-opens.sql','V20261126090000__booking-refund-destination.sql','V20261126090100__hotel-long-stay-ranges.sql']
+    migrations.extend(['V20261130090100__campaign-funding-approval.sql','V20261130090600__voucher-entitlements.sql',
+        'V20261130090700__welcome-reward-grants.sql','V20261130090800__campaign-claim-attribution.sql',
+        'V20261130091000__long-stay-room-types.sql'])
     for _ in range(2):
         for filename in migrations:
             isolated=(ROOT/'database/migrations'/filename).read_text(encoding='utf-8').replace('mtrip_business',B).replace('mtrip_system',S)
@@ -205,6 +208,8 @@ try:
     check('out-of-range merchant prepayment is refused',choice(True,21)['code']==40001)
     check('employee cannot change merchant preferences',merchant('pay-at-hotel/terms',dict(noShowEnabled=False,depositRate=0),owner=False)['code'] in [40301,40302])
     first=book(); original=row(first)
+    rewards_template=int(sql(f"INSERT INTO `{B}`.marketing_coupon(site_id,coupon_name,coupon_type,discount_value,funding_source,status,valid_type,valid_days) VALUES(7,'First completed booking',1,1000,2,1,2,7); SELECT LAST_INSERT_ID();"))
+    welcome_id=int(sql(f"INSERT INTO `{B}`.marketing_welcome_reward(site_id,name,reward_type,status,coupon_id,validity_days) VALUES(7,'First completed booking','first_booking',1,{rewards_template},7); SELECT LAST_INSERT_ID();"))
     check('consumer booking responses exclude internal commercial terms','commercialTerms' not in first['priceDetail']['hotelOption'])
     check('canonical admin policy enables booking without a second hidden property switch',original['paid']=='30200.00')
     check('PRD room-price example has one extra fee and the correct hotel balance',original['hotel']=='70000.00' and original['commission']=='10000.00' and original['deposit']=='20000.00' and original['fee']=='200.00')
@@ -216,7 +221,12 @@ try:
     check('actual check-in completes operations without pretending hotel cash was verified',row(first)['operational']==1)
     data(merchant('order/check-in',dict(id=first['orderId']),base=ORDER))
     check('repeated check-in does not duplicate operational completion',sql(f"SELECT COUNT(*) FROM `{B}`.order_booking_event WHERE order_id={first['orderId']} AND event_type='hotel_settlement_completed';")=='1')
+    check('booking payment and check-in do not trigger the welcome reward',
+        sql(f"SELECT COUNT(*) FROM `{B}`.marketing_welcome_reward_grant WHERE reward_id={welcome_id};")=='0')
     data(merchant('order/check-out',dict(id=first['orderId']),base=ORDER)); job('reconcile')
+    data(merchant('order/check-out',dict(id=first['orderId']),base=ORDER))
+    check('first checkout grants the welcome reward once even if checkout is retried',
+        sql(f"SELECT COUNT(*) FROM `{B}`.marketing_welcome_reward_grant WHERE reward_id={welcome_id} AND user_id={UID} AND order_id={first['orderId']};")=='1')
     settlement=int(sql(f"SELECT id FROM `{B}`.finance_merchant_settle WHERE order_id={first['orderId']};"))
     check('checkout creates a booking settlement for prepaid merchant funds only',sql(f'SELECT settle_amount FROM `{B}`.finance_merchant_settle WHERE id={settlement};')=='20000.00' and row(first)['reconciliation']==1)
     job('reconcile')
@@ -533,11 +543,42 @@ try:
     exclusive=data(app('trip/quote',dict(items=lines,couponId=92)))
     allowed=data(app('trip/quote',dict(items=lines+[dict(lines[0],propertyId=82,roomTypeId=92)],couponId=92)))
     check('eligible coupons apply after the long-stay discount',exclusive['couponDiscount']==1000 and allowed['couponDiscount']==1000)
-    data(save_tier(dict(tier,minNights=31,maxNights=60,discountRate=25,platformFundingPct=40)))
+    funded_tier = dict(tier,minNights=31,maxNights=60,discountRate=25,platformFundingPct=40,roomTypeIds=[91])
+    check('long stay rejects room types from other hotels',save_tier(dict(funded_tier,status=2,roomTypeIds=[92]))['code']==40001)
+    sql(f"INSERT INTO `{B}`.hotel_room_type(id,site_id,property_id,room_name,status,publish_status,approved_version,base_price,base_stock,currency) "
+        f"VALUES(93,7,81,'Other room at same hotel',1,2,1,80000,100,'MMK');")
+    check('platform-funded Long Stay must be approved before activation',save_tier(funded_tier)['code']==40901)
+    funded_tier_id=data(save_tier(dict(funded_tier,status=2)))['id']
+    funding_root='marketing/campaign/funding/'
+    review_perms=['marketing:campaign:funding-review']
+    data(admin(funding_root+'budget',dict(siteId=7,amount=100000),base=marketing,site=7,super=False,actor=1002,perms=review_perms))
+    request=data(admin(funding_root+'request',dict(targetType='longstay',targetId=funded_tier_id,amount=60000,reason='Long-stay QA'),
+        base=marketing,perms=['marketing:longstay:save']))['id']
+    data(admin(funding_root+'decision',dict(id=request,action='approve'),base=marketing,site=7,super=False,actor=1002,perms=review_perms))
+    data(save_tier(dict(funded_tier,id=funded_tier_id)))
+    pending = []
+    for min_nights in (10, 15):
+        target = data(save_tier(dict(funded_tier,status=2,propertyId=82,roomTypeIds=[92],minNights=min_nights,maxNights=min_nights+2)))['id']
+        pending.append(data(admin(funding_root+'request',dict(targetType='longstay',targetId=target,amount=30000,reason='Budget concurrency QA'),
+            base=marketing,perms=['marketing:longstay:save']))['id'])
+    def approve_funding(request_id, actor):
+        return admin(funding_root+'decision',dict(id=request_id,action='approve'),base=marketing,site=7,super=False,actor=actor,perms=review_perms)['code']
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        decisions = sorted(workers.map(approve_funding, pending, [1002, 1003]))
+    budget = data(admin(funding_root+'budget',base=marketing,site=7,super=False,actor=1002,perms=review_perms))
+    check(f'concurrent funding approvals cannot overdraw the same site budget ({decisions}, {budget})',
+        decisions==[0,40901] and budget['reserved']==90000 and budget['available']==10000)
     end60=(datetime.fromisoformat(ARRIVE)+timedelta(days=60)).date().isoformat()
     long_quote=data(app('trip/quote',dict(items=[dict(lines[0],endDate=end60)])))
     check('60 nights are eligible only at the configured hotel',long_quote['longstayDiscount']>0
         and app('trip/quote',dict(items=[dict(lines[0],endDate=end60,propertyId=82,roomTypeId=92)]))['code']!=0)
+    long_detail=hotels(f'detail?propertyId=81&checkIn={ARRIVE}&checkOut={end60}')
+    available_rooms={int(room['id']): room['available'] for room in long_detail['skus']}
+    check('60 nights require an eligible room in discovery, trip quote and single order',
+        available_rooms[91]>0 and available_rooms[93]==0
+        and app('trip/quote',dict(items=[dict(lines[0],endDate=end60,roomTypeId=93)]))['code']==40001
+        and app('create',dict(propertyId=81,roomTypeId=93,quantity=1,useDate=ARRIVE,endDate=end60,
+            contactName='QA',contactPhone='0912345678'))['code']==40001)
     funded=book(payAtHotel=0,endDate=end60)
     snap=json.loads(sql(f"SELECT longstay_funding_snapshot FROM `{B}`.order_main WHERE id={funded['orderId']};"))
     check('the booking freezes a 40/60 split for its long-stay discount',

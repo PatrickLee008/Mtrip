@@ -305,6 +305,7 @@ class PromotionController extends AbstractController
     {
         $merchantId = $this->resolveMerchantId();
         $data = $this->validatedPayload($merchantId);
+        $this->assertSelfServiceKind((int) $data['promotion_kind']);
         $data['merchant_id'] = $merchantId;
         $data['site_id'] = $this->merchantSiteId($merchantId);
         $data['status'] = $this->intInput('enabled', 1) === 1 ? 1 : 2;
@@ -325,6 +326,8 @@ class PromotionController extends AbstractController
         $coupon = $this->findScoped($this->requireId());
         $data = $this->validatedPayload((int) $coupon['merchant_id'], (int) $coupon['id']);
         CouponVersion::change((int) $coupon['id'], 'edit', 'merchant', MerchantContext::adminId(), function (array $row) use ($data) {
+            $this->assertSelfServiceKind((int) $row['promotion_kind']);
+            $this->assertSelfServiceKind((int) $data['promotion_kind']);
             if (! in_array((int) $row['status'], [0, 1, 2], true)) {
                 throw new BusinessException(ErrorCode::DATA_CONFLICT, 'ended promotions cannot be edited');
             }
@@ -347,6 +350,7 @@ class PromotionController extends AbstractController
     {
         $coupon = $this->findScoped($this->requireId());
         $coupon = (array) Db::table('marketing_coupon')->find($coupon['id']);
+        $this->assertSelfServiceKind((int) $coupon['promotion_kind']);
         if ((int) $coupon['valid_type'] !== 1 || ! $coupon['valid_start'] || ! $coupon['valid_end'] || $coupon['valid_start'] >= $coupon['valid_end']) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, 'Set explicit start and end date/time before duplicating.');
         }
@@ -438,6 +442,7 @@ class PromotionController extends AbstractController
             $next = $action === 'enable' ? 1 : ($action === 'toggle' ? ($status === 1 ? 2 : 1) : 3);
             $data = ['status' => $next];
             if ($next === 1) {
+                $this->assertSelfServiceKind((int) $row['promotion_kind']);
                 if ((int) $row['valid_type'] !== 1 || ! $row['valid_start'] || ! $row['valid_end'] || $row['valid_end'] <= gmdate('Y-m-d H:i:s')) {
                     throw new BusinessException(ErrorCode::PARAM_ERROR, 'Set a valid start and end date/time before enabling.');
                 }
@@ -644,6 +649,13 @@ class PromotionController extends AbstractController
     }
 
     // ─────────────────────────── 表单校验 ───────────────────────────
+
+    private function assertSelfServiceKind(int $kind): void
+    {
+        if ($kind === self::KIND_LONG_STAY) {
+            throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Submit a Long Stay proposal from the hotel profile for platform review.');
+        }
+    }
 
     private function validatedPayload(int $merchantId, int $editingId = 0): array
     {

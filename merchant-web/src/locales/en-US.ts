@@ -5,6 +5,7 @@ import { supportEn } from './support';
  */
 export default {
   stayProposal: {
+    openHotelProfiles: "Submit a Long Stay proposal from a hotel profile",
     title: "Long Stay proposals",
     submit: "Submit proposal",
     revise: "Revise",

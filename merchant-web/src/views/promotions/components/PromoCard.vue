@@ -35,7 +35,7 @@ const isActive = computed(() => Number(props.promotion.status) === 1);
 const isDraft = computed(() => Number(props.promotion.status) === 0);
 const state = computed(() => lifecycleKey(props.promotion));
 const longStay = computed(() => kindOf(props.promotion) === 4);
-const canToggle = computed(() => ['draft', 'active', 'upcoming', 'paused'].includes(state.value));
+const canToggle = computed(() => (!longStay.value || isActive.value) && ['draft', 'active', 'upcoming', 'paused'].includes(state.value));
 
 const title = computed(() => String(props.promotion.coupon_name || ''));
 const description = computed(() => String(props.promotion.description || props.promotion.remark || ''));
@@ -57,7 +57,7 @@ const validity = computed(() => validityText(props.promotion));
           <button type="button" class="more-btn" :aria-label="t('promotions.table.actions')"><span aria-hidden="true">&#8942;</span></button>
           <template #overlay>
             <a-menu>
-              <a-menu-item key="duplicate" v-perm="'mch:promotions:duplicate'" @click="$emit('duplicate', promotion)">{{ t('promotions.actions.duplicate') }}</a-menu-item>
+              <a-menu-item v-if="!longStay" key="duplicate" v-perm="'mch:promotions:duplicate'" @click="$emit('duplicate', promotion)">{{ t('promotions.actions.duplicate') }}</a-menu-item>
               <a-menu-item v-if="[1, 2].includes(Number(promotion.status))" key="end" v-perm="'mch:promotions:status'" @click="$emit('end', promotion)">{{ t('promotions.actions.end') }}</a-menu-item>
               <a-menu-item v-if="[0, 1, 2, 3].includes(Number(promotion.status))" key="remove" v-perm="'mch:promotions:delete'" danger @click="$emit('remove', promotion)">{{ t('promotions.actions.archive') }}</a-menu-item>
             </a-menu>
@@ -86,7 +86,7 @@ const validity = computed(() => validityText(props.promotion));
     </div>
 
     <footer class="card-actions">
-      <button v-if="[0, 1, 2].includes(Number(promotion.status))" v-perm="'mch:promotions:edit'" type="button" class="action-btn" @click="$emit('edit', promotion)">
+      <button v-if="!longStay && [0, 1, 2].includes(Number(promotion.status))" v-perm="'mch:promotions:edit'" type="button" class="action-btn" @click="$emit('edit', promotion)">
         <PromoIcon name="edit" :size="14" />
         <span>{{ t('promotions.drawer.editTitle') }}</span>
       </button>

@@ -7,6 +7,7 @@ namespace App\Controller\App;
 use App\Controller\AppAbstractController;
 use App\Service\CouponView;
 use App\Service\CampaignCouponEligibility;
+use App\Service\VoucherEligibility;
 
 use Hyperf\Di\Annotation\Inject;
 use Hyperf\DbConnection\Db;
@@ -32,17 +33,7 @@ class MarketingController extends AppAbstractController
     public function campaigns(): array
     {
         $siteId = $this->requireSiteId();
-        $now = date('Y-m-d H:i:s');
-        $rows = Db::table('marketing_campaign')
-            ->where('site_id', $siteId)
-            ->where('status', 1)
-            ->whereNull('deleted_at')
-            ->where(static function ($q) use ($now) {
-                $q->whereNull('start_time')->orWhere('start_time', '<=', $now);
-            })
-            ->where(static function ($q) use ($now) {
-                $q->whereNull('end_time')->orWhere('end_time', '>=', $now);
-            })
+        $rows = $this->visibleCampaigns($siteId)
             // 促销中心按活动类型分页签(0常规 1季节 2每周 3每月 4节日/特别活动);不传 = 全部
             ->when(($type = $this->input('campaignType')) !== null && $type !== '', static fn ($q) => $q->where('campaign_type', (int) $type))
             ->orderBy('sort')->orderByDesc('id')
@@ -56,9 +47,7 @@ class MarketingController extends AppAbstractController
     {
         $siteId = $this->requireSiteId();
         $userId = UserContext::userId();
-        $c = Db::table('marketing_campaign')
-            ->where('id', $this->requireId())->where('site_id', $siteId)
-            ->where('status', 1)->whereNull('deleted_at')->first();
+        $c = $this->visibleCampaigns($siteId)->where('id', $this->requireId())->first();
         if (! $c) {
             throw new BusinessException(ErrorCode::NOT_FOUND, '活动不存在或已下架');
         }
@@ -76,6 +65,14 @@ class MarketingController extends AppAbstractController
         }
         unset($c['deleted_at']);
         return Result::success($c);
+    }
+
+    private function visibleCampaigns(int $siteId): \Hyperf\Database\Query\Builder
+    {
+        $now = gmdate('Y-m-d H:i:s');
+        return Db::table('marketing_campaign')->whereIn('site_id', [0, $siteId])->where('status', 1)->whereNull('deleted_at')
+            ->where(static fn ($q) => $q->whereNull('start_time')->orWhere('start_time', '<=', $now))
+            ->where(static fn ($q) => $q->whereNull('end_time')->orWhere('end_time', '>', $now));
     }
 
     /** 促销中心 Banner:复用 marketing_banner 专题位(position=3),展示中 */
@@ -110,6 +107,7 @@ class MarketingController extends AppAbstractController
 
         $query = Db::table('marketing_coupon')
             ->where('site_id', $siteId)
+            ->whereNotIn('id', Db::table('marketing_welcome_reward')->whereNotNull('coupon_id')->select('coupon_id'))
             ->where('status', 1)
             ->whereNull('deleted_at')
             ->where(static function ($q) use ($now) {
@@ -251,9 +249,10 @@ class MarketingController extends AppAbstractController
             }
             $mine = Db::table('marketing_coupon_receive')
                 ->where('coupon_id', $couponId)->where('user_id', $userId)->whereNull('deleted_at')->count();
-            $this->assertCouponIssuable($c, (int) $mine);
+            $campaignId = (int) $promo['campaign_id'];
+            $this->assertCouponIssuable($c, (int) $mine, $campaignId);
 
-            $issued = $this->issueCoupon($siteId, $userId, $c);
+            $issued = $this->issueCoupon($siteId, $userId, $c, $campaignId);
             Db::table('marketing_promo_code_redeem')->insert([
                 'site_id' => $siteId,
                 'promo_code_id' => $promo['id'],
@@ -316,65 +315,25 @@ class MarketingController extends AppAbstractController
      */
     public function couponMatchList(): array
     {
-        $userId = UserContext::userId();
-        $ctx = [
-            'siteId' => $this->requireSiteId(),
-            'orderType' => $this->intInput('orderType', 1),
-            'propertyId' => $this->intInput('propertyId'),
-            'roomTypeId' => $this->intInput('roomTypeId'),
-            'goodsId' => $this->intInput('goodsId'),
-            'skuId' => $this->intInput('skuId'),
-            'amount' => round($this->floatInput('amount'), 2),
-            'items' => $this->couponItems(),
-        ];
-
-        $rows = Db::table('marketing_coupon_receive as r')
-            ->join('marketing_coupon as c', 'c.id', '=', 'r.coupon_id')
-            ->leftJoin('marketing_coupon_version as v', 'v.id', '=', 'r.coupon_version_id')
-            ->where('r.user_id', $userId)
-            ->where('r.status', 0)
-            ->whereNull('r.deleted_at')
-            ->orderByDesc('r.id')
-            ->limit(100)
-            ->get(CouponView::RECEIVE_COLUMNS);
-
-        $views = [];
-        foreach ($rows as $row) {
-            $views[] = $this->couponView->receive((array) $row, $ctx);
-        }
-        $this->couponView->attachApplicable($views);
-
-        // 可用的排前面并按抵扣额从大到小;不可用的保持领取时间倒序
-        usort($views, static function (array $a, array $b) {
-            $ua = $a['unusableReason'] === null ? 0 : 1;
-            $ub = $b['unusableReason'] === null ? 0 : 1;
-            if ($ua !== $ub) {
-                return $ua <=> $ub;
-            }
-            return $b['discount'] <=> $a['discount'];
+        $views = $this->couponMatches();
+        $best = $this->recommendCoupon($views);
+        $bestId = $best['couponId'] ?? 0;
+        usort($views, static function (array $a, array $b) use ($bestId): int {
+            $rank = static fn (array $view) => $view['receive_id'] === $bestId ? 0 : ($view['unusableReason'] === null ? 1 : 2);
+            return $rank($a) <=> $rank($b) ?: $b['discount'] <=> $a['discount'];
         });
-
-        $best = null;
-        foreach ($views as $view) {
-            if ($view['unusableReason'] === null && $view['discount'] > 0) {
-                $best = [
-                    'couponId' => $view['receive_id'],
-                    'couponName' => $view['coupon_name'],
-                    'discount' => $view['discount'],
-                ];
-                break;
-            }
-        }
+        $views = array_slice($views, 0, 100);
+        $this->couponView->attachApplicable($views);
         return Result::success(['list' => $views, 'best' => $best]);
     }
 
-    /**
-     * 自动择优:给定 orderType/goodsId/skuId/amount,在本人可用券中返回抵扣最高的一张
-     * 返回 { couponId(领券记录ID), couponName, discount } 或 null(无可用券)
-     */
     public function bestMatch(): array
     {
-        $userId = UserContext::userId();
+        return Result::success($this->recommendCoupon($this->couponMatches()));
+    }
+
+    private function couponMatches(): array
+    {
         $ctx = [
             'siteId' => $this->requireSiteId(),
             'orderType' => $this->intInput('orderType', 1),
@@ -385,37 +344,45 @@ class MarketingController extends AppAbstractController
             'amount' => round($this->floatInput('amount'), 2),
             'items' => $this->couponItems(),
         ];
-        $now = date('Y-m-d H:i:s');
 
         $rows = Db::table('marketing_coupon_receive as r')
             ->join('marketing_coupon as c', 'c.id', '=', 'r.coupon_id')
             ->leftJoin('marketing_coupon_version as v', 'v.id', '=', 'r.coupon_version_id')
-            ->where('r.user_id', $userId)
+            ->where('r.user_id', UserContext::userId())
+            ->where('r.site_id', $ctx['siteId'])
             ->where('r.status', 0)
             ->whereNull('r.deleted_at')
-            ->where(static function ($q) use ($now) {
-                $q->whereNull('r.valid_start')->orWhere('r.valid_start', '<=', $now);
-            })
-            ->where(static function ($q) use ($now) {
-                $q->whereNull('r.valid_end')->orWhere('r.valid_end', '>=', $now);
-            })
+            ->orderByDesc('r.id')
             ->get(CouponView::RECEIVE_COLUMNS);
 
-        $best = null;
-        foreach ($rows as $row) {
-            $view = $this->couponView->receive((array) $row, $ctx);
+        return $rows->map(fn ($row) => $this->couponView->receive((array) $row, $ctx))->all();
+    }
+
+    private function recommendCoupon(array $views): ?array
+    {
+        $campaign = null;
+        $standalone = null;
+        foreach ($views as $view) {
             if ($view['unusableReason'] !== null || $view['discount'] <= 0) {
                 continue;
             }
-            if ($best === null || $view['discount'] > $best['discount']) {
-                $best = [
-                    'couponId' => $view['receive_id'],
-                    'couponName' => $view['coupon_name'],
-                    'discount' => $view['discount'],
-                ];
+            if ($view['campaignId'] === 0) {
+                if ($standalone === null || $view['discount'] > $standalone['discount']) {
+                    $standalone = $view;
+                }
+                continue;
+            }
+            if ($campaign === null
+                || [$view['campaignPriority'], $view['discount']] > [$campaign['campaignPriority'], $campaign['discount']]) {
+                $campaign = $view;
             }
         }
-        return Result::success($best);
+        $best = ($standalone['discount'] ?? 0) > ($campaign['discount'] ?? 0) ? $standalone : $campaign;
+        return $best === null ? null : [
+            'couponId' => $best['receive_id'],
+            'couponName' => $best['coupon_name'],
+            'discount' => $best['discount'],
+        ];
     }
 
     /**
@@ -436,7 +403,7 @@ class MarketingController extends AppAbstractController
             throw new BusinessException(ErrorCode::PARAM_ERROR, 'items is required');
         }
 
-        $today = date('Y-m-d');
+        $today = gmdate('Y-m-d');
         $accepted = 0;
         foreach (array_slice(array_values($items), 0, 50) as $item) {
             if (! is_array($item)) {
@@ -447,21 +414,23 @@ class MarketingController extends AppAbstractController
             if ($couponId <= 0 && $campaignId <= 0) {
                 continue;
             }
+            if ($campaignId > 0 && ! $this->visibleCampaigns($siteId)->where('id', $campaignId)->exists()) {
+                continue;
+            }
             $count = min(50, max(1, (int) ($item['count'] ?? 1)));
             $source = mb_substr(preg_replace('/[^a-z0-9_]/i', '', (string) ($item['source'] ?? 'app')) ?: 'app', 0, 32);
+            $counter = ($item['event'] ?? '') === 'click' ? 'clicks' : 'impressions';
 
             $scope = [
+                'site_id' => $siteId,
                 'coupon_id' => $couponId,
                 'campaign_id' => $campaignId,
                 'stat_date' => $today,
                 'source' => $source,
             ];
             // 先 insertOrIgnore 占位再累加:并发下靠唯一键兜底,避免「先查后插」的竞态
-            Db::table('marketing_promotion_impression')->insertOrIgnore($scope + [
-                'site_id' => $siteId,
-                'impressions' => 0,
-            ]);
-            Db::table('marketing_promotion_impression')->where($scope)->increment('impressions', $count);
+            Db::table('marketing_promotion_impression')->insertOrIgnore($scope);
+            Db::table('marketing_promotion_impression')->where($scope)->increment($counter, $count);
             $accepted++;
         }
 
@@ -491,6 +460,7 @@ class MarketingController extends AppAbstractController
         $views = array_map(
             function (array $row) use ($received) {
                 $eligible = CampaignCouponEligibility::apply($row);
+                $eligible = $eligible === null ? null : VoucherEligibility::apply($eligible, UserContext::userId());
                 if ($eligible === null) $row['status'] = 2;
                 return $this->couponView->template($eligible ?? $row, (int) ($received[$row['id']] ?? 0));
             },
@@ -501,11 +471,15 @@ class MarketingController extends AppAbstractController
     }
 
     /** 生成券码并写领券记录 + 累加已领数;返回 { receiveId, couponCode, validStart, validEnd } */
-    private function issueCoupon(int $siteId, int $userId, array $c): array
+    private function issueCoupon(int $siteId, int $userId, array $c, int $campaignId = 0): array
     {
         $version = CouponVersion::ensure($c);
-        $c = CampaignCouponEligibility::apply($c, true);
-        if ($c === null) throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Campaign participation is no longer eligible.');
+        $c = CampaignCouponEligibility::apply($c, true, $campaignId);
+        $c = $c === null ? null : VoucherEligibility::apply($c, $userId, true);
+        if ($c === null) {
+            throw new BusinessException($campaignId > 0 ? ErrorCode::PROMO_CODE_INELIGIBLE : ErrorCode::DATA_CONFLICT,
+                'Campaign participation is no longer eligible.');
+        }
         $now = time();
         // 有效期:领后N天型从当前算,固定型取模板区间
         if ((int) $c['valid_type'] === 2) {
@@ -515,11 +489,17 @@ class MarketingController extends AppAbstractController
             $validStart = $c['valid_start'];
             $validEnd = $c['valid_end'];
         }
+        if (! empty($c['voucher_end'])) {
+            $voucherEnd = $c['voucher_end'] . ' 23:59:59';
+            $validEnd = $validEnd ? min($validEnd, $voucherEnd) : $voucherEnd;
+        }
         $code = 'CP' . date('ymd') . strtoupper(bin2hex(random_bytes(6)));
         $receiveId = Db::table('marketing_coupon_receive')->insertGetId([
             'site_id' => $siteId,
             'coupon_id' => (int) $c['id'],
             'coupon_version_id' => $version,
+            'voucher_id' => $c['voucher_id'] ?? 0,
+            'campaign_id' => $c['campaign_id'] ?? 0,
             'rules_snapshot' => json_encode($c, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'user_id' => $userId,
             'coupon_code' => $code,
@@ -528,6 +508,9 @@ class MarketingController extends AppAbstractController
             'valid_end' => $validEnd,
         ]);
         Db::table('marketing_coupon')->where('id', $c['id'])->increment('received_count');
+        if (! empty($c['voucher_id'])) {
+            Db::table('marketing_voucher')->where('id', $c['voucher_id'])->increment('claimed');
+        }
         return [
             'receiveId' => (int) $receiveId,
             'couponCode' => $code,
@@ -550,9 +533,9 @@ class MarketingController extends AppAbstractController
     }
 
     /** 兑换侧校验:同一套判定,但映射到促销码的细分错误码 */
-    private function assertCouponIssuable(array $c, int $mine): void
+    private function assertCouponIssuable(array $c, int $mine, int $campaignId): void
     {
-        $blocker = $this->claimBlocker($c, $mine);
+        $blocker = $this->claimBlocker($c, $mine, $campaignId);
         match ($blocker) {
             CouponView::REASON_SOLD_OUT => throw new BusinessException(ErrorCode::PROMO_CODE_EXHAUSTED),
             CouponView::REASON_LIMIT_REACHED => throw new BusinessException(ErrorCode::PROMO_CODE_DUPLICATED),
@@ -563,9 +546,13 @@ class MarketingController extends AppAbstractController
     }
 
     /** 券模板可领判定:复用 CouponView 的口径,保证「能不能领」与「列表上显示能不能领」一致 */
-    private function claimBlocker(array $c, int $mine): ?string
+    private function claimBlocker(array $c, int $mine, int $campaignId = 0): ?string
     {
-        $c = CampaignCouponEligibility::apply($c);
+        if (Db::table('marketing_welcome_reward')->where('coupon_id', $c['id'])->exists()) {
+            return CouponView::REASON_OFFLINE;
+        }
+        $c = CampaignCouponEligibility::apply($c, campaignId: $campaignId);
+        $c = $c === null ? null : VoucherEligibility::apply($c, UserContext::userId());
         return $c === null ? CouponView::REASON_OFFLINE : $this->couponView->template($c, $mine)['unusableReason'];
     }
 

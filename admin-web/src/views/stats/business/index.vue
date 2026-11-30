@@ -9,7 +9,7 @@ const REPORTS = [
   { key: 'merchant', title: 'Merchant Reports', desc: 'Onboarding, verification status, activity, revenue and settlement history', to: '/stats/merchant' },
   { key: 'booking', title: 'Booking Reports', desc: 'All bookings with check-in/out, room types, cancellation rates and channels', to: '/stats/custom' },
   { key: 'revenue', title: 'Revenue Reports', desc: 'Gross revenue, commissions, refunds, net settlements by category', to: '/stats/custom' },
-  { key: 'campaign', title: 'Campaign Reports', desc: 'Campaign performance, budget utilization, ROI by campaign type', to: '/stats/finance' },
+  { key: 'campaign', title: 'Campaign Reports', desc: 'Campaign impressions, clicks and performance by source', to: '/marketing/analytics' },
   { key: 'affiliate', title: 'Affiliate Reports', desc: 'Partner performance, referral counts, commission payouts, fraud summary', to: '/affiliate/partners' },
   { key: 'inventory', title: 'Inventory Reports', desc: 'Availability rates, occupancy metrics, sync status and alert history', to: '/inventory/overview' },
 ];

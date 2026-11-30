@@ -42,15 +42,23 @@ final class LongStayOffer
             ->map(static fn ($row) => (array) $row)->all();
     }
 
-    public static function tier(array $tiers, int $propertyId, int $nights): ?array
+    public static function tier(array $tiers, int $propertyId, int $nights, ?int $roomTypeId = null): ?array
     {
         foreach ($tiers as $tier) {
             if ((int) $tier['property_id'] === $propertyId && (int) $tier['min_nights'] <= $nights
                 && $nights <= (int) ($tier['max_nights'] ?? self::ORDINARY_NIGHTS)) {
-                return $tier;
+                $rooms = self::roomTypes($tier);
+                if ($roomTypeId === null || $rooms === [] || in_array($roomTypeId, $rooms, true)) {
+                    return $tier;
+                }
             }
         }
         return null;
+    }
+
+    public static function roomTypes(array $tier): array
+    {
+        return json_decode($tier['room_type_ids'] ?? 'null', true) ?? [];
     }
 
     public static function discount(?array $tier, float $original): float

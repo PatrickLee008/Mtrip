@@ -19,7 +19,8 @@ class OrderStockService
     /**
      * 订单占用的库存日期:酒店=入住到离店前一晚,门票=单日
      */
-    public function datesOf(int $orderType, string $useDate, ?string $endDate, ?int $siteId = null, ?int $propertyId = null): array
+    public function datesOf(int $orderType, string $useDate, ?string $endDate, ?int $siteId = null, ?int $propertyId = null,
+        ?int $roomTypeId = null): array
     {
         if ($orderType !== 1) {
             return [$useDate];
@@ -32,8 +33,8 @@ class OrderStockService
         $nights = (int) round(($end - $start) / 86400);
         // Stock operations on an existing booking must continue after its offer expires.
         if ($siteId !== null && $nights > LongStayOffer::ORDINARY_NIGHTS
-            && ! LongStayOffer::tier(LongStayOffer::activeTiers($siteId, [$propertyId]), (int) $propertyId, $nights)) {
-            throw new BusinessException(ErrorCode::PARAM_ERROR, 'Stay exceeds this hotel’s active Long Stay eligibility');
+            && ! LongStayOffer::tier(LongStayOffer::activeTiers($siteId, [$propertyId]), (int) $propertyId, $nights, $roomTypeId)) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, 'Stay exceeds this room type’s active Long Stay eligibility');
         }
         $dates = [];
         for ($t = $start; $t < $end; $t += 86400) {

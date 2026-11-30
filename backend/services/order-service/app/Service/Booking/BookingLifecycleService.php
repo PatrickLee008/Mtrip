@@ -281,6 +281,7 @@ class BookingLifecycleService
             ]);
             $order = $this->lockOrder($orderId);
             $this->events->log($order, 'checked_out', BookingConst::OPERATOR_MERCHANT, $operatorId, $operatorName);
+            \Mtrip\Shared\Support\WelcomeReward::onCompletedBooking($order);
             return [$order, true];
         });
         if ($changed) {

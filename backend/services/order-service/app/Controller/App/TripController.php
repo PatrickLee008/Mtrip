@@ -469,7 +469,7 @@ class TripController extends AbstractController
             [$original, $changes] = $this->stockService->lock(
                 $siteId, $p['propertyId'], 0, 1, $p['roomTypeId'], $p['room'], $p['dates'], $p['quantity'], $p['isCitizen'], $dryRun
             );
-            $tier = \Mtrip\Shared\Support\LongStayOffer::tier($tiers, $p['propertyId'], count($p['dates']));
+            $tier = \Mtrip\Shared\Support\LongStayOffer::tier($tiers, $p['propertyId'], count($p['dates']), $p['roomTypeId']);
             $longstay = \Mtrip\Shared\Support\LongStayOffer::discount($tier, $original);
             $net = round($original - $longstay, 2);
             $tripTotal = round($tripTotal + $net, 2);
@@ -615,7 +615,7 @@ class TripController extends AbstractController
             throw new BusinessException(ErrorCode::NOT_FOUND, "第" . ($idx + 1) . "项房型不存在或已停售");
         }
         $room = (array) $room;
-        $dates = $this->stockService->datesOf(1, $useDate, $endDate, $siteId, $propertyId);
+        $dates = $this->stockService->datesOf(1, $useDate, $endDate, $siteId, $propertyId, $roomTypeId);
         if (strtotime($dates[0]) < strtotime(date('Y-m-d'))) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, "第" . ($idx + 1) . "项入住日期不能早于今天");
         }
