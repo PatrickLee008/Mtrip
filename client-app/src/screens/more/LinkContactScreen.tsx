@@ -297,7 +297,7 @@ export default function LinkContactScreen() {
 
       <View style={[moreShared.panel, styles.helpPanel]}>
         <Text style={styles.desc}>{t('more.linkContact.needHelp')}</Text>
-        <Pressable onPress={() => navigation.navigate('Chat', { type: 2 })} hitSlop={8}>
+        <Pressable onPress={() => navigation.navigate('ContactUs', { recovery: true })} hitSlop={8}>
           <Text style={styles.link}>{t('more.linkContact.contactSupport')}</Text>
         </Pressable>
       </View>

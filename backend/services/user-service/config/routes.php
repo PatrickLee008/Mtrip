@@ -18,6 +18,7 @@ use App\Controller\App\AccountController;
 use App\Controller\App\AffiliatePayoutAccountController;
 use App\Controller\App\AppealController;
 use App\Controller\App\AuthController;
+use App\Controller\App\PasswordController;
 use App\Controller\App\FacebookAuthController;
 use App\Controller\App\TikTokAuthController;
 use App\Controller\App\AppleAuthController;
@@ -61,7 +62,9 @@ Router::post('/api/v1/auth/apple/callback', [AppleCallbackController::class, 'ca
 Router::post('/api/v1/app/auth/sms/send', [AuthController::class, 'smsSend']);
 Router::post('/api/v1/app/auth/sms/verify', [AuthController::class, 'smsVerify']);
 Router::post('/api/v1/app/auth/login-by-sms', [AuthController::class, 'loginBySms']);
-Router::post('/api/v1/app/auth/reset-password', [AuthController::class, 'resetPassword']);
+Router::post('/api/v1/app/auth/email/send', [PasswordController::class, 'sendRecoveryEmail']);
+Router::post('/api/v1/app/auth/email/verify', [PasswordController::class, 'verifyRecoveryEmail']);
+Router::post('/api/v1/app/auth/reset-password', [PasswordController::class, 'resetPassword']);
 
 // 登录态接口
 Router::addGroup('/api/v1/app', static function () {
@@ -70,7 +73,9 @@ Router::addGroup('/api/v1/app', static function () {
 
     Router::get('/user/me', [UserController::class, 'me']);
     Router::post('/user/update', [UserController::class, 'update']);
-    Router::post('/user/change-password', [UserController::class, 'changePassword']);
+    Router::post('/user/password/send', [PasswordController::class, 'sendChangeCode']);
+    Router::post('/user/password/verify', [PasswordController::class, 'verifyChangeCode']);
+    Router::post('/user/change-password', [PasswordController::class, 'changePassword']);
     // 账户安全:关联邮箱 / 关联手机号(先发码,验码通过才保存)+ 账户注销(Consumer App PRD 模块 19 / 19.2)
     Router::post('/user/email/send-code', [AccountController::class, 'emailSendCode']);
     Router::post('/user/email/bind', [AccountController::class, 'emailBind']);

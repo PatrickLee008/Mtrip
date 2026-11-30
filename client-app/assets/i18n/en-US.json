@@ -721,6 +721,12 @@
     }
   },
   "user": {
+    "security": {
+      "current": "Current password",
+      "useEmail": "Use linked email",
+      "usePhone": "Use linked phone",
+      "supportHelp": "Contact mTrip Support to update your linked phone or email. Support will check your registered account details and previous bookings or payments to confirm ownership."
+    },
     "loginTitle": "Sign In",
     "registerTitle": "Sign Up",
     "mobile": "Mobile number",
@@ -957,6 +963,15 @@
     }
   },
   "more": {
+    "vibration": {
+      "title": "Vibration strength",
+      "light": "Light",
+      "medium": "Medium",
+      "strong": "Strong",
+      "test": "Test vibration",
+      "fixed": "This phone uses a fixed vibration strength.",
+      "none": "This device has no vibrator."
+    },
     "rewards": "You have {{count}} exclusive rewards",
     "lite": {
       "seeReward": "See Reward"

@@ -40,7 +40,7 @@ class RequestLogMiddleware implements MiddlewareInterface
         $start = microtime(true);
         $method = strtoupper($request->getMethod());
         $path = $request->getUri()->getPath();
-        $sensitive = str_contains($path, '/auth/') || str_contains($path, '/merchant/impersonate/') || str_contains($path, '/reset-2fa');
+        $sensitive = $this->authenticationPath($path) || str_contains($path, '/reset-2fa');
 
         try {
             $response = $handler->handle($request);
@@ -83,7 +83,7 @@ class RequestLogMiddleware implements MiddlewareInterface
     /** 合并 query 与 body 参数并脱敏截断;body 非 JSON 时回退原始串 */
     private function requestParams(ServerRequestInterface $request): string
     {
-        if (str_contains($request->getUri()->getPath(), '/auth/') || str_contains($request->getUri()->getPath(), '/merchant/impersonate/')) return '[protected authentication params]';
+        if ($this->authenticationPath($request->getUri()->getPath())) return '[protected authentication params]';
         $params = array_merge(
             (array) $request->getQueryParams(),
             (array) $request->getParsedBody()
@@ -97,6 +97,13 @@ class RequestLogMiddleware implements MiddlewareInterface
             0,
             self::MAX_BODY_LEN
         );
+    }
+
+    private function authenticationPath(string $path): bool
+    {
+        return str_contains($path, '/auth/') || str_contains($path, '/merchant/impersonate/')
+            || str_contains($path, '/app/user/password/') || str_ends_with($path, '/user/change-password')
+            || str_contains($path, '/app/user/email/') || str_contains($path, '/app/user/phone/');
     }
 
     private function clientIp(ServerRequestInterface $request): string

@@ -30,7 +30,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { ApiError } from '@/api/request';
-import { apiResetPassword } from '@/api/user';
+import { changePassword, apiResetPassword } from '@/api/user';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import HomeIcon from '@/components/home/HomeIcon';
 import AuthShell from '@/components/user/AuthShell';
@@ -38,14 +38,16 @@ import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
+import { useUserStore } from '@/store/userStore';
 import { isPassword } from '@/utils/validate';
 
 export default function ResetPasswordScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { mobile, verifyToken } = useRoute<RouteProp<RootStackParamList, 'ResetPassword'>>().params;
+  const params = useRoute<RouteProp<RootStackParamList, 'ResetPassword'>>().params;
   const showToast = useCommonStore((s) => s.showToast);
 
+  const [oldPassword, setOldPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [securePwd, setSecurePwd] = useState(true);
@@ -57,7 +59,7 @@ export default function ResetPasswordScreen() {
   const canSubmit = !submitting && !done;
 
   const submit = async () => {
-    if (!isPassword(password)) {
+    if (!password || (params.method === 'first' && !isPassword(password))) {
       showToast(t('user.invalidPassword'));
       return;
     }
@@ -67,9 +69,19 @@ export default function ResetPasswordScreen() {
     }
     setSubmitting(true);
     try {
-      await apiResetPassword({ mobile, password, verifyToken });
+      if (params.method) {
+        await changePassword({ method: params.method, newPassword: password, verifyToken: params.verifyToken,
+          oldPassword: params.method === 'password' ? oldPassword : undefined });
+        void useUserStore.getState().refreshProfile().catch(() => undefined);
+        showToast(t('user.reset.successMessage'));
+        navigation.navigate('Account');
+        return;
+      }
+      await apiResetPassword({ mobile: params.mobile, email: params.email, password, verifyToken: params.verifyToken });
+      useUserStore.getState().clearLocal();
       setDone(true);
     } catch (e) {
+      if (e instanceof ApiError && e.code === 40111 && params.verifyToken) navigation.goBack();
       // 40001 密码不合规 / 40111 票据失效 / 40401·40301 账号状态变化,request 层已按后端文案 Toast
       if (!(e instanceof ApiError)) {
         showToast(e instanceof Error ? e.message : 'Error');
@@ -86,10 +98,17 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <AuthShell>
+    <AuthShell onBack={() => navigation.goBack()}>
       <View style={styles.card}>
         <Text style={styles.heading}>{t('user.reset.heading')}</Text>
 
+        {params.method === 'password' && (
+          <View style={styles.field}>
+            <HomeIcon name="lock" size={20} color={colors.primary} />
+            <TextInput style={styles.input} value={oldPassword} onChangeText={setOldPassword}
+              secureTextEntry autoCapitalize="none" placeholder={t('user.security.current')} />
+          </View>
+        )}
         <View style={styles.field}>
           <HomeIcon name="lock" size={20} color={colors.primary} />
           <TextInput

@@ -38,7 +38,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApiError } from '@/api/request';
 import { API_CODE } from '@/api/types';
-import { apiSmsSend } from '@/api/user';
+import { apiSmsSend, sendRecoveryEmail } from '@/api/user';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import HomeIcon from '@/components/home/HomeIcon';
 import AuthShell from '@/components/user/AuthShell';
@@ -46,7 +46,7 @@ import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
-import { digitsOnly, isMobile } from '@/utils/validate';
+import { digitsOnly, isEmail, isMobile } from '@/utils/validate';
 
 /** 与登录/注册页一致:固定 +95(缅甸),区号选择未实现 */
 const COUNTRY_CODE = '+95';
@@ -59,6 +59,8 @@ export default function ForgotPasswordScreen() {
   const showToast = useCommonStore((s) => s.showToast);
 
   const [mobile, setMobile] = useState('');
+  const [emailMode, setEmailMode] = useState(false);
+  const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [notEligible, setNotEligible] = useState(false);
   const inputRef = useRef<TextInput | null>(null);
@@ -73,21 +75,25 @@ export default function ForgotPasswordScreen() {
   };
 
   const submit = async () => {
-    if (!isMobile(mobile)) {
-      showToast(t('user.invalidMobile'));
+    if (emailMode ? !isEmail(email) : !isMobile(mobile)) {
+      showToast(t(emailMode ? 'user.invalidEmail' : 'user.invalidMobile'));
       return;
     }
     const target = mobile.trim();
     setSending(true);
     try {
-      const sent = await apiSmsSend({ mobile: target, scene: 'reset' }, { silentCodes: NOT_ELIGIBLE_CODES });
-      navigation.navigate('VerifyOtp', {
-        scene: 'reset',
-        mobile: target,
-        resendAfter: sent.resendAfter,
-        pinLength: sent.pinLength,
-        maskedMobile: sent.mobile,
-      });
+      if (emailMode) {
+        const sent = await sendRecoveryEmail(email.trim());
+        navigation.navigate('VerifyOtp', {
+          scene: 'reset', email: email.trim(), mobile: '', maskedMobile: sent.email,
+          resendAfter: sent.resendAfter, pinLength: sent.pinLength,
+        });
+      } else {
+        const sent = await apiSmsSend({ mobile: target, scene: 'reset' }, { silentCodes: NOT_ELIGIBLE_CODES });
+        navigation.navigate('VerifyOtp', {
+          scene: 'reset', mobile: target, maskedMobile: sent.mobile, resendAfter: sent.resendAfter, pinLength: sent.pinLength,
+        });
+      }
     } catch (e) {
       if (e instanceof ApiError && NOT_ELIGIBLE_CODES.includes(e.code)) {
         setNotEligible(true);
@@ -116,21 +122,21 @@ export default function ForgotPasswordScreen() {
     <AuthShell>
       <View style={styles.card}>
         <View style={styles.top}>
-          <Text style={styles.heading}>{t('user.forgot.heading')}</Text>
+          <Text style={styles.heading}>{t(emailMode ? 'more.linkContact.emailLabel' : 'user.forgot.heading')}</Text>
 
           <Pressable style={styles.field} onPress={() => inputRef.current?.focus()}>
-            <HomeIcon name="phone" size={20} color={colors.primary} />
+            <HomeIcon name={emailMode ? "mail" : "phone"} size={20} color={colors.primary} />
             <View style={styles.fieldInner}>
-              <Text style={styles.codeText}>{COUNTRY_CODE}</Text>
+              {!emailMode && <Text style={styles.codeText}>{COUNTRY_CODE}</Text>}
               <TextInput
                 ref={inputRef}
                 style={styles.input}
-                value={mobile}
-                onChangeText={(v) => setMobile(digitsOnly(v))}
-                placeholder={t('user.forgot.mobilePlaceholder')}
+                value={emailMode ? email : mobile}
+                onChangeText={(v) => emailMode ? setEmail(v) : setMobile(digitsOnly(v))}
+                placeholder={t(emailMode ? 'user.emailPlaceholder' : 'user.forgot.mobilePlaceholder')}
                 placeholderTextColor={colors.textSoft}
-                keyboardType="phone-pad"
-                maxLength={20}
+                keyboardType={emailMode ? "email-address" : "phone-pad"}
+                maxLength={emailMode ? 254 : 20}
                 autoCapitalize="none"
                 returnKeyType="send"
                 onSubmitEditing={() => {
@@ -140,7 +146,9 @@ export default function ForgotPasswordScreen() {
             </View>
           </Pressable>
 
-          <Text style={styles.hint}>{t('user.forgot.subtitle')}</Text>
+          <Pressable disabled={sending} onPress={() => setEmailMode(!emailMode)}>
+            <Text style={styles.cancelText}>{t(emailMode ? 'user.security.usePhone' : 'user.security.useEmail')}</Text>
+          </Pressable>
         </View>
 
         <View style={styles.actions}>
@@ -158,6 +166,10 @@ export default function ForgotPasswordScreen() {
 
           <Pressable style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]} onPress={leave}>
             <Text style={styles.cancelText}>{t('user.forgot.cancel')}</Text>
+          </Pressable>
+          <Text style={styles.hint}>{t('more.linkContact.needHelp')}</Text>
+          <Pressable onPress={() => navigation.navigate('ContactUs', { recovery: true })}>
+            <Text style={styles.cancelText}>{t('more.contact.title')}</Text>
           </Pressable>
         </View>
       </View>

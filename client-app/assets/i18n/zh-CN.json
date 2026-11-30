@@ -721,6 +721,12 @@
     }
   },
   "user": {
+    "security": {
+      "current": "当前密码",
+      "useEmail": "使用已绑定的邮箱",
+      "usePhone": "使用已绑定的手机号",
+      "supportHelp": "请联系 mTrip 客服协助更换绑定的手机号或邮箱。客服会核对注册资料和过往预订或付款记录，确认账号属于你。"
+    },
     "loginTitle": "登录",
     "registerTitle": "注册",
     "mobile": "手机号",
@@ -957,6 +963,15 @@
     }
   },
   "more": {
+    "vibration": {
+      "title": "震动强度",
+      "light": "轻",
+      "medium": "中",
+      "strong": "强",
+      "test": "测试震动",
+      "fixed": "这台手机支持固定强度的震动。",
+      "none": "这台设备没有震动马达。"
+    },
     "rewards": "你有 {{count}} 项专属权益",
     "lite": {
       "seeReward": "查看权益"

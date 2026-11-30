@@ -95,7 +95,9 @@ export default function AccountScreen() {
           icon="lock"
           title={t('more.account.security.password')}
           desc={profile?.hasPassword === false ? notSet : '*********'}
-          onPress={comingSoon}
+          onPress={() => profile?.hasPassword === false
+            ? navigation.navigate('ResetPassword', { method: 'first' })
+            : navigation.navigate('PasswordMethod')}
         />
       </View>
 

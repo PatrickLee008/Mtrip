@@ -6,6 +6,8 @@ namespace App\Service;
 
 use Hyperf\Contract\ConfigInterface;
 use Hyperf\DbConnection\Db;
+use Mtrip\Shared\Account\ConsumerSession;
+use Mtrip\Shared\Context\UserContext;
 use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Exception\BusinessException;
 use Mtrip\Shared\Support\CryptoHelper;
@@ -175,7 +177,7 @@ class UserAuthService
         // Token 用账号自己的站点(回退命中时与请求站点不同);App 登录后按 user.siteId 跟随切站
         $this->actionLog((int) $user['site_id'], (int) $user['id'], 1, '密码登录', $ip);
 
-        return $this->issueToken((int) $user['id'], (int) $user['site_id']);
+        return $this->issueToken((int) $user['id'], (int) $user['site_id'], (int) $user['session_version']);
     }
 
     /**
@@ -194,23 +196,7 @@ class UserAuthService
         ]);
         $this->actionLog((int) $user['site_id'], (int) $user['id'], 1, '短信验证码登录', $ip);
 
-        return $this->issueToken((int) $user['id'], (int) $user['site_id']);
-    }
-
-    /**
-     * 忘记密码:按手机号重置为新密码
-     *
-     * 同样依赖调用方先兑 scene=reset 的短信票据。重置后**不自动登录** ——
-     * 让用户用新密码走一次正常登录,才能确认新密码确实记住了。
-     */
-    public function resetPassword(int $siteId, string $mobile, string $password, string $ip): void
-    {
-        $user = $this->findActiveUser($siteId, $mobile);
-
-        Db::table('user_info')->where('id', $user['id'])->update([
-            'password' => password_hash($password, PASSWORD_BCRYPT),
-        ]);
-        $this->actionLog((int) $user['site_id'], (int) $user['id'], 1, '短信验证码重置密码', $ip);
+        return $this->issueToken((int) $user['id'], (int) $user['site_id'], (int) $user['session_version']);
     }
 
     /**
@@ -411,18 +397,24 @@ class UserAuthService
         if (! $user || (int) $user->user_status === 3) {
             throw new BusinessException(ErrorCode::UNAUTHORIZED);
         }
-        return $this->issueToken($userId, (int) ((array) $user)['site_id']);
+        $session = UserContext::get();
+        ConsumerSession::assertCurrent($user, $session);
+        return $this->issueToken($userId, (int) $user->site_id, (int) $user->session_version, $session['sid']);
     }
 
     /** 签发C端 Token 并组装脱敏用户信息 */
-    private function issueToken(int $userId, int $siteId): array
+    private function issueToken(int $userId, int $siteId, ?int $version = null, ?string $sid = null): array
     {
         $secret = (string) $this->config->get('mtrip.jwt_secret', '');
         if ($secret === '') {
             throw new BusinessException(ErrorCode::SERVER_ERROR, 'JWT 密钥未配置');
         }
         $ttl = (int) $this->config->get('mtrip.app_jwt_ttl', 604800);
-        $token = JwtHelper::issue(['aud' => 'app', 'user_id' => $userId, 'site_id' => $siteId], $secret, $ttl);
+        $version ??= (int) Db::table('user_info')->where('id', $userId)->value('session_version');
+        $token = JwtHelper::issue([
+            'aud' => 'app', 'user_id' => $userId, 'site_id' => $siteId,
+            'version' => $version, 'sid' => $sid ?? bin2hex(random_bytes(16)),
+        ], $secret, $ttl);
 
         return [
             'token' => $token,

@@ -33,7 +33,7 @@ class ChatTransportController extends AbstractController
             return ['role' => 'merchant', 'actorId' => (int) $a['id'], 'siteId' => (int) $a['site_id'],
                 'selected' => MerchantContext::selectedPropertyId(), 'authVersion' => (int) $a['auth_version'], 'propertyIds' => ChatAccess::properties($a)];
         }
-        return ['role' => 'user', 'actorId' => UserContext::userId(), 'siteId' => UserContext::siteId(), 'selected' => 0];
+        return ['role' => 'user', 'session' => UserContext::get(), 'actorId' => UserContext::userId(), 'siteId' => UserContext::siteId(), 'selected' => 0];
     }
 
     public function ticket(): array
@@ -80,11 +80,12 @@ class ChatTransportController extends AbstractController
 
     private function attachment(int $id, array $i): array
     {
+        if ($i['role'] === 'user') {
+            \Mtrip\Shared\Account\ConsumerSession::check((int) $i['actorId'], (int) $i['siteId'], $i['session'] ?? []);
+        }
         if ($i['role'] === 'merchant') {
             $employee = ChatAccess::employee((int) $i['actorId']);
             if ((int) $employee['auth_version'] !== (int) $i['authVersion']) throw new BusinessException(ErrorCode::UNAUTHORIZED);
-        } elseif (! Db::table('user_info')->where('id', $i['actorId'])->where('site_id', $i['siteId'])->where('user_status', 1)->whereNull('deleted_at')->exists()) {
-            throw new BusinessException(ErrorCode::UNAUTHORIZED);
         }
         $a = Db::table('chat_attachment')->where('id', $id)->first();
         if (! $a) throw new BusinessException(ErrorCode::NOT_FOUND);

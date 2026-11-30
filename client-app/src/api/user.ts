@@ -104,8 +104,34 @@ export function apiLoginBySms(params: { mobile: string; verifyToken: string }): 
 }
 
 /** 忘记密码:凭 scene=reset 的 verifyToken 重置密码(后端不自动登录) */
+export type PasswordContact = 'email' | 'phone';
+type PasswordCodeSent = Pick<SmsSendResult, 'resendAfter' | 'pinLength'> & { email?: string; mobile?: string };
+
+export function sendRecoveryEmail(email: string): Promise<PasswordCodeSent> {
+  return post('/api/v1/app/auth/email/send', { email });
+}
+
+export function verifyRecoveryEmail(email: string, code: string): Promise<SmsVerifyResult> {
+  return post('/api/v1/app/auth/email/verify', { email, code });
+}
+
+export function sendChangeCode(method: PasswordContact): Promise<PasswordCodeSent> {
+  return post('/api/v1/app/user/password/send', { method });
+}
+
+export function verifyChangeCode(method: PasswordContact, code: string): Promise<SmsVerifyResult> {
+  return post('/api/v1/app/user/password/verify', { method, code });
+}
+
+export function changePassword(params: {
+  method?: PasswordContact | 'password' | 'first'; newPassword: string; oldPassword?: string; verifyToken?: string;
+}): Promise<null> {
+  return postEncrypted('/api/v1/app/user/change-password', params);
+}
+
 export function apiResetPassword(params: {
-  mobile: string;
+  email?: string;
+  mobile?: string;
   password: string;
   verifyToken: string;
 }): Promise<null> {
@@ -223,13 +249,6 @@ export function uploadUserImage(scene: UserUploadScene, image: LocalImage): Prom
   // RN 的 FormData 认 { uri, name, type } 形态的文件描述,类型声明里没有,只能断言
   else body.append('file', { uri: image.uri, name: image.name, type: image.mimeType } as unknown as Blob);
   return postForm<{ url: string }>('/api/v1/app/user/upload', body);
-}
-
-export function changePassword(params: {
-  oldPassword: string;
-  newPassword: string;
-}): Promise<null> {
-  return post<null>('/api/v1/app/user/change-password', params);
 }
 
 /* ---- 账户安全:关联邮箱 / 关联手机号(Consumer App PRD 模块 19.2) ---- */

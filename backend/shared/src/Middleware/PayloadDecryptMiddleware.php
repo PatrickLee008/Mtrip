@@ -32,6 +32,7 @@ class PayloadDecryptMiddleware implements MiddlewareInterface
         // 忘记密码同样在请求体里带明文新密码,与注册/登录同级
         // (sms/send 与 sms/verify 只有手机号+验证码,不入此名单,免得给发码链路多一层客户端密钥依赖)
         '/api/v1/app/auth/reset-password',
+        '/api/v1/app/user/change-password',
         '/api/v1/admin/auth/login',
     ];
 

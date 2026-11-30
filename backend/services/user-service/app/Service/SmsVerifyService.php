@@ -74,7 +74,7 @@ class SmsVerifyService
     /** 服务内部可用的场景:公开三场景 + 登录态的 bind */
     private static function assertInternalScene(string $scene): void
     {
-        if ($scene !== self::SCENE_BIND) {
+        if (! in_array($scene, [self::SCENE_BIND, 'change'], true)) {
             self::assertScene($scene);
         }
     }
@@ -173,12 +173,12 @@ class SmsVerifyService
 
         // 场景前置条件:注册要求号码未占用,登录/重置要求号码已存在且可用。
         // 先于渠道检查:否则没配短信渠道的站点里未注册号码只拿到 50021,App 的「号码不可用」弹窗永远出不来
-        $this->assertSceneEligible($siteId, $scene, $mobileHash);
+        $subject = $this->assertSceneEligible($siteId, $scene, $mobileHash);
         $channel = $this->requireChannel($siteId);
 
         // 同号同场景串行,防止连点两次拿到两个 requestId(后发的会把先发的覆盖掉,先发的码就废了)
         $lockKey = "mtrip:lock:sms:send:{$siteId}:{$scene}:{$mobileHash}";
-        return $this->lock->run($lockKey, 15, function () use ($siteId, $mobile, $scene, $ip, $channel, $mobileHash): array {
+        return $this->lock->run($lockKey, 15, function () use ($siteId, $mobile, $scene, $ip, $channel, $mobileHash, $subject): array {
             $this->assertRateLimit($siteId, $scene, $mobileHash, $ip);
 
             $result = $this->client($channel)->requestOtp($mobile, $channel['from'], $channel['brand'], [
@@ -197,7 +197,7 @@ class SmsVerifyService
             $this->redis->setex(
                 $this->otpKey($siteId, $scene, $mobileHash),
                 $channel['ttl'] + 60,
-                (string) $result['requestId'],
+                $subject === null ? (string) $result['requestId'] : json_encode(['id' => (string) $result['requestId'], 'subject' => $subject], JSON_THROW_ON_ERROR),
             );
             $this->markSent($siteId, $scene, $mobileHash, $ip);
 
@@ -232,6 +232,15 @@ class SmsVerifyService
             throw new BusinessException(ErrorCode::SMS_CODE_EXPIRED);
         }
 
+        $subject = null;
+        if (in_array($scene, ['reset', 'change'], true)) {
+            $challenge = json_decode($requestId, true);
+            if (! is_array($challenge) || ! isset($challenge['subject'])) {
+                throw new BusinessException(ErrorCode::SMS_CODE_EXPIRED);
+            }
+            $requestId = $challenge['id'];
+            $subject = $challenge['subject'];
+        }
         $result = $this->client($channel)->verifyOtp($requestId, $code);
         if (! $result['ok']) {
             // 401 是我们的凭证问题(用户重填多少次都不会好),其余 4xx 才是码不对
@@ -248,6 +257,7 @@ class SmsVerifyService
         $this->redis->setex($this->ticketKey($token), self::TICKET_TTL, json_encode([
             'siteId' => $siteId,
             'scene' => $scene,
+            'subject' => $subject,
             'mobileHash' => $mobileHash,
         ], JSON_UNESCAPED_UNICODE) ?: '');
 
@@ -264,7 +274,7 @@ class SmsVerifyService
      * 不会把票据一起赔进去,用户改完直接重试即可,不用再等一条短信。
      * 反过来说,验完到销毁之间不能有任何"可能建号成功但整体失败"的分支。
      */
-    public function assertTicket(int $siteId, string $scene, string $mobile, string $token): void
+    public function assertTicket(int $siteId, string $scene, string $mobile, string $token, ?array $subject = null): void
     {
         if ($token === '') {
             throw new BusinessException(ErrorCode::SMS_VERIFY_REQUIRED);
@@ -277,6 +287,7 @@ class SmsVerifyService
         $matched = is_array($payload)
             && (int) ($payload['siteId'] ?? 0) === $siteId
             && (string) ($payload['scene'] ?? '') === $scene
+            && ($subject === null || ($payload['subject'] ?? null) === $subject)
             && hash_equals((string) ($payload['mobileHash'] ?? ''), $this->auth->mobileHash($mobile));
         if (! $matched) {
             // 票据存在但对不上号:多半是拿票据去套别的手机号,直接作废掉,不留重试机会
@@ -343,21 +354,21 @@ class SmsVerifyService
      * 这确实构成手机号是否注册的探测面,但注册接口本身就会返回「该手机号已注册」,
      * 这里不额外扩大暴露面,换来的是可用的错误提示。
      */
-    private function assertSceneEligible(int $siteId, string $scene, string $mobileHash): void
+    private function assertSceneEligible(int $siteId, string $scene, string $mobileHash): ?array
     {
         // 与登录同口径:注册看本站点 + 其它已启用站点;登录 / 重置允许回退到其它已启用站点的唯一同号账号
         if ($scene === 'register') {
             if ($this->auth->isRegistered($siteId, $mobileHash)) {
                 throw new BusinessException(ErrorCode::DATA_CONFLICT, '该手机号已注册');
             }
-            return;
+            return null;
         }
         if ($scene === self::SCENE_BIND) {
             // 关联手机号:号码不能已属于任何账号(含本人 —— 与当前相同的情况调用方已先行内拦截,不会走到发码)
             if ($this->auth->isRegistered($siteId, $mobileHash)) {
                 throw new BusinessException(ErrorCode::CONTACT_IN_USE);
             }
-            return;
+            return null;
         }
         $user = $this->auth->findAccount($siteId, $mobileHash);
         if (! $user) {
@@ -370,6 +381,8 @@ class SmsVerifyService
         if ($status === 3) {
             throw new BusinessException(ErrorCode::FORBIDDEN, '账号已注销');
         }
+        return in_array($scene, ['change', 'reset'], true)
+            ? [(int) $user['id'], (int) $user['session_version']] : null;
     }
 
     /**

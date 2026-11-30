@@ -30,6 +30,7 @@
 
 import React, { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { vibration } from '@/utils/vibration';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -212,6 +213,10 @@ export default function MineScreen() {
               divider
               onPress={() => navigation.navigate('ChangeLanguage')}
             />
+            {vibration && (
+              <MenuLink icon="phone" title={t('more.vibration.title')} divider
+                onPress={() => navigation.navigate('Vibration')} />
+            )}
             <MenuLink
               icon="accessibility"
               title={t('more.menu.accessibility.title')}

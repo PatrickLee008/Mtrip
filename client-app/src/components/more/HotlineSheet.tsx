@@ -21,15 +21,16 @@ import HomeIcon from '@/components/home/HomeIcon';
 import { moreShared } from '@/components/more/moreShared';
 import { colors, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
-import { HOTLINE_HOURS, SUPPORT_CONTACT } from '@/screens/more/moreDemo';
+import { HOTLINE_HOURS } from '@/screens/more/moreDemo';
 
 interface Props {
+  phones: readonly string[];
   visible: boolean;
   onClose: () => void;
   onCall: (phone: string) => void;
 }
 
-export default function HotlineSheet({ visible, onClose, onCall }: Props) {
+export default function HotlineSheet({ phones, visible, onClose, onCall }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   if (!visible) return null;
@@ -53,7 +54,7 @@ export default function HotlineSheet({ visible, onClose, onCall }: Props) {
             </Pressable>
           </View>
 
-          {SUPPORT_CONTACT.hotlines.map((phone, index) => (
+          {phones.map((phone, index) => (
             <Pressable
               key={phone}
               style={({ pressed }) => [styles.row, pressed && moreShared.pressed]}

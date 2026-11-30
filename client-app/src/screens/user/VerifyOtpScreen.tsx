@@ -48,7 +48,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApiError } from '@/api/request';
 import { API_CODE } from '@/api/types';
-import { apiSmsSend, apiSmsVerify } from '@/api/user';
+import { apiSmsSend, apiSmsVerify, sendChangeCode, verifyChangeCode, sendRecoveryEmail, verifyRecoveryEmail } from '@/api/user';
 import AuthShell from '@/components/user/AuthShell';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -83,7 +83,7 @@ export default function VerifyOtpScreen() {
   const params = useRoute<RouteProp<RootStackParamList, 'VerifyOtp'>>().params;
   const { scene, mobile, draft, maskedMobile } = params;
   /** 忘记密码改版稿的外观(见文件头) */
-  const resetLook = scene === 'reset';
+  const resetLook = scene === 'reset' || scene === 'change';
   const showToast = useCommonStore((s) => s.showToast);
   const loginBySms = useUserStore((s) => s.loginBySms);
 
@@ -143,7 +143,8 @@ export default function VerifyOtpScreen() {
     if (left > 0 || submitting) return;
     setSubmitting(true);
     try {
-      const result = await apiSmsSend({ mobile, scene });
+      const result = scene === 'change' ? await sendChangeCode(params.changeMethod!)
+        : params.email ? await sendRecoveryEmail(params.email) : await apiSmsSend({ mobile, scene });
       // 后端可能改过配置,重发时按最新的位数重置格子
       setCodeLength(result.pinLength);
       setDigits(Array.from({ length: result.pinLength }, () => ''));
@@ -179,7 +180,11 @@ export default function VerifyOtpScreen() {
       navigation.popToTop();
       return;
     }
-    navigation.navigate('ResetPassword', { mobile, verifyToken });
+    if (scene === 'change') {
+      navigation.navigate('ResetPassword', { method: params.changeMethod!, verifyToken });
+    } else {
+      navigation.navigate('ResetPassword', { mobile, email: params.email, verifyToken });
+    }
   };
 
   const submit = async () => {
@@ -189,7 +194,8 @@ export default function VerifyOtpScreen() {
     }
     setSubmitting(true);
     try {
-      const { verifyToken } = await apiSmsVerify({ mobile, scene, code });
+      const { verifyToken } = scene === 'change' ? await verifyChangeCode(params.changeMethod!, code)
+        : params.email ? await verifyRecoveryEmail(params.email, code) : await apiSmsVerify({ mobile, scene, code });
       await dispatchByScene(verifyToken);
     } catch (e) {
       // 码错/码过期都清空重填;request 层已按后端文案 Toast 过
@@ -214,11 +220,8 @@ export default function VerifyOtpScreen() {
         <View style={styles.header}>
           <Text style={[styles.title, resetLook && styles.titleReset]}>{t('user.otp.title')}</Text>
           <Text style={styles.desc}>
-            {t('user.otp.sentTo')}
-            {/* reset 稿(3759:10626)把说明拆成三段:发送对象 / 号码 / 提示,其余场景保持连排 */}
-            {resetLook ? '\n' : null}
-            <Text style={styles.descStrong}>{maskedMobile ?? maskMobile(mobile)}</Text>
-            {resetLook ? '.\n' : '. '}
+            {t('more.linkContact.codeSentTo', { length: codeLength, target: maskedMobile ?? maskMobile(mobile) })}
+            {resetLook ? '\n' : ' '}
             <Text style={styles.descStrong}>{t('user.otp.enterBelow')}</Text>
           </Text>
         </View>
@@ -282,7 +285,7 @@ export default function VerifyOtpScreen() {
           hitSlop={8}
         >
           <Text style={[styles.footerLink, resetLook && styles.footerLinkReset]}>
-            {t('user.otp.changePhone')}
+            {t(params.email || scene === 'change' ? 'more.linkContact.change' : 'user.otp.changePhone')}
           </Text>
         </Pressable>
       </View>

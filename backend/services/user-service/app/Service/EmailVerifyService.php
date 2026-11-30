@@ -41,7 +41,7 @@ class EmailVerifyService
      *
      * @return array{expiresIn:int,resendAfter:int,pinLength:int,email:string}
      */
-    public function send(int $siteId, int $userId, string $email, string $emailHash, string $ip): array
+    public function send(int $siteId, int $userId, string $email, string $emailHash, string $ip, string $purpose = self::LOG_SCENE): array
     {
         $channel = $this->channel($siteId);
         if ($channel === null) {
@@ -53,12 +53,12 @@ class EmailVerifyService
         $minutes = (string) max(1, (int) ceil($channel['ttl'] / 60));
         $body = strtr($channel['otpContent'], ['{{code}}' => $code, '{{expiresMinutes}}' => $minutes]);
         $result = $this->client($channel)->send($channel['fromEmail'], $channel['fromName'], $email, $channel['otpSubject'], $body);
-        $this->writeLog($siteId, $channel['id'], $email, $channel['otpSubject'], $result);
+        $this->writeLog($siteId, $channel['id'], $email, $channel['otpSubject'], $result, explode(':', $purpose)[0]);
         if (! $result['ok']) {
             throw new BusinessException(ErrorCode::SMS_CHANNEL_UNAVAILABLE, 'Email service is not available. Please try again later.');
         }
 
-        $this->redis->setex($this->otpKey($siteId, $userId), $channel['ttl'], json_encode([
+        $this->redis->setex($this->otpKey($siteId, $userId, $purpose), $channel['ttl'], json_encode([
             'emailHash' => $emailHash,
             'codeHash' => $this->codeHash($code),
             'attempts' => 0,
@@ -75,12 +75,12 @@ class EmailVerifyService
     }
 
     /** 校验验证码;通过即作废(一次性),失败按次数累计,错满作废 */
-    public function verify(int $siteId, int $userId, string $emailHash, string $code): void
+    public function verify(int $siteId, int $userId, string $emailHash, string $code, string $purpose = self::LOG_SCENE): void
     {
         if (! preg_match('/^\d{4,8}$/D', $code)) {
             throw new BusinessException(ErrorCode::SMS_CODE_INVALID);
         }
-        $key = $this->otpKey($siteId, $userId);
+        $key = $this->otpKey($siteId, $userId, $purpose);
         $payload = json_decode((string) $this->redis->get($key), true);
         if (! is_array($payload)) {
             throw new BusinessException(ErrorCode::SMS_CODE_EXPIRED);
@@ -185,13 +185,13 @@ class EmailVerifyService
     }
 
     /** @param array{ok:bool,message:string} $result */
-    private function writeLog(int $siteId, int $channelId, string $recipient, string $subject, array $result): void
+    private function writeLog(int $siteId, int $channelId, string $recipient, string $subject, array $result, string $scene): void
     {
         try {
             Db::connection('system')->table('sys_email_log')->insert([
                 'site_id' => $siteId,
                 'channel_id' => $channelId,
-                'scene' => self::LOG_SCENE,
+                'scene' => $scene,
                 'recipient' => CryptoHelper::encrypt($recipient, $this->auth->aesKey()),
                 'subject' => mb_substr($subject, 0, 200),
                 'status' => $result['ok'] ? 1 : 2,
@@ -202,9 +202,10 @@ class EmailVerifyService
         }
     }
 
-    private function otpKey(int $siteId, int $userId): string
+    private function otpKey(int $siteId, int $userId, string $purpose): string
     {
-        return "mtrip:emailotp:req:{$siteId}:{$userId}";
+        $key = "mtrip:emailotp:req:{$siteId}:{$userId}";
+        return $purpose === self::LOG_SCENE ? $key : "{$key}:{$purpose}";
     }
 
     private function cooldownKey(int $userId): string

@@ -32,6 +32,8 @@ class ApiAccessLogMiddleware implements MiddlewareInterface
                 (array) $request->getQueryParams(),
                 (array) $request->getParsedBody()
             );
+            $path = $request->getUri()->getPath();
+            $verificationCode = preg_match('~/app/(?:auth/(?:sms|email)/verify|user/(?:password/verify|(?:email|phone)/bind))$~D', $path);
             $respBody = (string) $response->getBody();
             $respMasked = json_decode($respBody, true);
             $respMasked = is_array($respMasked)
@@ -44,10 +46,10 @@ class ApiAccessLogMiddleware implements MiddlewareInterface
                 'client_id' => (string) ($client['client_id'] ?? ''),
                 'client_name' => (string) ($client['client_name'] ?? ''),
                 'client_type' => (int) ($client['client_type'] ?? 0),
-                'api_path' => $request->getUri()->getPath(),
+                'api_path' => $path,
                 'request_method' => strtoupper($request->getMethod()),
                 'request_headers' => json_encode(MaskHelper::maskParams($this->pickHeaders($request)), JSON_UNESCAPED_UNICODE),
-                'request_params' => mb_substr(json_encode(MaskHelper::maskParams($params), JSON_UNESCAPED_UNICODE), 0, self::MAX_BODY_LEN),
+                'request_params' => mb_substr(json_encode(MaskHelper::maskParams($params, $verificationCode ? ['code'] : []), JSON_UNESCAPED_UNICODE), 0, self::MAX_BODY_LEN),
                 'response_code' => $response->getStatusCode(),
                 'response_body' => mb_substr((string) $respMasked, 0, self::MAX_BODY_LEN),
                 'cost_ms' => $costMs,

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Chat;
 
 use Hyperf\Contract\ConfigInterface;
-use Hyperf\DbConnection\Db;
 use Hyperf\Redis\Redis;
 use Mtrip\Shared\Chat\ChatAccess;
 use Mtrip\Shared\Chat\ChatService;
@@ -59,8 +58,8 @@ final class ChatSocket
             $original = $i['propertyIds'];
             sort($current); sort($original);
             if ($current !== $original || ($i['selected'] > 0 && ! in_array((int) $i['selected'], $current, true))) throw new \RuntimeException();
-        } elseif (! Db::table('user_info')->where('id', $i['actorId'])->where('site_id', $i['siteId'])->where('user_status', 1)->whereNull('deleted_at')->exists()) {
-            throw new \RuntimeException();
+        } else {
+            \Mtrip\Shared\Account\ConsumerSession::check((int) $i['actorId'], (int) $i['siteId'], $i['session'] ?? []);
         }
     }
 

@@ -344,9 +344,10 @@ export type RootStackParamList = {
   /** 问题反馈 / 建议(Figma 3313:10952 / 3313:11060),需登录 */
   Feedback: undefined;
   /** 联系我们(Figma 3503:9182)+ 热线弹层 */
-  ContactUs: undefined;
+  ContactUs: { recovery?: boolean } | undefined;
   /** 切换语言(Figma 3256:18986) */
   ChangeLanguage: undefined;
+  Vibration: undefined;
   Login: undefined;
   Register: { referralCode?: string; referralPropertyId?: number } | undefined;
   /**
@@ -357,7 +358,9 @@ export type RootStackParamList = {
    * 验证通过后按 `scene` 分流:register 去推荐码页、login 直接登录、reset 去重置密码页。
    */
   VerifyOtp: {
-    scene: SmsScene;
+    scene: SmsScene | 'change';
+    changeMethod?: 'email' | 'phone';
+    email?: string;
     mobile: string;
     /** scene=register 专用:注册草稿,验证通过后透传给推荐码页统一提交 */
     draft?: SignupDraft;
@@ -380,7 +383,10 @@ export type RootStackParamList = {
   /** 忘记密码第一步:输入手机号发码(设计稿未画,见页面头部注释) */
   ForgotPassword: undefined;
   /** 忘记密码第二步:凭 verifyToken 设置新密码(设计稿未画,见页面头部注释) */
-  ResetPassword: { mobile: string; verifyToken: string };
+  PasswordMethod: undefined;
+  ResetPassword:
+    | { mobile?: string; email?: string; verifyToken: string; method?: undefined }
+    | { method: 'email' | 'phone' | 'password' | 'first'; verifyToken?: string };
 };
 
 declare global {

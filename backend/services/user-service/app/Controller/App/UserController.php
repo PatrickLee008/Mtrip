@@ -54,23 +54,6 @@ class UserController extends AbstractController
         return Result::success($this->authService->profile(UserContext::userId()), '资料已更新');
     }
 
-    /** 修改密码(校验旧密码) */
-    public function changePassword(): array
-    {
-        $oldPassword = $this->requireStr('oldPassword');
-        $newPassword = $this->requireStr('newPassword');
-        UserAuthService::assertPassword($newPassword);
-        $user = Db::table('user_info')->where('id', UserContext::userId())->first();
-        if (! $user || ! password_verify($oldPassword, (string) ((array) $user)['password'])) {
-            throw new BusinessException(ErrorCode::PARAM_ERROR, '原密码错误');
-        }
-        Db::table('user_info')->where('id', UserContext::userId())
-            ->update(['password' => password_hash($newPassword, PASSWORD_BCRYPT)]);
-        return Result::success(null, '密码已修改,请重新登录');
-    }
-
-    private const BALANCE_LOG_TYPES = ['refund' => [3], 'spend' => [2], 'expired' => [6]];
-
     /**
      * 余额流水分页。入参 type(all|refund|spend|expired)、month(YYYY-MM,按 UTC 自然月);
      * 每行补 txn_no(展示用流水号)、booking_no / property_name(关联订单或整单 Trip,无则空串)。

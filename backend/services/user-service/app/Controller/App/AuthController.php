@@ -125,22 +125,6 @@ class AuthController extends AbstractController
         return Result::success($data, '登录成功');
     }
 
-    /** 忘记密码:凭 scene=reset 的 verifyToken 重置密码(不自动登录) */
-    public function resetPassword(): array
-    {
-        $siteId = $this->requireSiteId();
-        $mobile = $this->requireStr('mobile');
-        $password = $this->requireStr('password');
-        $verifyToken = $this->requireStr('verifyToken');
-        UserAuthService::assertPassword($password);
-
-        $this->sms->assertTicket($siteId, 'reset', $mobile, $verifyToken);
-        $this->authService->resetPassword($siteId, $mobile, $password, $this->clientIp());
-        $this->sms->discardTicket($verifyToken);
-
-        return Result::success(null, '密码已重置,请用新密码登录');
-    }
-
     /** 退出登录(前端清本地 Token,服务端记录操作日志) */
     public function logout(): array
     {

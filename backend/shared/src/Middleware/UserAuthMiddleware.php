@@ -7,6 +7,7 @@ namespace Mtrip\Shared\Middleware;
 use Hyperf\Context\ApplicationContext;
 use Hyperf\Contract\ConfigInterface;
 use Hyperf\Redis\Redis;
+use Mtrip\Shared\Account\ConsumerSession;
 use Mtrip\Shared\Account\UserSessionRevocation;
 use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Context\UserContext;
@@ -46,7 +47,13 @@ class UserAuthMiddleware implements MiddlewareInterface
             throw new BusinessException(ErrorCode::UNAUTHORIZED);
         }
 
-        UserContext::set([
+        $session = [
+            'version' => (int) ($claims['version'] ?? 0),
+            'sid' => (string) ($claims['sid'] ?? $claims['jti'] ?? ''),
+        ];
+        ConsumerSession::check((int) $claims['user_id'], (int) ($claims['site_id'] ?? 0), $session);
+
+        UserContext::set($session + [
             'user_id' => (int) $claims['user_id'],
             'site_id' => (int) ($claims['site_id'] ?? 0),
         ]);

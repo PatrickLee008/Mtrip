@@ -12,12 +12,12 @@
  *   行内   48 圆形 #ECF5FE 底 + 20 主色图标(官网行是 mTrip 字标图,27.57×20)→ gap 16
  *          → 标题 Inter 400/16 --text + 副标题 Inter 400/14 --text-2(单行省略)→ 7.4×12 箭头 #C4C5D7
  *
- * 联系方式写死在 moreDemo.ts 的 SUPPORT_CONTACT(**后端没有客服联系方式配置接口**)。
+ * 客服联系方式优先取站点公开配置，缺省使用产品确认的官方联系方式。
  */
 
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
@@ -28,6 +28,7 @@ import { MENU_ICON_BG, moreShared } from '@/components/more/moreShared';
 import { colors, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
+import { useSiteStore } from '@/store/siteStore';
 import { SUPPORT_CONTACT } from '@/screens/more/moreDemo';
 import { useCommonStore } from '@/store/commonStore';
 import { useUserStore } from '@/store/userStore';
@@ -39,31 +40,37 @@ const LOGO = require('../../../assets/images/logo-2026.png');
 export default function ContactUsScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const recovery = useRoute<RouteProp<RootStackParamList, 'ContactUs'>>().params?.recovery;
   const isLogin = useUserStore((s) => s.isLogin);
   const showToast = useCommonStore((s) => s.showToast);
   const [hotlineOpen, setHotlineOpen] = useState(false);
 
+  const configs = useSiteStore((s) => s.configs);
+  const website = /^https?:\/\/[^\s]+$/i.test(configs.support_website ?? '') ? configs.support_website : SUPPORT_CONTACT.website;
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configs.support_email ?? '') ? configs.support_email : SUPPORT_CONTACT.email;
+  const configuredPhones = (configs.support_hotlines ?? '').split(',').map((v) => v.trim()).filter((v) => /^\+?\d{6,20}$/.test(v));
+  const hotlines = configuredPhones.length ? configuredPhones : SUPPORT_CONTACT.hotlines;
   const fail = () => showToast(t('more.contact.openFailed'));
 
   const rows: { key: string; icon?: HomeIconName; title: string; desc: string; onPress: () => void }[] = [
     {
       key: 'website',
       title: t('more.contact.website'),
-      desc: SUPPORT_CONTACT.website,
-      onPress: () => void openExternal(SUPPORT_CONTACT.website, fail),
+      desc: website,
+      onPress: () => void openExternal(website, fail),
     },
     {
       key: 'email',
       icon: 'mail',
       title: t('more.contact.email'),
-      desc: SUPPORT_CONTACT.email,
-      onPress: () => void openExternal(`mailto:${SUPPORT_CONTACT.email}`, fail),
+      desc: email,
+      onPress: () => void openExternal(`mailto:${email}`, fail),
     },
     {
       key: 'hotline',
       icon: 'call',
       title: t('more.contact.hotlineRow'),
-      desc: SUPPORT_CONTACT.hotlines.join(', '),
+      desc: hotlines.join(', '),
       onPress: () => setHotlineOpen(true),
     },
     {
@@ -79,6 +86,7 @@ export default function ContactUsScreen() {
   return (
     <MorePageLayout title={t('more.contact.title')}>
       <View style={styles.list}>
+        {recovery && <Text style={styles.desc}>{t('user.security.supportHelp')}</Text>}
         {rows.map((row) => (
           <Pressable
             key={row.key}
@@ -107,6 +115,7 @@ export default function ContactUsScreen() {
       </View>
 
       <HotlineSheet
+        phones={hotlines}
         visible={hotlineOpen}
         onClose={() => setHotlineOpen(false)}
         onCall={(phone) => void openExternal(`tel:${phone}`, fail)}

@@ -74,6 +74,8 @@ import FaqScreen from '@/screens/more/FaqScreen';
 import FeedbackScreen from '@/screens/more/FeedbackScreen';
 import ContactUsScreen from '@/screens/more/ContactUsScreen';
 import ChangeLanguageScreen from '@/screens/more/ChangeLanguageScreen';
+import VibrationScreen from '@/screens/more/VibrationScreen';
+import { vibration } from '@/utils/vibration';
 import ReferralScreen from '@/screens/more/ReferralScreen';
 import ReferralStatusScreen from '@/screens/more/ReferralStatusScreen';
 import TravelersScreen from '@/screens/more/TravelersScreen';
@@ -101,6 +103,7 @@ import MoreLiteScreen from '@/screens/user/MoreLiteScreen';
 import ProfileSetupScreen from '@/screens/user/ProfileSetupScreen';
 import ReferralCodeScreen from '@/screens/user/ReferralCodeScreen';
 import RegisterScreen from '@/screens/user/RegisterScreen';
+import PasswordMethodScreen from '@/screens/more/PasswordMethodScreen';
 import ResetPasswordScreen from '@/screens/user/ResetPasswordScreen';
 import VerifyOtpScreen from '@/screens/user/VerifyOtpScreen';
 import { useCommonStore } from '@/store/commonStore';
@@ -491,6 +494,7 @@ export default function AppNavigator({ initialInvitation }: { initialInvitation:
           component={ChangeLanguageScreen}
           options={{ title: t('more.language.title'), headerShown: false }}
         />
+        {vibration && <Stack.Screen name="Vibration" component={VibrationScreen} options={{ headerShown: false }} />}
         {/* 券详情自带设计稿顶部栏(返回 / Coupon Details) */}
         <Stack.Screen
           name="CouponDetail"
@@ -536,6 +540,7 @@ export default function AppNavigator({ initialInvitation }: { initialInvitation:
           component={ForgotPasswordScreen}
           options={{ title: t('user.forgot.title'), headerShown: false }}
         />
+        <Stack.Screen name="PasswordMethod" component={PasswordMethodScreen} options={{ headerShown: false }} />
         <Stack.Screen
           name="ResetPassword"
           component={ResetPasswordScreen}
