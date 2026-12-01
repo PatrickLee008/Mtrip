@@ -150,6 +150,13 @@ Router::addGroup('/api/v1/admin/affiliate', static function () {
     // 奖励钱包
     Router::get('/wallet/commission-log', [AffiliateController::class, 'commissionLog']);
     Router::get('/wallet/withdraw-list', [AffiliateController::class, 'withdraws']);
+    Router::get('/consumer-finance/index', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'index']);
+    Router::get('/consumer-finance/report', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'report']);
+    Router::post('/consumer-finance/rule', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'rule']);
+    Router::post('/consumer-finance/promo', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'promo']);
+    Router::post('/consumer-finance/inspect', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'inspect']);
+    Router::post('/consumer-finance/transfer', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'transfer']);
+    Router::post('/consumer-finance/review', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'review']);
     Router::post('/wallet/withdraw-pay', [AffiliateController::class, 'withdrawPay']);
     Router::post('/wallet/adjust', [AffiliateController::class, 'walletAdjust']);
     // 反欺诈

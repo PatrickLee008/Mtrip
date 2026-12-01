@@ -266,6 +266,7 @@ class PricingService
         $claim = $decode($rec['rules_snapshot'] ?? null);
         return json_encode([
             'receiveId' => (int) $rec['id'],
+            'consumerAffiliateId' => \Mtrip\Shared\Affiliate\BookingEarnings::promoOwner((int) $rec['site_id'], (int) $rec['user_id'], (int) $rec['id']),
             'campaignId' => (int) ($rec['campaign_id'] ?? 0),
             'campaignPriority' => (int) ($claim['campaign_priority'] ?? 0),
             'couponVersionId' => (int) ($rec['coupon_version_id'] ?? 0),

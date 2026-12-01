@@ -319,6 +319,7 @@ export type RootStackParamList = {
   SavedHotels: undefined;
   AffiliateCenter: { propertyId: number; hotelName: string } | undefined;
   AffiliatePayoutAccounts: undefined;
+  AffiliateProgram: { page: 'share' | 'earnings' | 'withdraw' | 'history' | 'guide' };
   /** `pick` = 从订房第 2 步进来的「选择主要入住人」模式:点一行即选中并返回,不是多选管理 */
   Travelers: { pick?: boolean } | undefined;
   /** 关联邮箱 / 关联手机号(PRD 模块 19.2),先验证新值再保存 */

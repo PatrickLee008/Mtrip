@@ -5,6 +5,7 @@ import { message } from 'ant-design-vue';
 import { DollarOutlined, ReloadOutlined } from '@ant-design/icons-vue';
 import PageContainer from '@/components/PageContainer.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import ConsumerFinance from './ConsumerFinance.vue';
 import { useTable, type TableRow } from '@/composables/useTable';
 import type { StatusItem } from '@/components/StatusTag.vue';
 import {
@@ -105,6 +106,7 @@ onMounted(() => {
         </a-button>
       </template>
       <a-tabs v-model:activeKey="activeTab">
+        <a-tab-pane key="consumer" tab="App affiliate finance"><ConsumerFinance /></a-tab-pane>
         <a-tab-pane key="withdraws" tab="Withdrawals">
           <div style="margin-bottom: 12px">
             <a-space>

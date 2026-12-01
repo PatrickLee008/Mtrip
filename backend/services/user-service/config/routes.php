@@ -110,6 +110,11 @@ Router::addGroup('/api/v1/app', static function () {
     // 推荐返利(Refer & Earn)
     Router::get('/user/affiliate/access', [ConsumerAffiliateController::class, 'access']);
     Router::get('/user/affiliate/payout-accounts', [AffiliatePayoutAccountController::class, 'index']);
+    Router::get('/user/affiliate/dashboard', [AffiliatePayoutAccountController::class, 'dashboard']);
+    Router::get('/user/affiliate/history', [AffiliatePayoutAccountController::class, 'history']);
+    Router::post('/user/affiliate/withdraw', [AffiliatePayoutAccountController::class, 'withdraw']);
+    Router::post('/user/affiliate/cancel', [AffiliatePayoutAccountController::class, 'cancel']);
+    Router::post('/user/affiliate/payout-accounts/remove', [AffiliatePayoutAccountController::class, 'remove']);
     Router::post('/user/affiliate/payout-accounts/save', [AffiliatePayoutAccountController::class, 'save']);
     Router::post('/user/affiliate/payout-accounts/default', [AffiliatePayoutAccountController::class, 'makeDefault']);
     Router::get('/user/referral/my', [ReferralController::class, 'my']);

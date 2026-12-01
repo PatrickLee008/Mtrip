@@ -197,6 +197,10 @@ class AffiliateController extends AbstractController
                 }
                 $id = (int) $profile->id;
                 $query->update(['status' => $status, 'updated_at' => $now]);
+                if ($status !== 1) {
+                    Db::table('consumer_affiliate_earning')->where('site_id', $user->site_id)->where('affiliate_id', $id)
+                        ->where('rejected', 0)->update(['held' => 1]);
+                }
             }
             Db::table('consumer_affiliate_status_log')->insert([
                 'site_id' => (int) $user->site_id, 'profile_id' => $id,

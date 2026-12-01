@@ -20,6 +20,66 @@ class AffiliatePayoutAccountController extends AbstractController
     #[Inject]
     protected ConfigInterface $config;
 
+    public function dashboard(): array
+    {
+        $site = $this->requireSiteId();
+        $id = $this->activeProfile($site);
+        $profile = Db::table('consumer_affiliate_profile')->where('site_id', $site)->where('id', $id)->first();
+        return Result::success(\Mtrip\Shared\Affiliate\ConsumerPayout::summary($profile));
+    }
+
+    public function history(): array
+    {
+        $site = $this->requireSiteId();
+        $id = $this->activeProfile($site);
+        [$page, $size] = $this->pageParams();
+        $type = $this->strInput('type');
+        if ($type === 'withdrawal') {
+            $rows = Db::table('consumer_affiliate_withdrawal')->where('site_id', $site)->where('affiliate_id', $id)
+                ->select(...\Mtrip\Shared\Affiliate\ConsumerPayout::HISTORY)->orderByDesc('id');
+        } else {
+            $rows = \Mtrip\Shared\Affiliate\ConsumerPayout::earnings($site, $id)->leftJoin('order_main as o', function ($join) {
+                $join->on('o.id', '=', 'e.order_id')->on('o.site_id', '=', 'e.site_id');
+            })->addSelect('o.goods_name')->orderByDesc('e.id');
+            if (in_array($type, ['booking','referral'], true)) $rows->where('e.kind', $type);
+        }
+        $total = (clone $rows)->count();
+        return Result::page($rows->forPage($page, $size)->get()->all(), $total, $page, $size);
+    }
+
+    public function withdraw(): array
+    {
+        $site = $this->requireSiteId();
+        $id = \Mtrip\Shared\Affiliate\ConsumerPayout::submit($site, $this->activeProfile($site), $this->requireId('accountId'),
+            $this->requireStr('amount'), $this->requireStr('requestKey'));
+        return Result::success(['id' => $id]);
+    }
+
+    public function cancel(): array
+    {
+        $site = $this->requireSiteId();
+        $owner = $this->activeProfile($site);
+        $row = Db::table('consumer_affiliate_withdrawal')->where('site_id', $site)->where('affiliate_id', $owner)
+            ->where('id', $this->requireId())->first();
+        if (! $row) throw new BusinessException(ErrorCode::NOT_FOUND);
+        \Mtrip\Shared\Affiliate\ConsumerPayout::transition($row, 'cancelled', 'Cancelled by affiliate', '', 0);
+        return Result::success();
+    }
+
+    public function remove(): array
+    {
+        $site = $this->requireSiteId();
+        Db::transaction(function () use ($site) {
+            $owner = $this->activeProfile($site, true);
+            $account = Db::table('consumer_affiliate_payout_account')->where('site_id', $site)->where('affiliate_id', $owner)
+                ->where('id', $this->requireId())->where('version', $this->requireId('version'));
+            if ((clone $account)->where('is_default', 0)->delete() !== 1) {
+                throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Change the default account before removing it');
+            }
+        });
+        return Result::success();
+    }
+
     public function index(): array
     {
         $siteId = $this->requireSiteId();

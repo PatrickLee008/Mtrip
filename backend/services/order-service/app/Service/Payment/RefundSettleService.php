@@ -671,6 +671,7 @@ class RefundSettleService
         }
         $this->recordRefundFlow($refund, $order, $refundAmount, $toWallet ? 0 : $payChannel, $tradeNo, $operatorId,
             "退款单 {$refund['refund_no']} 到账确认(" . ($toWallet ? '入mTrip钱包' : '原路退回') . ')' . $remarkSuffix);
+        \Mtrip\Shared\Affiliate\BookingEarnings::refund($order, (string) $refund['refund_no'], $fullRefund);
         $this->events->log($order, 'refund_completed', $operatorType, $operatorId, '', 1, [
             'refundNo' => (string) $refund['refund_no'],
             'refundAmount' => $refundAmount,

@@ -189,6 +189,7 @@ class BookingLifecycleService
             // 推荐返利:被推荐人首个「已入住」酒店订单达成 → 奖励入推荐人+新人钱包(PRD 模块14)。
             // 在本事务内发放,reward_status 0→1 + lockForUpdate 保证仅首单一次;幂等重复入住走上面的提前返回,到不了这里。
             if ((int) $order['order_type'] === 1) {
+                \Mtrip\Shared\Affiliate\BookingEarnings::checkIn($order);
                 $this->referralService->grantOnFirstBooking(
                     (int) $order['site_id'],
                     (int) $order['user_id'],
@@ -224,6 +225,7 @@ class BookingLifecycleService
                 'assigned_room_no' => '',
             ]);
             $order = $this->lockOrder($orderId);
+            Db::table('consumer_affiliate_earning')->where('order_id', $orderId)->whereNull('ready_at')->delete();
             $this->events->log($order, 'check_in_reverted', BookingConst::OPERATOR_PLATFORM, $operatorId, $operatorName, 1, [
                 'reason' => mb_substr($reason, 0, 500),
             ]);
@@ -281,6 +283,7 @@ class BookingLifecycleService
             ]);
             $order = $this->lockOrder($orderId);
             $this->events->log($order, 'checked_out', BookingConst::OPERATOR_MERCHANT, $operatorId, $operatorName);
+            \Mtrip\Shared\Affiliate\BookingEarnings::checkOut($order);
             \Mtrip\Shared\Support\WelcomeReward::onCompletedBooking($order);
             return [$order, true];
         });

@@ -59,6 +59,7 @@ import StayDetailScreen from '@/screens/hotel/StayDetailScreen';
 import AccountScreen from '@/screens/more/AccountScreen';
 import AffiliateCenterScreen from '@/screens/more/AffiliateCenterScreen';
 import AffiliatePayoutAccountsScreen from '@/screens/more/AffiliatePayoutAccountsScreen';
+import AffiliateProgramScreen from '@/screens/more/AffiliateProgramScreen';
 import SavedHotelsScreen from '@/screens/more/SavedHotelsScreen';
 import DeleteAccountScreen from '@/screens/more/DeleteAccountScreen';
 import LinkContactScreen from '@/screens/more/LinkContactScreen';
@@ -408,6 +409,7 @@ export default function AppNavigator({ initialInvitation }: { initialInvitation:
         />
         <Stack.Screen name="AffiliateCenter" component={AffiliateCenterScreen} options={{ headerShown: false }} />
         <Stack.Screen name="AffiliatePayoutAccounts" component={AffiliatePayoutAccountsScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="AffiliateProgram" component={AffiliateProgramScreen} options={{ headerShown: false }} />
         <Stack.Screen
           name="SavedHotels"
           component={SavedHotelsScreen}

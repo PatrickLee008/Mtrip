@@ -240,6 +240,7 @@ class BookingRefundService
                 'remark' => "退款单 {$refundNo} 商户退款入钱包",
                 'operator_id' => $operatorId,
             ]);
+            \Mtrip\Shared\Affiliate\BookingEarnings::refund($order, $refundNo, $fullRefund);
             $this->events->log($order, 'refund_completed', BookingConst::OPERATOR_MERCHANT, $operatorId, $operatorName, 1, [
                 'refundNo' => $refundNo,
                 'refundAmount' => $refundAmount,
