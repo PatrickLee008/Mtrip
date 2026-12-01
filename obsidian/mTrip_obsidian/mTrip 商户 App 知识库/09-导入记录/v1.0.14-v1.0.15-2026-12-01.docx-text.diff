@@ -1,0 +1,139 @@
+--- previous-v1.0.14
++++ 2026-12-01-v1.0.15
+@@ -5,5 +5,5 @@
+ 
+ 
+-Merchant App -  v 1.0.14
++Merchant App -  v 1.0.15
+ 
+ 
+@@ -637,5 +637,5 @@
+ Support early booking discounts.
+ Support last-minute pricing.
+-Support long-stay pricing.
++Support Super Admin-approved long-stay pricing. 
+ Support promotional pricing.
+ Bulk update pricing across selected dates.
+@@ -776,4 +776,6 @@
+ Display payment summary.
+ Display stay details.
++Display payment summary.
++Display stay details.
+ Display special requests.
+ View booking timeline.
+@@ -807,5 +809,5 @@
+ Confirm bookings.
+ Cancel bookings.
+-Process refunds according to cancellation policies.
++View refund outcomes according to cancellation policies; refund processing is handled by the platform. 
+ Generate booking vouchers.
+ Message guests.
+@@ -829,5 +831,5 @@
+ Merchant receives cancellation notifications.
+ Booking status is updated automatically after cancellation.
+-Free cancellation, partial refund, and non-refundable bookings follow the configured hotel policy.
++Free cancellation and non-refundable outcomes follow the captured booking policy. 
+ Cancellation records are available in Booking History.
+ 
+@@ -897,13 +899,12 @@
+ The transaction fee is calculated on the commission amount, not the total booking amount. Pay at Hotel records shall prevent duplicate commission/fee collection and preserve booking and financial audit history.
+ Settlement is calculated per completed booking.
+-Settlement Amount = Booking Amount − Commission − Merchant-funded Promotion (if applicable).
++Payment, commission, refund and settlement calculations shall follow the applicable business rules in Super Admin PRD Modules 13 and 24.
+ Settlement status: Pending → Processing → Completed.
+-For Pay at Hotel bookings, apply the booking-specific cancellation and no-show policy disclosed at checkout. Merchant no-show fee selection determines whether a merchant room-fee’s pre-collection component is collected upfront. If the No-Show Fee is set to FOC, merchant no-show fee will not be collected. mTrip keeps its commission, and no part of the commission is shared with the merchant. Refunds follow the confirmed booking policy.
+-Merchants can view settlement history and payout details and settlement status for each booking. 
++For Pay at Hotel bookings, cancellation and no-show financial outcomes follow the captured booking terms and the applicable Super Admin PRD Module 13 rules. Merchant no-show fee selection determines whether a merchant room-fee pre-collection is collected upfront. No part of mTrip commission is shared with the merchant.
++Merchants can view settlement history, operational settlement status and actual payout status separately for each booking. Actual payout is marked paid only after Finance records the completed bank transfer.
+ Settlement reports can be exported.
+ 5.2 Commission
+ Commission is deducted according to the merchant agreement.
+-Only merchant-funded promotions reduce the merchant's settlement amount.
+-Promotions funded by mTrip, banks, or other partners do not reduce the merchant's settlement unless otherwise agreed.
++Merchant settlement reflects the applicable discount funding terms and booking outcome under Super Admin PRD Modules 13 and 24. 
+ Detailed settlement rules may be refined during the payment and finance implementation phase.
+ 5.3 Refund Rules 
+@@ -1054,26 +1055,26 @@
+ 
+ Functional Requirements
+-Create and manage promotional offers, including percentage discounts, fixed-amount discounts, promo codes, seasonal promotions, early booking offers, and long-stay promotions.
++Create and manage ordinary promotional offers, including percentage discounts, fixed-amount discounts, promo codes, seasonal promotions and early booking offers. Long Stay follows the separate approval workflow below. 
+ Configure promotion rules, including eligible properties, room types, discount values, redemption limits, promotion validity periods, and optional terms and notes. Merchant-created promotion setup shall not provide a Funding Type or Co-Fund configuration. 
+-Configure long-stay promotions with minimum stay requirements, eligible stay durations, discount values, and applicable room types.
+-View, edit, enable, disable, end, and delete merchant-created self-funded promotions directly, without Super Admin approval. A confirmation dialog shall explain the impact on new claims and previously claimed customer benefits. 
++In Promotions > Add New Promotion, merchants may select Long Stay and submit proposed minimum nights, discount value, eligible room types and promotion schedule using Request to Super-admin. Merchants can view the request status, rejection reason and final approved terms, and resubmit corrections where applicable. Approval does not itself activate the promotion; only authorized Super Admin users configure and publish or schedule the final Long Stay rules.
++Merchants can view, edit, enable, disable, end, and delete their self-funded promotions without Super Admin approval, except for Long Stay promotions. A confirmation dialog shall explain the impact on new claims and previously claimed benefits. 
+ Merchants may join only mTrip-created platform campaigns by reviewing eligibility, participating room types, budget/discount details, campaign terms, and accepting the campaign offer. Merchants cannot independently create mTrip campaigns.
+ Platform campaign funding and any co-funded terms are configured by Super Admin. Merchants may submit participation offers but cannot modify the platform funding split. Withdrawing an accepted campaign offer requires a Super Admin-approved withdrawal request; withdrawal is not immediate.
+ Campaign Withdrawal Workflow: Selecting Withdraw Offer opens a confirmation modal and submits a withdrawal request to Super Admin. Status becomes Withdrawal Pending; campaign participation and eligible new claims remain unchanged until approval unless campaign terms independently expire. On approval, stop new campaign claims/participation for the merchant, preserve existing bookings and previously claimed customer entitlements under their original terms, and notify the merchant. On rejection, participation remains unchanged and the rejection reason is displayed. Record actor, timestamp, reason, status, and decision in audit history.
+ For merchant-created Percentage, Fixed Amount, and Promo Code promotions, the system shall apply the platform-defined merchant promotion limit received from Super Admin. The merchant shall only configure the promotion discount(percentage,fix amount, promocode); Funding Type and Co-Fund controls are not displayed in the Merchant App.
+-The system shall validate the merchant-entered discount against the applicable maximum merchant-funded discount and protected minimum payable amount configured by Super Admin. The promotion must not reduce the payable amount below the protected minimum required to preserve mTrip commission calculated from the official/base price.
++Validate merchant-entered discounts against the maximum merchant-funded discount and protected minimum payable amount configured by Super Admin, as defined in Super Admin PRD Module 14. 
+ Example: if the official room price is 100,000 MMK and the applicable protected mTrip amount is 20,000 MMK, the maximum merchant-funded discount is 80,000 MMK. The merchant cannot create a 100% free promotion or enter a discount that reduces the payable amount below 20,000 MMK.
+ If the merchant enters a discount above the permitted limit, the system shall block submission and display a validation message showing that the discount exceeds the maximum merchant promotion limit.
+-Merchant-created self-funded promotions (Percentage, Fixed Amount, and Coupon Code) do not require Super Admin approval for creation, editing, activation, deactivation, or ending. Once saved, eligible promotions follow their configured validity date and time and merchant-controlled enable/disable status.
++Merchant-created non-Long-Stay self-funded promotions (Percentage, Fixed Amount, and Coupon Code) do not require Super Admin approval for creation, editing, activation, deactivation, or ending. Once saved, eligible promotions follow their configured validity date and time and merchant-controlled enable/disable status. 
+ Promotion Validity Date & Time: Require Valid From and Valid To with both date and time (Start Date/Time and End Date/Time in the mobile UI). Valid To must be later than Valid From; use the platform-defined timezone. Any Lifetime Promotion option requires a separately defined eligibility and end-date policy.
+ Before the validity starts, an enabled promotion is scheduled. During its valid period, it is Active if enabled. After its validity ends, it expires. Disabling or ending a promotion immediately prevents new customer claims, regardless of the scheduled validity end.
+-Merchant edits to self-funded promotions are saved directly without an approval request. Changes affecting future claims apply prospectively; previously claimed entitlements retain the exact original terms, discount, redemption limits, and validity recorded at claim time.
+-Merchants may enable or disable promotions using the mobile toggle. When disabling an active promotion, display a confirmation modal stating that new claims will stop immediately but customers who already claimed the promotion may still use it according to its original terms and validity.
+-Merchant-initiated ending, deactivation, or deletion must stop new claims immediately. Deletion is a soft delete/archive for merchant listing purposes; promotion records and previously claimed entitlements must be preserved for customer access, redemption, reconciliation, and audit.
++Merchant edits to ordinary non-Long-Stay self-funded promotions are saved directly without an approval request. Changes affecting future claims apply prospectively; previously claimed entitlements retain the exact original terms, discount, redemption limits, and validity recorded at claim time.
++Merchants may enable or disable ordinary non-Long-Stay self-funded promotions using the mobile toggle. When disabling an active promotion, display a confirmation modal stating that new claims will stop immediately but customers who already claimed the promotion may still use it according to its original terms and validity.
++Merchant-initiated ending, deactivation, or deletion of ordinary non-Long-Stay self-funded promotions must stop new claims immediately. Deletion is a soft delete/archive for merchant listing purposes; promotion records and previously claimed entitlements must be preserved for customer access, redemption, reconciliation, and audit.
+ Previously claimed customer promotions remain visible in the customer account and redeemable according to the original claim-time terms and validity, even if the merchant later disables, ends, edits, or deletes the promotion. Expired or exhausted claims are not redeemable.
+ The merchant must not revoke, shorten, or change previously claimed benefits by modifying promotion settings. Existing booking discounts and claim records must remain intact.
+-Super Admin has read-only oversight of all merchant-created self-funded promotions across merchants, including merchant/property, promotion type, discount, validity, enabled status, lifecycle status, claims, and activity history. No Super Admin approval action is required for these self-funded promotions.
++Super Admin has read-only oversight of all merchant-created ordinary non-Long-Stay self-funded promotions across merchants, including merchant/property, promotion type, discount, validity, enabled status, lifecycle status, claims, and activity history. No Super Admin approval action is required for these ordinary non-Long-Stay self-funded promotions. 
+ Super Admin-created platform campaigns and co-funded campaign participation remain governed by their separate Super Admin campaign rules. Merchant self-funded promotion independence does not grant merchants control over platform funding or co-fund settings.
+-The merchant interface shall display Scheduled, Active, Disabled/Ended, and Expired statuses as applicable. Remove Pending Approval, Approved, Rejected, On Hold, and Request to Super-admin from the merchant self-funded promotion flow.
++The merchant interface shall display Scheduled, Active, Disabled/Ended, and Expired statuses as applicable. Remove Pending Approval, Approved, Rejected, On Hold, and Request to Super-admin from the merchant ordinary non-Long-Stay self-funded promotion flow. 
+ Record promotion creation, edits, enable/disable actions, end/delete actions, timestamps, actor, original versions, and linked customer claims for traceability. Previously claimed entitlements shall reference their original promotion version.
+ Monitor promotion and campaign performance through dashboards and analytics, including impressions, bookings, conversion rate, promotion revenue, and return on investment (ROI).
+@@ -1225,5 +1226,5 @@
+ 4. Booking Management
+ Merchants can search, filter, and manage bookings throughout the booking lifecycle.
+-Authorized staff can confirm, cancel, check in, check out, refund, and mark eligible bookings as No-show.
++Authorized staff can confirm, cancel, check in, check out and mark eligible bookings as No-show. 
+ Booking status updates follow defined business rules.
+ Booking information remains synchronized with connected PMS, Channel Manager, Customer App, and Admin Portal where applicable.
+@@ -1234,5 +1235,5 @@
+ Merchants can view operational KPIs, revenue, occupancy, booking performance, and settlement summaries.
+ Financial information displays booking amount, discounts, commission, deductions, taxes (if applicable), and net settlement.
+-Merchants can track settlement history and payout status.
++Authorized staff can confirm, cancel, check in, check out and mark eligible bookings as No-show. 
+ Merchants can export settlement reports and submit reconciliation discrepancies for review.
+ 
+@@ -1264,5 +1265,5 @@
+ Staff dashboard displays current staff statistics, including total staff, active staff, pending invitations, and disabled accounts.
+ 8. Promotion & Campaign Management
+-Merchants can create, edit, enable, disable, end, and soft-delete self-funded promotions without requesting Super Admin approval. 
++Merchants can create, edit, enable, disable, end, and soft-delete ordinary non-Long-Stay self-funded promotions without Super Admin approval. In Promotions, merchants can submit Long Stay requests to Super Admin, view decisions and resubmit corrections; direct activation is restricted to Super Admin. 
+ Promotion rules validate eligible properties, room types, validity periods, discount values, and redemption conditions.
+ Withdrawal acceptance criteria: Withdraw Offer never immediately withdraws the merchant. The system creates a Pending Super Admin Approval request; approved requests stop new claims prospectively, rejected requests retain participation, and already claimed benefits remain valid under original terms.
+@@ -1273,13 +1274,13 @@
+ The system blocks any merchant promotion that would reduce the payable amount below the protected minimum required to preserve mTrip commission calculated from the official/base price.
+ A merchant cannot create a 100% free promotion when it violates the protected minimum; an over-limit discount cannot be submitted.
+-Merchant-created self-funded promotions do not require Request to Super-admin, Pending Approval, or Super Admin approval/rejection actions.
++Merchant-created ordinary non-Long-Stay self-funded promotions do not require Request to Super-admin, Pending Approval, or Super Admin approval/rejection actions. 
+ An eligible enabled self-funded promotion becomes customer-claimable during its configured validity period; disabled, ended, and expired promotions cannot receive new claims.
+ When the merchant disables or ends a promotion, a confirmation modal explains that new claims stop immediately while previously claimed benefits remain usable under original terms.
+ Valid From and Valid To require both date and time; invalid ranges are blocked and lifecycle statuses follow the configured timestamps.
+-Merchant edits are saved without re-approval and apply only to future claims. Original claim-time benefits and validity remain unchanged.
+-A merchant can toggle an eligible promotion on/off without an approval workflow; off/ended promotions stop new claims immediately.
++Merchant edits are saved without re-approval and apply only to future claims. Original claim-time benefits and validity remain unchanged. This applies to ordinary non-Long-Stay self-funded promotions only.
++A merchant can toggle an eligible promotion on/off without an approval workflow; off/ended promotions stop new claims immediately. This applies to ordinary non-Long-Stay self-funded promotions only.
+ Soft deletion preserves historical promotion records, bookings, and previously claimed customer entitlements for redemption and audit.
+ Previously claimed promotions remain visible to customers and redeemable within their original validity and limits even after merchant deactivation, editing, ending, or deletion.
+-Super Admin can view merchant-created promotions and their status/history across merchants for oversight, without approval authority in the self-funded workflow.
++Super Admin can view merchant-created promotions and their status/history across merchants for oversight, without approval authority in the ordinary non-Long-Stay self-funded workflow. 
+ 
+ 
+@@ -1657,3 +1658,6 @@
+ Nov18,2026
+ Aligned Merchant App with Super Admin M12: clarified merchant account versus associated property hierarchy and business naming; property-level versus merchant-level suspension and fraud escalation; merchant default versus property commission overrides; notification targeting; and cross-platform operational/status visibility. 
+-
++1.0.15
++Nov 26, 2026
++Aligned Modules 3, 4, 5 and 8 and related acceptance criteria with Super Admin PRD v1.0.20. Updated cancellation and refund rules, clarified settlement and payout statuses, and aligned Long Stay approval requirements with the existing promotion workflow. Existing commercial settings remain unchanged. 
++

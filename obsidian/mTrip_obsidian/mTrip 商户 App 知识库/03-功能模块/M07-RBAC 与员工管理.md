@@ -1,22 +1,23 @@
 ---
 type: "prd-extract"
 product: "mTrip Merchant App"
-prd_version: "1.0.14"
+prd_version: "1.0.15"
 imported_on: "2026-10-25"
-updated_on: "2026-11-20"
-source: "[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.14_中文版|完整 PRD 原文]]"
-tags: ["mtrip/merchant-app", "prd/v1-0-14"]
-source_lines: "947-1021"
-source_sha256: "0432b55e0d60b8bac1382f7365b35ad956d5bc79d3347c75aa6b3252f6b65b2e"
+updated_on: "2026-12-01"
+source: "[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.15_中文版|完整 PRD 原文]]"
+tags: ["mtrip/merchant-app", "prd/v1-0-15"]
+source_lines: "946-1020"
+source_sha256: "2abf8c8497111ca99a7ca04408bea3638c80fb7665872e90558f9eb3322deba7"
+source_revision: "2026-12-01"
 ---
 
 # M07-RBAC 与员工管理
 
 > [!info] 原文摘录
-> 来源：[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.14_中文版|mTrip_Merchant App PRD_v1.0.14_中文版]]，第 947–1021 行（按导入快照计）。
+> 来源：[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.15_中文版|mTrip_Merchant App PRD_v1.0.15_中文版]]，第 946–1020 行（按导入快照计）。
 > 摘录保留原文措辞、表格和需求状态；仅调整图片相对路径。原文中的冲突请结合[[mTrip 商户 App 知识库/06-规划与治理/待澄清事项|待澄清事项]]阅读。
 
-<!-- PRD_SOURCE_START:947-1021 -->
+<!-- PRD_SOURCE_START:946-1020 -->
 ## 模块 7 – 基于角色的访问控制（RBAC）与员工管理
 
 目标：使主商户账号能够管理员工成员、分配基于角色的权限，并控制对酒店资源的访问，同时保护敏感的业务与财务信息。

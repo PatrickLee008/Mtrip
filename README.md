@@ -1,5 +1,7 @@
 # Mtrip 海外旅游 SaaS 平台
 
+2026-12-01 知识库已先比对三端中英文来源，再更新商户 v1.0.15；消费者 v1.0.10 仅修正封面，后台 v1.0.20 为同版本实质修订。155 篇摘录同步来源，历史原文和手动内容保留。长住请求入口、平台退款职责、MVP 整单限制和运营结算/打款分离已记录跨端影响；中英文验收差异及未决资金规则保留。本轮仅文档与静态核查。 [商户差异](<obsidian/mTrip_obsidian/mTrip 商户 App 知识库/09-导入记录/v1.0.14至v1.0.15差异与跨端影响.md>) · [后台修订](<obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.20同版本修订-2026-12-01差异与跨端影响.md>)。
+
 2026-11-27 M12 酒店市场排名已按 8443 原型完成操作简化并同步本机 8090。榜单操作按钮已与搜索栏等高。见[模块 15](docs/plans/15-M12-merchant-management.md#2026-11-27-酒店市场排名简化方案)。
 
 2026-11-27 超级管理后台 M13 预订管理已按 v1.0.20 核查，差距涉及取消履约、人工操作审计和商户对账。见[M13 验收差距清单](docs/plans/audits/2026-11-27-m13-booking-review.md)。
@@ -444,7 +446,7 @@ cd ../admin-web && npm install && npm run dev    # http://localhost:5173,接口�
 |---|---|
 | **项目当前进度 / 各模块状态** | [docs/plans/README.md](docs/plans/README.md)(进度总览表 + 变更记录) |
 | **新会话/新人接手全部上下文** | [docs/plans/HANDOFF.md](docs/plans/HANDOFF.md)(交接文档,第一入口) |
-| **需求依据与项目知识库** | [知识库关联开发规范](docs/guides/standards/知识库关联开发规范.md) · [知识库使用说明](obsidian/README.md)(随项目共享,Obsidian 可选,无库按原来源继续) |
+| **需求依据与项目知识库** | [知识库关联开发规范](docs/guides/standards/知识库关联开发规范.md) · [知识库使用说明](obsidian/README.md) · [更新知识库步骤](obsidian/更新知识库步骤.md)(随项目共享,Obsidian 可选,无库按原来源继续) |
 | **后端开发约定**(响应格式/错误码/字段命名/路由前缀/代码范本) | HANDOFF.md 第 4 节;工程范本以 `backend/services/system-service` 为准 |
 | **前端页面代码模式**(useTable/弹窗表单/权限指令/动态路由) | HANDOFF.md 第 5 节 |
 | **各模块详细任务清单与实现记录** | `docs/plans/01~10-*.md`(每模块一文件,含踩坑记录) |

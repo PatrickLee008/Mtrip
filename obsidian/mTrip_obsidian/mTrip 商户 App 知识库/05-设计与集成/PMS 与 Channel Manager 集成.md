@@ -1,22 +1,23 @@
 ---
 type: "prd-extract"
 product: "mTrip Merchant App"
-prd_version: "1.0.14"
+prd_version: "1.0.15"
 imported_on: "2026-10-25"
-updated_on: "2026-11-20"
-source: "[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.14_中文版|完整 PRD 原文]]"
-tags: ["mtrip/merchant-app", "prd/v1-0-14"]
-source_lines: "1369-1430"
-source_sha256: "0432b55e0d60b8bac1382f7365b35ad956d5bc79d3347c75aa6b3252f6b65b2e"
+updated_on: "2026-12-01"
+source: "[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.15_中文版|完整 PRD 原文]]"
+tags: ["mtrip/merchant-app", "prd/v1-0-15"]
+source_lines: "1368-1429"
+source_sha256: "2abf8c8497111ca99a7ca04408bea3638c80fb7665872e90558f9eb3322deba7"
+source_revision: "2026-12-01"
 ---
 
 # PMS 与 Channel Manager 集成
 
 > [!info] 原文摘录
-> 来源：[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.14_中文版|mTrip_Merchant App PRD_v1.0.14_中文版]]，第 1369–1430 行（按导入快照计）。
+> 来源：[[mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.15_中文版|mTrip_Merchant App PRD_v1.0.15_中文版]]，第 1368–1429 行（按导入快照计）。
 > 摘录保留原文措辞、表格和需求状态；仅调整图片相对路径。原文中的冲突请结合[[mTrip 商户 App 知识库/06-规划与治理/待澄清事项|待澄清事项]]阅读。
 
-<!-- PRD_SOURCE_START:1369-1430 -->
+<!-- PRD_SOURCE_START:1368-1429 -->
 ### 物业管理系统（PMS）与渠道管理器对接
 
 #### 场景 1 – 直接对接 PMS

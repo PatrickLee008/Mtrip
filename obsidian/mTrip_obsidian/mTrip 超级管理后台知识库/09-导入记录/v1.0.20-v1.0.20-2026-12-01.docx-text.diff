@@ -1,0 +1,199 @@
+--- previous-v1.0.20
++++ 2026-12-01-v1.0.20
+@@ -482,5 +482,5 @@
+ Changes to merchant or property commission configuration shall be permission-controlled, effectively-dated, reasoned, and recorded in configuration history; previously confirmed bookings retain their captured commercial terms.
+ Notification targeting shall support both an entire merchant account and a selected individual associated property/business. Display the target scope before sending and retain delivery/audit history.
+-If Pay at Hotel is enabled and the merchant does not charge a no-show fee, collect only mTrip commission upfront, with no merchant room-fee pre-collection. If a merchant no-show fee applies, collect mTrip commission plus the configured merchant room-fee percentage (maximum 30%) as one consumer-facing upfront deposit; preserve internal component breakdowns.
++If Pay at Hotel is enabled, collect the commission and applicable transaction fee upfront, plus the merchant no-show pre-collection only when enabled (maximum 30% of the applicable room amount). Record each component separately. 
+ Show a calculation preview for room price, mTrip commission, transaction fee (on commission where applicable), merchant no-show pre-collection (0–30% of room price), combined consumer upfront deposit, and remaining payable at hotel. Never calculate the merchant percentage from mTrip commission.
+ Require effective date/time and reason for changes; retain versioned values, editor and timestamp. Existing confirmed bookings preserve the Pay at Hotel, no-show and pre-collection terms captured at booking confirmation.
+@@ -796,5 +796,5 @@
+ Record booking-specific cancellation/no-show policy, applicable deadlines, financial components and refund/retention outcome. Merchant pre-collection and mTrip commission must remain separately identifiable in the ledger.
+ Pay at Hotel cancellation and no-show outcomes must follow the policy captured at booking confirmation; the merchant pre-collection amount is only applicable when the merchant has enabled no-show fees.
+-For late customer cancellations and confirmed no-shows, no refund is issued. mTrip retains the commission and transaction fee, and the merchant receives the no-show pre-collection. The outstanding hotel balance is not collected. Discount subsidy treatment is pending Product and Finance confirmation. 
++For late customer cancellation or confirmed no-show, retain the commission and transaction fee for mTrip and settle the configured no-show pre-collection to the merchant. Do not collect the unpaid hotel balance. Discount subsidy treatment remains subject to Product and Finance confirmation. 
+ Simple example without discounts: room amount 100,000 MMK; commission 5% = 5,000; transaction fee 2% of commission = 100. With no-show disabled, Pay Now = 5,100 and Pay at Hotel = 95,000. With no-show enabled at 10%, Pay Now = 15,100 and Pay at Hotel = 85,000. Total payment for a completed stay = 100,100 MMK in both cases.
+ Apply the merchant commission, Pay at Hotel setting, no-show policy and room-fee pre-collection percentage captured at booking confirmation; future changes must not retroactively affect confirmed bookings.
+@@ -834,5 +834,5 @@
+ If the customer fails to show up, the no-show amount is non-refundable and must be settled with the merchant as compensation for holding the reservation.
+ The remaining unpaid hotel balance must not be collected for confirmed no-show bookings.
+-For customer cancellations within the allowed cancellation period, refund the commission and any no-show pre-collection. The transaction fee is non-refundable. No no-show payment is due to the merchant. 
++For customer cancellations at or before the free cancellation deadline, refund the commission and no-show pre-collection and retain the transaction fee. After the deadline, no upfront amount is refundable. 
+ The system must retain the no-show policy and rate applicable at the time of booking.
+ 4. Sample Payment Calculation
+@@ -926,11 +926,12 @@
+ No-show compensation payable to merchant
+ 8,000
+-The no-show amount must not be refunded to the customer.
+-For confirmed no-show, mTrip retains commission and transaction fee. Platform-funded and co-funded discount treatment remains subject to Product and Finance confirmation. 
++No refund is due for a confirmed no-show. mTrip retains the commission of 4,000 MMK and transaction fee of 80 MMK; the merchant receives 8,000 MMK in no-show compensation.
++The treatment of platform-funded and co-funded discounts for no-show and late cancellation remains subject to Product and Finance confirmation.
++
+ 6. Cancellation and Refund Rules
+-Cancellation eligibility follows the policy recorded at booking (Consumer PRD Module 8, Section 8.9.1). For eligible customer cancellations, refund all online payments except the transaction fee. For late cancellations and no-shows, no refund is issued; mTrip retains the commission and transaction fee, and the merchant receives the no-show pre-collection. If the merchant or mTrip cancels a confirmed booking before check-in, refund the full online payment, including the transaction fee, regardless of the cancellation deadline. No no-show payment is due to the merchant in this case.
+-Partial cancellation and partial refund are out of scope for MVP. Each cancellation applies to one complete Booking ID, including bookings within a multi-hotel trip. For Pay at Hotel, the customer selects either mTrip Wallet or an external bank/e-wallet to receive the full eligible refund, regardless of the original payment split. Example: for an online payment of 30,200 MMK (commission 10,000; transaction fee 200; no-show pre-collection 20,000), an eligible customer cancellation returns 30,000 MMK, a merchant or mTrip cancellation returns 30,200 MMK, and a late cancellation or no-show returns 0 MMK. The unpaid hotel balance is not collected. Refer to Module 24 for refund processing and audit requirements.
+-
+-7. Super Admin Financial Records
++For hotel merchant or mTrip cancellation of a confirmed booking before check-in, refund the full online payment, including commission, transaction fee and no-show pre-collection, regardless of the free cancellation deadline. No merchant no-show settlement is due.
++Partial cancellation and partial refund within an individual booking are excluded from MVP. A full booking cancellation may refund the eligible amount excluding the transaction fee. Individual bookings under a multi-hotel Trip remain independently cancellable. Refund execution follows Module 24.
++Using the discounted booking example above (Pay Now: 12,080 MMK): free cancellation refunds 12,000 MMK and mTrip retains 80 MMK; late cancellation or no-show refunds 0 MMK, mTrip retains 4,080 MMK and the merchant receives 8,000 MMK; hotel or mTrip cancellation refunds 12,080 MMK with no merchant settlement.
++7. Super Admin Financial Records 
+ The Super Admin Portal must maintain the following information for payment, refund and settlement reconciliation:
+ Original and final discounted room amounts.
+@@ -939,31 +940,13 @@
+ No-show policy, rate and collected amount.
+ Online payment and hotel payment breakdown.
+-Refund amount, status and transaction reference.
++Refund amount, refund method, status and transaction reference.
+ Merchant entitlement and settlement amount.
+ Original and revised financial records following cancellation or refund.
+ Merchant bank transfers must be processed manually by Finance. The completed transfer, transaction reference and settlement status must be recorded in the Super Admin Portal.
+-8. Pending Business Confirmation
+-The following items require Product and Finance confirmation before release:
+-Item
+-Confirmation Required
+-No-show calculation
+-Original or final discounted room amount as the calculation base.
+-No-show settlement
+-Confirmed: commission and transaction fee retained by mTrip; configured no-show pre-collection settled to merchant. 
+-Discount funding
+-Treatment of platform-funded and co-funded discounts for confirmed no-show bookings.
+-Refund execution (Q3) 
+-Pending Product and Finance confirmation: supported automatic refund methods at launch, provider failure verification, retry rules and manual refund takeover. 
+-Post-check-in refund
+-Refund and settlement handling for amounts already collected directly by the hotel.
+-
+-               Acceptance Criteria:
+-Pay at Hotel is offered only for enabled merchants; the booking shows upfront charge, hotel balance, fee breakdown, payment confirmations, cancellation/no-show outcome and complete audit history.
+-
+ Booking Records
+ View booking verification history
+ View booking modification history
+ View cancellation history
+-View booking-related audit logs. 
++View booking-related audit logs.
+ Business Rules
+ Super Administrators can view all bookings across the platform.
+@@ -975,25 +958,31 @@
+ Refund requests must reference a valid booking.
+ Administrator remarks are required when rejecting a refund request.
+-Merchant settlement is generated only after a booking is successfully completed.
+-Platform commission is deducted before merchant payout is calculated.
++Merchant settlement is generated based on the booking type, booking outcome and applicable settlement rules, including eligible late cancellations and no-show bookings.
++For normal bookings, platform commission is deducted before merchant payout is calculated. For Pay at Hotel bookings, commission collected upfront must not be deducted again during merchant settlement.
+ Booking history, verification records, and audit logs cannot be modified or deleted.
+ Merchants and customers receive notifications after refund decisions are processed.
+-Pay at Hotel, merchant no-show fee and pre-collection handling must follow the merchant opt-in and booking-specific terms; flag disputed allocations for Finance review. 
+-Pay at Hotel : Check-in Settlement Rule: For a confirmed Pay at Hotel booking, once the customer’s actual check-in is recorded in the system, the system shall automatically mark the Pay at Hotel settlement as Completed. The scheduled check-in date alone shall not trigger completion. Normal check-in settlement does not require a separate merchant payment confirmation, Super Admin verification, or Finance approval. The check-in event, timestamp, and settlement status transition shall be retained in the audit history. Settlement Completed under this rule represents operational settlement completion and does not independently verify receipt of the hotel-collected balance. 
++Pay at Hotel, merchant no-show fee and pre-collection handling must follow the merchant opt-in and booking-specific terms; flag disputed allocations for Finance review.
++Partial cancellation and partial refund are not supported in Phase 1 (MVP).
++Pay at Hotel : Check-in Settlement Rule: For a confirmed Pay at Hotel booking, once the customer’s actual check-in is recorded in the system, the system shall automatically mark the Pay at Hotel settlement as Completed. The scheduled check-in date alone shall not trigger completion. Normal check-in settlement does not require a separate merchant payment confirmation, Super Admin verification, or Finance approval. The check-in event, timestamp, and settlement status transition shall be retained in the audit history. Settlement Completed under this rule represents operational settlement completion and does not independently verify receipt of the hotel-collected balance. Any outstanding merchant payout must be tracked separately and marked as paid only after Finance records the completed bank transfer.
+ Development / Backend Configuration Note (No Super Admin UI): Merchant-specific VAT and tax default values/rates shall be configured and maintained in the application backend/code by the development team, based on the approved merchant configuration. The system must use the applicable merchant defaults in booking fee/tax calculations and persist the applied values in the booking financial breakdown. These defaults are not editable through the Super Admin Portal. The development team must confirm tax applicability, taxable base, and rounding rules with Finance before implementation.
+-     Acceptance Criteria
++
++
++Acceptance Criteria
+ Super Administrator can view all bookings.
+ Super Administrator can search and filter bookings.
+-Super Administrator can investigate booking-related issues. 
++Super Administrator can investigate booking-related issues.
+ Authorized administrators can perform manual booking actions.
+ Super Administrator can review refund requests.
+ Super Administrator can approve or reject refund requests.
+ Super Administrator can view merchant settlement information.
+-Super Administrator can view booking history and audit records. 
++Super Administrator can view booking history and audit records.
+ All booking modifications are recorded in the audit log.
+ Booking information remains synchronized across the Merchant App and Customer App.
+-Pay at Hotel settlement is automatically marked Completed upon a recorded actual check-in event, not merely upon arrival of the scheduled check-in date; the status transition and timestamp are auditable, and no separate payment verification is required for normal check-ins. 
++Pay at Hotel is offered only for enabled merchants; the booking shows upfront charge, hotel balance, fee breakdown, payment confirmations, cancellation/no-show outcome and complete audit history.
++Pay at Hotel settlement is automatically marked Completed upon a recorded actual check-in event, not merely upon arrival of the scheduled check-in date; the status transition and timestamp are auditable, and no separate payment verification is required for normal check-ins.
++Actual merchant bank transfer completion is recorded separately from Pay at Hotel operational settlement completion.
+ The system applies captured commission, transaction fee and Pay at Hotel settings to confirmed bookings, and records merchant no-show pre-collection separately from mTrip commission for audit and reconciliation.
+-Verify the five Pay at Hotel outcomes in Section 6, including refund amounts, transaction fee treatment, merchant settlement and refund destination. Confirm that partial cancellation and partial refund actions are unavailable. 
++Commission collected upfront for Pay at Hotel bookings is not deducted again during merchant settlement.
++Verify the five Pay at Hotel outcomes in Section 6, including refund amounts, transaction fee treatment, merchant settlement and refund destination. Confirm that partial cancellation and partial refund actions are unavailable.
+ 
+ Module 14: Campaign & Promotion Management
+@@ -1798,5 +1787,5 @@
+ Filter transactions by date range, transaction type, status, business domain, and merchant.
+ View supported transaction types, including booking payments, refunds, chargebacks, and adjustments.
+-View transaction statuses: Completed, Pending, Failed and Refunded. Refunded means the full eligible refund has been completed, even if a non-refundable transaction fee was retained. 
++View transaction status such as Completed, Pending, Failed and Refunded. Track the actual refunded amount and retained transaction fee separately. 
+ Export transaction records.
+ Merchant Settlements
+@@ -1820,5 +1809,5 @@
+ An approved eligible MMK settlement updates the customer Wallet exactly once; rejected/failed requests do not change balance; loyalty points remain unchanged; wallet-credit expiry and usage restrictions follow Module 25.
+ View refund details including Refund ID, Booking ID, customer, merchant, business domain, refund/adjustment type, original amount, refund amount, merchant impact, and status.
+-View eligible cancellation refunds, chargebacks and authorized manual adjustments. Partial cancellation and partial refund actions are not supported in MVP.  
++View booking-level cancellation refunds, chargebacks and authorized manual adjustments. Partial cancellation and partial refund within a booking are not supported in MVP.
+ Track pending, processing, completed, failed, and rejected refunds or adjustments.
+ Search refunds and adjustments by Refund ID, Booking ID, customer, or merchant.
+@@ -1827,11 +1816,11 @@
+ Pay at Hotel – Refund execution and settlement transfers
+ 
+-Normal bookings: credit the full eligible refund to mTrip Wallet only. Pay at Hotel: allow the customer to select mTrip Wallet (within 24 hours) or an external bank/e-wallet (approximately 30 days), including merchant- or mTrip-initiated cancellations. Send the entire eligible refund to the selected destination, regardless of the original payment split. For example, a 30,000 MMK eligible refund from a mixed Wallet/KBZ payment is sent in full to the selected destination. Apply the transaction fee rules in Module 13, Section 6.
+-Wallet refunds are credited internally once. External refunds must follow the customer’s selected destination. The payment methods eligible for automatic refunds and those requiring manual Finance transfers at launch remain pending Product and Finance confirmation (Q3).
+-Refund lifecycle: Pending Approval (if required) → Approved/Pending Processing → Processing → Refunded. Mark the booking Refunded only after the full eligible refund is verified as complete. Record successful refund transactions as Completed and retain reasons and history for failed or rejected refunds. Proposed Q3 safeguard, pending Product and Finance approval: reconcile pending, timed-out or unknown provider outcomes before retrying or initiating a manual transfer. Confirm that the original attempt did not pay the customer before proceeding to prevent duplicate refunds.
++Refund destination: normal bookings, including mixed Wallet and KBZPay payments, refund the eligible amount to mTrip Wallet only. For eligible Pay at Hotel cancellations initiated by the customer, hotel merchant or mTrip, the customer may select mTrip Wallet or an external bank/e-wallet (approximately 30 days for external processing). Send the entire eligible refund to the selected destination; the original payment split does not determine allocation. 
++Post Wallet refunds internally once. For external refunds, use automatic processing only where the provider supports the selected destination and amount; otherwise Finance handles the transfer manually. Retry and manual takeover conditions for failed or pending automatic refunds require Product and Finance confirmation. 
++Refund lifecycle: Pending Approval (where applicable), Approved/Pending Processing, Processing, Completed, Failed or Rejected. Mark the booking refund as Refunded only after the full eligible refund is verified, even if a non-refundable transaction fee is retained. Reconcile pending or unknown provider outcomes before retrying or manual takeover; never mark a refund completed solely on initiation.
+ Finance manual refund: record beneficiary/payment method, approved amount, transfer reference, evidence, actual processing date, operator and approval/audit history; mark completed only after transfer confirmation. Prevent duplicate refunds across API, manual and Wallet routes; reconcile cumulative refunds against eligible amount. Synchronize status to Booking Administration and Consumer/Merchant views as applicable.
+ Merchant settlement bank transfers: MMQR provides payment/refund APIs but no transfer API at this stage (developer confirmation). System calculates payable and reconciliation automatically; Finance executes bank transfer outside the system and records completed transfer reference, amount, date, evidence and status. Keep actual payout status separate from operational settlement Completed at recorded check-in.
+ 
+-QA Check Point – Verify the five cancellation outcomes, refund destinations for both booking types, mixed-payment routing, transaction fee treatment, Wallet credits and merchant settlement. Automatic refund failure, retry, manual transfer verification and duplicate prevention tests are subject to the final Q3 decision. 
++QA Check Point – Verify all five cancellation/no-show outcomes, selected refund destination, mixed-payment allocation, successful/failed/pending refunds, manual transfer confirmation, duplicate prevention and merchant payout reconciliation. Provider-specific retry and takeover rules require confirmation.
+ 
+ Financial Reports
+@@ -1882,5 +1871,5 @@
+ Super Administrator can export supported financial records and reports.
+ Generated reports can be downloaded in the supported file formats. Actual bank payout remains manual as specified above.
+-Apply the cancellation and refund rules in Module 13, Section 6, and the refund destination rules in Module 24. Retain the transaction fee for eligible customer cancellations; refund it when the merchant or mTrip cancels a confirmed booking. 
++Apply the captured cancellation policy and Module 24 destination rules. Free customer cancellation refunds commission and no-show pre-collection only; late cancellation and no-show receive no refund. Hotel or mTrip cancellation refunds the full online payment including transaction fee. 
+ Relevant financial administrative actions are recorded in the audit log.
+ 
+@@ -1933,5 +1922,5 @@
+ • Transaction history shall remain available for Refund, Spend, and Expired wallet transactions for operational investigation and audit purposes. 
+ Refund Wallet Allocation & Expiry Control 
+-Eligible refunds for normal bookings are credited to mTrip Wallet. For Pay at Hotel, credit the Wallet only if selected by the customer; otherwise process the refund externally under Module 24. 
++• Normal booking refunds are credited to mTrip Wallet only. Pay at Hotel refunds follow the customer-selected destination under Module 24. Wallet credits receive the configured individual expiry date. 
+ • Each refund credit shall receive its own expiry date based on the Wallet expiry period configured in the Super Admin Portal.
+ • When the expiry date is reached, the expired credit shall be forfeited, removed from the usable Wallet balance, and recorded as an Expired Wallet transaction.
+@@ -1951,5 +1940,5 @@
+ • 1 Wallet Credit = 1 MMK.
+ • Consumers cannot cash in, cash out, top up, transfer, or withdraw Wallet balance.
+-•Eligible refunds for normal bookings are credited to mTrip Wallet. For Pay at Hotel, credit the Wallet only if selected by the customer; otherwise process the refund externally under Module 24.
++• Normal booking refunds are credited to mTrip Wallet only. Pay at Hotel refunds follow the customer-selected destination under Module 24. Wallet credits receive the configured individual expiry date. 
+ • Each refund credit has an individual expiry date, and the expiry period is controlled by the Super Admin Portal.
+ • Expired Wallet credit is forfeited and cannot be used.
+@@ -1963,5 +1952,5 @@
+ • Super Administrator can view consumer Wallet balances and individual refund-credit expiry information.
+ • Super Administrator can view Wallet Refund, Spend, and Expired transactions with relevant booking and Wallet transaction references.
+-•Eligible refunds for normal bookings are credited to mTrip Wallet. For Pay at Hotel, credit the Wallet only if selected by the customer; otherwise process the refund externally under Module 24. Wallet credits expire according to the configured Admin rule. 
++•Normal booking refunds are credited to mTrip Wallet only. Pay at Hotel refunds follow the customer-selected destination under Module 24. Wallet credits receive the configured individual expiry date. 
+ • Expired Wallet credit is forfeited, excluded from the usable balance, and recorded as an Expired transaction.
+ • At checkout, Wallet usage respects the configured maximum applicable limit and Auto Apply behavior.
+@@ -2074,7 +2063,4 @@
+ Super Administrator can configure security policies.
+ Role and permission changes take effect immediately after being saved. 
+-
+-
+-
+ Module 17: Reports & Analytics
+ Super Administrator can view merchant, booking, revenue, campaign, and affiliate reports.
+@@ -2172,5 +2158,5 @@
+ Super Administrator can view consumer Wallet balances and refund-credit expiry dates.
+ Super Administrator can view Refund, Spend, and Expired Wallet transactions with relevant booking and Wallet transaction references.
+-Eligible refunds for normal bookings are credited to mTrip Wallet. For Pay at Hotel, credit the Wallet only if selected by the customer; otherwise process the refund externally under Module 24. 
++Normal booking refunds are credited to mTrip Wallet only. Pay at Hotel refunds follow the customer-selected destination under Module 24. Wallet credits receive the configured individual expiry date. 
+ Expired Wallet credit is forfeited, excluded from usable balance, and recorded as an Expired transaction.
+ Wallet usage at checkout respects the Admin-configured applicable limit and Auto Apply behavior, while the consumer can switch Wallet usage OFF.
+@@ -2296,6 +2282,6 @@
+ Updated Consumer Account Deletion requirements, including booking eligibility validation, configurable minimum wallet balance threshold, Super Admin approval workflow, mandatory approval reason, configurable approval validity, Finance maker-checker authorization, wallet forfeiture ledger, and financial reporting/export.Aligned the account deletion requirements with Consumer App PRD Module 19. Updated the Multi-Hotel Checkout payment rules to reflect the confirmed Option: a 10-minute countdown starting when the payment page opens, with redirection to price review upon expiry.
+ 1.0.20
+-Nov24,2026
+-Updated Modules 12–15, 20, 22, 24 and 25 to align with Consumer PRD clarifications. Refined Long Stay promotions, Pay at Hotel calculations and settlement, cancellation and refund rules, manual transfers, wallet and referral credits, and account deletion thresholds. Removed partial cancellation and partial refund from MVP. Clarified refund destinations and transaction fee exceptions. Added calculation examples and recorded outstanding Product and Finance decisions, including Q3. 
++Nov25,2026
++Updated Modules 12–15, 20, 22, 24 and 25 based on the latest Consumer PRD clarifications. Refined Long Stay configuration and merchant promotion approval, Pay at Hotel payment and settlement calculations, refund processing, manual bank transfers, wallet and referral credit rules, and account deletion thresholds. Added calculation examples for development and QA, and documented pending business decisions requiring further confirmation. Aligned Pay at Hotel cancellation and settlement scenarios with Consumer Section 8.9, clarified refund destinations and transaction fee exceptions, and recorded outstanding Finance and cross-PRD confirmations. 
+ 
+ Open Issues
