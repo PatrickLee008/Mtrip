@@ -1,5 +1,15 @@
 # 13 - 商家端 merchant-web 落地
 
+## 2026-12-02 商户管理端主按钮禁用态对比度修复
+
+用户截图的本机 `localhost:8091/properties/20/profile?propertyId=20` 中，“编辑酒店资料”处于资料审核中的 disabled 状态，却显示蓝底深色字。核对源码与实际静态资源后确认：`src/styles/index.less` 已有白色前景、非禁用 hover/focus 及浅灰禁用态的 `!important` 规则，但 8091 的入口 CSS `index-DtCmqE17.css` 仍为旧版，仅定义蓝色背景/边框及无禁用保护的 hover/focus，缺少前景及 disabled 规则。最初怀疑的页面覆盖不是直接原因，调查期间的酒店资料/房型/预订页面修改均已撤回，不额外改页面样式。
+
+新增 `merchant-web/scripts/check-primary-button-contrast.mjs` 编译真实全局 Less 并验证可用/禁用/hover/focus 的前景、背景及覆盖优先级；加 `--deployed` 时额外检查本机 HTML 实际引用的 CSS。该检查修复前“源码通过、部署资源缺前景失败”，修复后两者均通过。新增 `sync-primary-button-styles.mjs` 从源码生成全局主按钮规则，默认预览，`--apply` 先备份再只替换本机旧 CSS 内对应规则；同步前断言其余所有 CSS 规则逐项不变，使用内容哈希的新 CSS 文件名更新 HTML 引用避开旧缓存，重复执行不再写入。原 CSS 资源和 JavaScript 仍保留。
+
+本机已执行局部同步：新 CSS 为 `index-button-colors-88f22c80d423.css`，原 HTML 和 CSS 备份位于 `/private/tmp/mtrip-merchant-button-colors-1796184222766`；恢复时还原该备份中的 index.html 即可重新引用旧资源。Chrome 真实登录态刷新后确认酒店资料按钮灰底灰字且仍禁用，房型页“新增房型”蓝底白字、文字及图标清晰。截图 `/private/tmp/mtrip-primary-button-profile-header.png`、`/private/tmp/mtrip-primary-button-rooms-header.png`。共用主按钮规则覆盖商户各页面的 Ant Design 主按钮，不更改普通、链接、文字按钮规则。
+
+`npm run build`、专项源码/部署资源检查、重复同步无变更及 diff 检查通过。原酒店资料 Figma 脚本在当前未改业务源码基线上仍有 3 项既有失败（政策布局、分隔线、币种传参），原设置脚本缺少 `@/api/payAtHotel` 测试桩而不能运行，未将其计为通过。本轮未改业务数据、审核状态或远端资源，未提交/推送。
+
 2026-12-01 知识库影响核对：商户 v1.0.15 要求长住通过“促销 > 新增促销”提交并由后台审批后发布；物业页已有提案，促销表单入口仍需对齐。商户退款改为查看平台结果，普通预付执行和部分金额入口尚待收敛；结算和实际打款分开验收。 [商户差异](<../../obsidian/mTrip_obsidian/mTrip 商户 App 知识库/09-导入记录/v1.0.14至v1.0.15差异与跨端影响.md>) · [后台修订](<../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.20同版本修订-2026-12-01差异与跨端影响.md>)。本次只改资料，保留原有实施和手动记录。
 
 2026-11-25 商户 v1.0.14 来源未变；后台 v1.0.20 要求商户长住提案由后台审批/配置/发布，普通非长住自费促销仍免审批。五种到店取消/结算、MVP 整单退款及线下打款影响申请/进度、未入住收益和财务状态展示。旧商户促销措辞、跨端退款去向仍需对齐，本次未改代码。 见[跨端差异](<../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.19至v1.0.20差异与跨端影响.md>)。

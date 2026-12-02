@@ -1,5 +1,7 @@
 # 会话交接文档(HANDOFF)
 
+2026-12-02 本机 8091 商户主按钮颜色已修复。根因是运行资源 `index-DtCmqE17.css` 缺源码已有的全局白字/禁用态规则，非页面级普通声明覆盖源码 `!important`；调查期间的三处页面改动已全部撤回。新增 `check-primary-button-contrast.mjs --deployed`，修复前源码通过而部署资源失败，修复后两者通过；`sync-primary-button-styles.mjs` 默认预览、`--apply` 备份后仅同步主按钮规则，断言其他 CSS 规则不变，重复执行不写入。已同步本机 `index-button-colors-88f22c80d423.css` 并更新 HTML 引用，原 CSS/JavaScript 保留；备份 `/private/tmp/mtrip-merchant-button-colors-1796184222766`。Chrome 已核对酒店资料审核中的灰底灰字禁用按钮、房型页白字主按钮，截图 `/private/tmp/mtrip-primary-button-profile-header.png`、`/private/tmp/mtrip-primary-button-rooms-header.png`。商户构建通过；原酒店资料脚本有 3 个既有失败，设置脚本缺 payAtHotel stub 不能运行，本轮未改这些模块。未改业务数据、远端部署或提交/推送，详见[模块 13](./13-商家端merchant-web落地.md#2026-12-02-商户管理端主按钮禁用态对比度修复)。
+
 2026-12-01 联盟推广工作台、订单佣金、退款调整和人工提现完成本地联调。26 项专项检查通过，发布时需配置各站点正式费率、收款服务商及提现限额。入口与验收金额见[模块 10](./10-移动端App框架.md#2026-12-01-联盟推广计划)。
 
 2026-12-01 知识库已先比对三端中英文来源，再更新商户 v1.0.15；消费者 v1.0.10 仅修正封面，后台 v1.0.20 为同版本实质修订。155 篇摘录同步来源，历史原文和手动内容保留。长住请求入口、平台退款职责、MVP 整单限制和运营结算/打款分离已记录跨端影响；中英文验收差异及未决资金规则保留。本轮仅文档与静态核查。 [商户差异](<../../obsidian/mTrip_obsidian/mTrip 商户 App 知识库/09-导入记录/v1.0.14至v1.0.15差异与跨端影响.md>) · [后台修订](<../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.20同版本修订-2026-12-01差异与跨端影响.md>)。
