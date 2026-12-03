@@ -1,5 +1,7 @@
 # 会话交接文档(HANDOFF)
 
+12 月 3 日 Android 普通更新、强更拦截、侧载升级放行及中文弹窗标题显示已通过小米真机验证。Google Play 测试轨道下载待验。见[模块 10](./10-移动端App框架.md#2026-12-03-消费者-app-更新与强制更新)。
+
 12 月 3 日本地修复 H_TC_094、H_TC_039、Lite_TC_043 和 BO_TC_082。部署后 QA 可复测加房、日期房价和调账审批。H_TC_115 已在隔离订单上验证到期取消，Ref_TC_014 的历史账号仍待对账。见[QA 核查和复测证据](./audits/2026-12-03-qa-workbook-review.md#开发修复和复测)。
 
 2026-12-02 本机 8091 商户主按钮颜色已修复。根因是运行资源 `index-DtCmqE17.css` 缺源码已有的全局白字/禁用态规则，非页面级普通声明覆盖源码 `!important`；调查期间的三处页面改动已全部撤回。新增 `check-primary-button-contrast.mjs --deployed`，修复前源码通过而部署资源失败，修复后两者通过；`sync-primary-button-styles.mjs` 默认预览、`--apply` 备份后仅同步主按钮规则，断言其他 CSS 规则不变，重复执行不写入。已同步本机 `index-button-colors-88f22c80d423.css` 并更新 HTML 引用，原 CSS/JavaScript 保留；备份 `/private/tmp/mtrip-merchant-button-colors-1796184222766`。Chrome 已核对酒店资料审核中的灰底灰字禁用按钮、房型页白字主按钮，截图 `/private/tmp/mtrip-primary-button-profile-header.png`、`/private/tmp/mtrip-primary-button-rooms-header.png`。商户构建通过；原酒店资料脚本有 3 个既有失败，设置脚本缺 payAtHotel stub 不能运行，本轮未改这些模块。未改业务数据、远端部署或提交/推送，详见[模块 13](./13-商家端merchant-web落地.md#2026-12-02-商户管理端主按钮禁用态对比度修复)。

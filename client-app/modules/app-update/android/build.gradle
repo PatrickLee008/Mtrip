@@ -1,0 +1,14 @@
+apply plugin: 'com.android.library'
+
+apply from: new File(project(":expo-modules-core").projectDir, "ExpoModulesCorePlugin.gradle")
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useDefaultAndroidSdkVersions()
+
+android {
+  namespace "com.mtrip.appupdate"
+}
+
+dependencies {
+  implementation "com.google.android.play:app-update:2.1.0"
+}

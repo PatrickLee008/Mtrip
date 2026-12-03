@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     width: '100%',
     fontFamily: fonts.interSemi,
     fontSize: 20,
-    lineHeight: 20,
+    lineHeight: 28,
     letterSpacing: 0.14,
     textAlign: 'center',
     color: colors.heading,
