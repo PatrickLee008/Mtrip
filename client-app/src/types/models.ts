@@ -110,6 +110,11 @@ export interface GoodsItem {
  * 注意:后端未返回起价与评分,故收藏卡片不展示价格
  */
 export interface FavoriteItem {
+  minPrice?: number | null;
+  currency?: string | null;
+  rating?: number | null;
+  reviewCount?: number;
+  is_recommend?: number;
   available?: boolean;
   id: number;
   property_id: number;

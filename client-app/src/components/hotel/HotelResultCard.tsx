@@ -28,13 +28,15 @@
 import React from 'react';
 import {
   Pressable,
+  Platform,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
   type ImageSourcePropType,
+  type ViewStyle,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Image as SvgImage, LinearGradient, Mask, Rect, Stop } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
 import CoverImage from '@/components/home/CoverImage';
@@ -43,6 +45,7 @@ import { PAGE_PADDING, colors, shadows } from '@/config/theme';
 import { fonts, text } from '@/config/typography';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsItem } from '@/types/models';
+import { resolveMediaUri } from '@/utils/media';
 import { reviewLabelKey } from '@/utils/reviewLabel';
 import { formatMoney } from '@/utils/format';
 import LongStayPrice from '@/components/hotel/LongStayPrice';
@@ -66,8 +69,15 @@ export interface CardPromo {
   tags?: CardBadge[];
 }
 
-interface Props {
-  goods: GoodsItem;
+type CardHotel = Pick<GoodsItem, 'id' | 'goods_name' | 'cover_image' | 'address' | 'star_level' |
+  'is_recommend' | 'is_hot' | 'minPrice' | 'minPriceCitizen' | 'rating' | 'reviewCount' | 'longStay'>;
+
+interface Props<T extends CardHotel> {
+  goods: T;
+  unavailable?: boolean;
+  hidePrice?: boolean;
+  priceCurrency?: string;
+  largeTitle?: boolean;
   /** goods.cover_image 为空时的本地兜底图(设计稿临时素材) */
   coverSource?: ImageSourcePropType;
   /** 是否已收藏(页面统一维护,未登录时恒 false) */
@@ -82,14 +92,18 @@ interface Props {
   badge?: CardBadge | null;
   /** 弹性日期搜索时实际可订的日期提示(与所选日期不同才传) */
   availableLabel?: string;
-  onPress: (goods: GoodsItem) => void;
-  onToggleFavorite: (goods: GoodsItem) => void;
+  onPress: (goods: T) => void;
+  onToggleFavorite: (goods: T) => void;
 }
 
-export default function HotelResultCard({
+export default function HotelResultCard<T extends CardHotel>({
   goods,
   coverSource,
   favorite = false,
+  unavailable = false,
+  hidePrice = false,
+  priceCurrency,
+  largeTitle = false,
   citizen = false,
   ratingTier,
   promo,
@@ -97,10 +111,13 @@ export default function HotelResultCard({
   availableLabel,
   onPress,
   onToggleFavorite,
-}: Props) {
+}: Props<T>) {
   const { t } = useTranslation();
   const { width: winW } = useWindowDimensions();
-  const currency = useSiteStore((s) => s.currency);
+  const siteCurrency = useSiteStore((s) => s.currency);
+  const currency = priceCurrency || siteCurrency;
+  const coverUri = unavailable ? resolveMediaUri(goods.cover_image) : null;
+  const maskId = 'savedHotelGray' + goods.id;
 
   /* 封面要按像素宽给 CoverImage:卡片是「整宽 - 页面左右内边距 - 1px 描边 - 1px 内边距」 */
   const coverWidth = winW - PAGE_PADDING * 2 - 2 - 2;
@@ -148,20 +165,35 @@ export default function HotelResultCard({
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-      onPress={() => onPress(goods)}
+      accessible={!unavailable}
+      onPress={unavailable ? undefined : () => onPress(goods)}
     >
       <View style={styles.cover}>
-        <CoverImage
+        {unavailable && Platform.OS !== 'web' ? (
+          <Svg width={coverWidth} height={COVER_HEIGHT}>
+            <Rect width="100%" height="100%" fill={coverUri ? "#606060" : "#C4C5CC"} />
+            {coverUri && <>
+              <Defs>
+                <Mask id={maskId} x={0} y={0} width={coverWidth} height={COVER_HEIGHT} maskUnits="userSpaceOnUse">
+                  <SvgImage href={{ uri: coverUri }} width={coverWidth} height={COVER_HEIGHT} preserveAspectRatio="xMidYMid slice" />
+                </Mask>
+              </Defs>
+              <Rect width="100%" height="100%" fill="black" />
+              <Rect width="100%" height="100%" fill="white" mask={`url(#${maskId})`} />
+            </>}
+          </Svg>
+        ) : <CoverImage
           uri={goods.cover_image}
           fallback={coverSource}
           width={coverWidth}
           height={COVER_HEIGHT}
+          style={unavailable ? ({ filter: 'grayscale(1)' } as ViewStyle) : undefined}
           label={goods.goods_name}
-        />
+        />}
 
         {/* 上渐变条:星级 + 收藏 */}
         <View style={styles.topBar} pointerEvents="box-none">
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+          {!unavailable && <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
             <Defs>
               <LinearGradient id="hotelCardTop" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor={colors.primary} stopOpacity={0.5} />
@@ -169,7 +201,7 @@ export default function HotelResultCard({
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="100%" height="100%" fill="url(#hotelCardTop)" />
-          </Svg>
+          </Svg>}
 
           <View style={styles.stars}>
             {Array.from({ length: goods.star_level }).map((_, i) => (
@@ -178,7 +210,9 @@ export default function HotelResultCard({
           </View>
           <Pressable
             style={({ pressed }) => [styles.heart, pressed && styles.pressed]}
-            onPress={() => onToggleFavorite(goods)}
+            accessibilityRole="button"
+            accessibilityLabel={t(favorite ? 'myPick.savedHotels.remove' : 'myPick.savedHotels.add')}
+            onPress={(event) => { event.stopPropagation(); onToggleFavorite(goods); }}
             hitSlop={8}
           >
             <HomeIcon name={favorite ? 'heartFilled' : 'heart'} size={16} color="#FFFFFF" />
@@ -186,7 +220,7 @@ export default function HotelResultCard({
         </View>
 
         {/* 下渐变条:评分 + 评价档徽章(没有评分时整条不渲染) */}
-        {goods.rating ? (
+        {!unavailable && goods.rating ? (
           <View style={styles.bottomBar} pointerEvents="none">
             <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
               <Defs>
@@ -217,7 +251,7 @@ export default function HotelResultCard({
 
       <View style={styles.body}>
         <View style={styles.titleRow}>
-          <Text style={[text.cardTitle, styles.title]} numberOfLines={1}>
+          <Text style={[text.cardTitle, styles.title, largeTitle && { fontSize: 20 }]} numberOfLines={1}>
             {goods.goods_name}
           </Text>
         </View>
@@ -241,7 +275,11 @@ export default function HotelResultCard({
         ) : null}
 
         {goods.longStay ? <LongStayPrice quote={goods.longStay} /> : null}
-        <View style={styles.priceRow}>
+        {unavailable ? (
+          <View style={styles.unavailableBadge}>
+            <Text style={[styles.badgeText, { color: colors.textSoft }]}>{t('myPick.savedHotels.unavailable').toUpperCase()}</Text>
+          </View>
+        ) : <View style={styles.priceRow}>
           <View>
             {shownPromo ? (
               /* 设计稿是两列:左列划线原价、右列说明标签,各自可堆多行 */
@@ -267,14 +305,14 @@ export default function HotelResultCard({
               </View>
             ) : null}
 
-            <View style={styles.priceLine}>
+            {!hidePrice && <View style={styles.priceLine}>
               <Text style={styles.price}>{formatMoney(price, currency)}</Text>
               <Text style={styles.perNight}>{t('home.stays.perNight')}</Text>
-            </View>
+            </View>}
           </View>
 
           {shownBadge ? <Badge badge={shownBadge} /> : null}
-        </View>
+        </View>}
       </View>
     </Pressable>
   );
@@ -385,6 +423,8 @@ const styles = StyleSheet.create({
   },
 
   priceRow: {
+    flexWrap: 'wrap',
+    gap: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -413,6 +453,7 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
   },
 
+  unavailableBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.pageBg },
   badge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
   badgeText: { fontFamily: fonts.interBold, fontSize: 10, lineHeight: 15 },
 });

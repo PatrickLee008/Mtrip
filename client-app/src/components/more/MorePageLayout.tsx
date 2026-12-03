@@ -20,6 +20,7 @@ import { fonts } from '@/config/typography';
 
 interface Props {
   title: string;
+  centerContent?: boolean;
   /** 尾部是否显示版本号(设计稿 Account 页有,Traveler / Guides 等没有) */
   showVersion?: boolean;
   /** 固定在底部的操作区(设计稿部分子页有一枚整宽 CTA) */
@@ -29,7 +30,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-export default function MorePageLayout({ title, showVersion, footer, headerRight, children }: Props) {
+export default function MorePageLayout({ title, centerContent, showVersion, footer, headerRight, children }: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation();
 
@@ -52,7 +53,7 @@ export default function MorePageLayout({ title, showVersion, footer, headerRight
 
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.main}
+          contentContainerStyle={[styles.main, centerContent && { flexGrow: 1, justifyContent: 'center', paddingBottom: 56 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

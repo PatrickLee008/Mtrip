@@ -334,7 +334,7 @@ export function fetchPointsLogs(params: PageParams): Promise<PageData<Record<str
 
 /* ---- 收藏(Saved Hotels,需登录) ---- */
 
-export function fetchFavoriteList(params: PageParams): Promise<PageData<FavoriteItem>> {
+export function fetchFavoriteList(params: PageParams & { stars?: number }): Promise<PageData<FavoriteItem>> {
   return get('/api/v1/app/user/favorite/list', { ...params });
 }
 

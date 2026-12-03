@@ -51,6 +51,15 @@ try {
     $list = favoriteCall($controller, 'list')['data'];
     check($list['total'] === 1 && (int) $list['list'][0]['property_id'] === $properties[0],
         'F favorite list is isolated by site user and property');
+    $card = $list['list'][0];
+    check($card['available'] && (float) $card['minPrice'] === 100.0 && $card['reviewCount'] === 0,
+        'F available saved card carries the market room price and real review count');
+    Db::table('merchant_store')->where('id', $properties[0])->update(['star_level' => 3, 'display_enabled' => 0]);
+    check(favoriteCall($controller, 'list', ['stars' => 5])['data']['total'] === 0,
+        'F star filter applies before pagination');
+    $hidden = favoriteCall($controller, 'list', ['stars' => 3])['data']['list'][0];
+    check(! $hidden['available'] && $hidden['minPrice'] === null,
+        'F unavailable saved hotel remains removable without a bookable price');
 
     favoriteCall($controller, 'remove', ['propertyId' => $properties[0]]);
     check(favoriteCall($controller, 'list')['data']['total'] === 0,

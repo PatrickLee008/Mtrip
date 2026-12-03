@@ -203,6 +203,12 @@
       "noStay": "还没有可评价的入住"
     },
     "savedHotels": {
+      "emptyPageTitle": "收藏酒店",
+      "emptyTitle": "还没有收藏的酒店",
+      "emptyDescription": "点击喜欢的酒店上的爱心，\n就能在这里找到它。",
+      "explore": "探索酒店",
+      "all": "全部",
+      "clearFilter": "没有符合条件的酒店，清除筛选",
       "unavailable": "暂不可订",
       "add": "收藏酒店",
       "added": "已收藏酒店",

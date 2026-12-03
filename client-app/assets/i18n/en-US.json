@@ -203,6 +203,12 @@
       "noStay": "No completed stay to review yet"
     },
     "savedHotels": {
+      "emptyPageTitle": "Saved Hotels",
+      "emptyTitle": "No saved hotels yet",
+      "emptyDescription": "Tap the heart on a hotel you love.\nYou’ll find all your saved stays here.",
+      "explore": "Explore hotels",
+      "all": "All",
+      "clearFilter": "No hotels match. Clear filter",
       "unavailable": "Unavailable",
       "add": "Save hotel",
       "added": "Saved to your hotels",

@@ -36,6 +36,10 @@ class FavoriteController extends AbstractController
             ->where('f.site_id', $siteId)
             ->where('p.site_id', $siteId)
             ->where('f.user_id', UserContext::userId());
+        $stars = $this->intInput('stars');
+        if ($stars >= 1 && $stars <= 5) {
+            $query->where('p.star_level', $stars);
+        }
         $total = (clone $query)->count();
         $list = $query->orderByDesc('f.id')->forPage($page, $pageSize)
             ->get(['f.id', 'f.property_id', 'f.created_at', 'p.store_name', 'p.images', 'p.address', 'p.star_level',
@@ -48,10 +52,16 @@ class FavoriteController extends AbstractController
                 unset($item['images']);
                 return $item;
             })->all();
-        $properties = MarketplaceReader::properties(['site_id' => $siteId], array_column($list, 'property_id'));
+        $cards = $list ? MarketplaceReader::searchable($siteId, '', '', array_column($list, 'property_id')) : [];
+        $properties = array_column($cards, null, 'property_id');
         foreach ($list as &$item) {
             $property = $properties[$item['property_id']] ?? null;
-            $item['available'] = $property !== null && MarketplaceReader::qualified($property);
+            $item['available'] = $property !== null;
+            $item['minPrice'] = $property['minPrice'] ?? null;
+            $item['currency'] = $property['currency'] ?? null;
+            $item['rating'] = $property['rating'] ?? null;
+            $item['reviewCount'] = $property['reviewCount'] ?? 0;
+            $item['is_recommend'] = (int) ($property['featured'] ?? 0);
         }
         unset($item);
         return Result::page($list, $total, $page, $pageSize);
