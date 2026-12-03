@@ -105,6 +105,24 @@ export default function RoomCartScreen() {
     setPendingRemove(null);
   };
 
+  const addAnotherRoom = () => {
+    const { routes, index } = navigation.getState();
+    const detailName = liteMode && propertyId ? 'HotelDetailLite' : 'HotelDetail';
+    if (routes[index - 1]?.name === detailName) {
+      navigation.goBack();
+      return;
+    }
+    const previous = routes.slice(0, index).reverse().find((r) =>
+      (r.name === 'HotelDetail' && r.params && 'propertyId' in r.params && r.params.propertyId === propertyId)
+      || (r.name === 'HotelDetailLite' && r.params && 'id' in r.params && r.params.id === propertyId));
+    const params = { ...previous?.params, checkIn, checkOut, citizen };
+    if (detailName === 'HotelDetailLite' && propertyId) {
+      navigation.replace('HotelDetailLite', { ...params, id: propertyId });
+    } else {
+      navigation.replace('HotelDetail', { ...params, propertyId, tab: 'rooms' });
+    }
+  };
+
   /**
    * Check Out:进订房向导(与详情页底栏 Continue 同一入口)。
    * 向导会读**同一份**购物车组 `trip/create` 的 items,所以整车都会被下单 ——
@@ -239,7 +257,7 @@ export default function RoomCartScreen() {
           {/* Add Another Room 2659:12429 —— 回房型列表继续挑 */}
           <Pressable
             style={({ pressed }) => [styles.addRoom, pressed && styles.pressed]}
-            onPress={() => navigation.goBack()}
+            onPress={addAnotherRoom}
           >
             <HomeIcon name="plus" size={12} color={colors.primary} />
             <Text style={styles.addRoomText}>{t('hotels.cart.addAnother')}</Text>

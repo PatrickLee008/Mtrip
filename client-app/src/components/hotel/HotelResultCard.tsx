@@ -107,7 +107,7 @@ export default function HotelResultCard({
 
   const citizenPrice = goods.minPriceCitizen ?? 0;
   const hasCitizenPrice = citizen && citizenPrice > 0 && citizenPrice < goods.minPrice;
-  const price = hasCitizenPrice ? citizenPrice : goods.minPrice;
+  const price = citizen ? goods.minPriceCitizen ?? goods.minPrice : goods.minPrice;
 
   /* 促销小行:调用方没给就按公民价推导 */
   const shownPromo: CardPromo | undefined =

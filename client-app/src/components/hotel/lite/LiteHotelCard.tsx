@@ -62,7 +62,7 @@ export default function LiteHotelCard({
 
   const citizenPrice = goods.minPriceCitizen ?? 0;
   const hasCitizenPrice = citizen && citizenPrice > 0 && citizenPrice < goods.minPrice;
-  const price = hasCitizenPrice ? citizenPrice : goods.minPrice;
+  const price = citizen ? goods.minPriceCitizen ?? goods.minPrice : goods.minPrice;
   /* 后端 rating 是 5 分制,×2 即 PRD 的 10 分制;档位按 PRD 表(与完整模式同一口径) */
   const tierKey = reviewLabelKey((goods.rating ?? 0) * 2);
   const tier = tierKey ? t(`hotels.reviewLabel.${tierKey}`).toUpperCase() : null;

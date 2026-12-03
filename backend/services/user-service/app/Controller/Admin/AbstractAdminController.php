@@ -82,7 +82,7 @@ abstract class AbstractAdminController
     protected function applySiteScope(Builder $query, string $column = 'site_id'): Builder
     {
         $siteId = AdminContext::scopeSiteId($this->intInput('siteId'));
-        if ($siteId !== null && $siteId > 0) {
+        if (! AdminContext::isSuper() || ($siteId !== null && $siteId > 0)) {
             $query->where($column, $siteId);
         }
         return $query;

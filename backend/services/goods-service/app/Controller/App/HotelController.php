@@ -73,10 +73,11 @@ final class HotelController extends AbstractController
         $lat = $this->floatInput('lat');
         $lng = $this->floatInput('lng');
         if ($sort !== '' && $sort !== 'default') {
-            usort($rows, static function (array $a, array $b) use ($sort, $lat, $lng): int {
+            $priceKey = $citizen ? 'minPriceCitizen' : 'minPrice';
+            usort($rows, static function (array $a, array $b) use ($sort, $lat, $lng, $priceKey): int {
                 return match ($sort) {
-                    'price_asc' => $a['minPrice'] <=> $b['minPrice'],
-                    'price_desc' => $b['minPrice'] <=> $a['minPrice'],
+                    'price_asc' => $a[$priceKey] <=> $b[$priceKey],
+                    'price_desc' => $b[$priceKey] <=> $a[$priceKey],
                     'star' => $b['star_level'] <=> $a['star_level'],
                     'rating' => $b['rating'] <=> $a['rating'],
                     'sales' => $b['sales_count'] <=> $a['sales_count'],
@@ -264,7 +265,8 @@ final class HotelController extends AbstractController
             if ($nights > LongStayOffer::ORDINARY_NIGHTS && ! LongStayOffer::tier($tiers, $propertyId, $nights)) continue;
             foreach ($offsets as $offset) {
                 $start = self::shiftDate($checkIn, $offset);
-                $available = false;
+                $minPrice = null;
+                $minCitizenPrice = null;
                 $offer = null;
                 foreach ($byProperty[$propertyId] ?? [] as $room) {
                     $tier = LongStayOffer::tier($tiers, $propertyId, $nights, (int) $room['id']);
@@ -272,13 +274,20 @@ final class HotelController extends AbstractController
                     if (self::minAvailable($room, $stocks, $start, $nights) < $roomCount) continue;
                     if ($adults > (int) $room['max_adults'] * $roomCount || $children > (int) $room['max_children'] * $roomCount
                         || $adults + $children > (int) $room['max_guests'] * $roomCount) continue;
-                    $available = true;
-                    if ($tier === null) continue;
-                    $original = 0.0;
+                    $standardTotal = 0.0;
+                    $citizenTotal = 0.0;
                     for ($night = 0; $night < $nights; ++$night) {
                         $date = self::shiftDate($start, $night);
-                        $original += RoomDefaults::nightlyPrice($room, $date, $citizen, $stocks[(int) $room['id']][$date] ?? null) * $roomCount;
+                        $stock = $stocks[(int) $room['id']][$date] ?? null;
+                        $standardTotal += RoomDefaults::nightlyPrice($room, $date, false, $stock);
+                        $citizenTotal += RoomDefaults::nightlyPrice($room, $date, true, $stock);
                     }
+                    $nightly = round($standardTotal / $nights, 2);
+                    $citizenNightly = round($citizenTotal / $nights, 2);
+                    $minPrice = min($minPrice ?? $nightly, $nightly);
+                    $minCitizenPrice = min($minCitizenPrice ?? $citizenNightly, $citizenNightly);
+                    if ($tier === null) continue;
+                    $original = ($citizen ? $citizenTotal : $standardTotal) * $roomCount;
                     $discount = LongStayOffer::discount($tier, $original);
                     $total = round($original - $discount, 2);
                     if ($offer === null || $total < $offer['total']) {
@@ -286,7 +295,9 @@ final class HotelController extends AbstractController
                             'discount' => $discount, 'total' => $total, 'currency' => $room['currency']];
                     }
                 }
-                if (! $available) continue;
+                if ($minPrice === null) continue;
+                $row['minPrice'] = $minPrice;
+                $row['minPriceCitizen'] = $minCitizenPrice;
                 $result[] = $row + ['availableCheckIn' => $start, 'availableCheckOut' => self::shiftDate($start, $nights), 'longStay' => $offer];
                 break;
             }
@@ -402,13 +413,14 @@ final class HotelController extends AbstractController
                 $rule['rules'] = $this->jsonList($rule['rules'] ?? null);
                 return $rule;
             })->all();
-        $detail = self::listAliases($summary) + $property;
+        $dated = $this->availableRows($siteId, [$summary])[0] ?? null;
+        $detail = self::listAliases($dated ?? $summary) + $property;
         $detail['property_id'] = $propertyId;
         $detail['roomTypes'] = $rooms;
         $detail['skus'] = $rooms;
         $detail['refundRules'] = $rules;
         $detail['reviewSummary'] = ['rating' => $summary['rating'], 'count' => $summary['reviewCount'], 'dimensions' => $this->reviewDimensions($propertyId)];
-        $detail['longStay'] = $this->availableRows($siteId, [$summary])[0]['longStay'] ?? null;
+        $detail['longStay'] = $dated['longStay'] ?? null;
         $detail['longStayTiers'] = array_values(array_map(static fn ($tier) => [
             'minNights' => (int) $tier['min_nights'], 'maxNights' => (int) $tier['max_nights'], 'rate' => (float) $tier['discount_rate'],
             'roomTypeIds' => LongStayOffer::roomTypes($tier),

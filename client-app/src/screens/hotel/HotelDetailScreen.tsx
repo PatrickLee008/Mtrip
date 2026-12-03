@@ -259,7 +259,7 @@ export default function HotelDetailScreen() {
   const gallery = remoteGallery.length > 0 ? remoteGallery : TEMP_HOTEL_GALLERY;
   const title = detail?.goods_name ?? t('hotels.results.demo.heritageBagan.name');
   const address = detail?.address ?? t('hotels.results.demo.heritageBagan.address');
-  const priceFrom = detail?.minPrice && detail.minPrice > 0 ? detail.minPrice : DETAIL_DEMO.priceFrom;
+  const priceFrom = (citizen ? detail?.minPriceCitizen : undefined) ?? detail?.minPrice ?? DETAIL_DEMO.priceFrom;
 
   /**
    * 评价总览的分数与条数:有真实详情就用 `reviewSummary`(`rating` 是 1-5,×2 换算成设计稿的
@@ -421,9 +421,6 @@ export default function HotelDetailScreen() {
           <View>
             <Text style={styles.startAt}>{t('hotels.detail.startAt')}</Text>
             <Text style={styles.price}>{formatMoney(priceFrom, currency)}</Text>
-            <Text style={styles.discount}>
-              {t('hotels.detail.discountToday', { percent: DETAIL_DEMO.discountPercent })}
-            </Text>
           </View>
           <Pressable
             style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
@@ -441,9 +438,9 @@ export default function HotelDetailScreen() {
           <View>
             <Text style={styles.startAt}>{t('hotels.detail.totalPrice')}</Text>
             <Text style={styles.price}>{cartQuote ? formatMoney(cartTotal, currency) : t('hotels.detail.rooms.estimate', { amount: formatMoney(cartTotal, currency) })}</Text>
-            <Text style={styles.discount}>
-              {t('hotels.detail.discountToday', { percent: DETAIL_DEMO.discountPercent })}
-            </Text>
+            {cartQuote && cartQuote.longstayDiscount > 0 ? (
+              <Text style={styles.discount}>{t('hotels.booking.review.longStayDiscount')} · {formatMoney(cartQuote.longstayDiscount, currency)}</Text>
+            ) : null}
           </View>
 
           <View style={styles.cartActions}>

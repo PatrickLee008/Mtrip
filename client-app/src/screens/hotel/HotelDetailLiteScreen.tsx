@@ -47,7 +47,6 @@ import LiteRoomCard from '@/components/hotel/lite/LiteRoomCard';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
-import { DETAIL_DEMO } from '@/screens/hotel/detailDemo';
 import { cartTripItems, useTripQuote } from '@/screens/hotel/useTripQuote';
 import { useCommonStore } from '@/store/commonStore';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
@@ -267,9 +266,9 @@ export default function HotelDetailLiteScreen() {
             <View>
               <Text style={styles.totalLabel}>{t('hotels.lite.totalPrice')}</Text>
               <Text style={styles.totalValue}>{quote ? formatMoney(total, currency) : t('hotels.detail.rooms.estimate', { amount: formatMoney(total, currency) })}</Text>
-              <Text style={styles.totalDiscount}>
-                {t('hotels.detail.discountToday', { percent: DETAIL_DEMO.discountPercent })}
-              </Text>
+              {quote && quote.longstayDiscount > 0 ? (
+                <Text style={styles.totalDiscount}>{t('hotels.booking.review.longStayDiscount')} · {formatMoney(quote.longstayDiscount, currency)}</Text>
+              ) : null}
             </View>
 
             <View style={styles.bottomActions}>
