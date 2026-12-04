@@ -14,6 +14,7 @@ use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Context\UserContext;
 use Mtrip\Shared\Exception\BusinessException;
 use Mtrip\Shared\Support\Result;
+use Mtrip\Shared\Wallet\WalletLedger;
 
 /**
  * C端个人中心:资料/密码/余额积分流水/反馈
@@ -68,9 +69,14 @@ class UserController extends AbstractController
             ->where('created_at', '>=', $firstMonth->format('Y-m-d H:i:s'))
             ->where('created_at', '<', $currentMonth->modify('+1 month')->format('Y-m-d H:i:s'))
             ->orderByDesc('created_at')->orderByDesc('id');
-        $types = self::BALANCE_LOG_TYPES[$this->strInput('type')] ?? null;
-        if ($types !== null) {
-            $query->whereIn('change_type', $types);
+        $changeType = match ($this->strInput('type')) {
+            'refund' => WalletLedger::TYPE_REFUND,
+            'spend' => WalletLedger::TYPE_SPEND,
+            'expired' => WalletLedger::TYPE_EXPIRED,
+            default => null,
+        };
+        if ($changeType !== null) {
+            $query->where('change_type', $changeType);
         }
         $month = $this->strInput('month');
         if ($month !== '') {
