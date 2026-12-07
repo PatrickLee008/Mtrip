@@ -36,6 +36,13 @@ const { loading, list, query, load, search, reset, pagination } = useTable<Merch
   isRead: undefined,
 });
 
+const noticePagination = computed(() => ({
+  ...pagination.value,
+  showSizeChanger: false,
+  showQuickJumper: false,
+  size: 'small' as const,
+}));
+
 const categoryOptions = computed(() => [
   { value: 'booking', label: t('notifications.category.booking') },
   { value: 'promotion', label: t('notifications.category.promotion') },
@@ -47,12 +54,12 @@ const categoryOptions = computed(() => [
 ]);
 
 const columns = computed(() => [
-  { title: t('notifications.titleColumn'), dataIndex: 'title', width: 280 },
-  { title: t('notifications.categoryColumn'), dataIndex: 'category', width: 130 },
-  { title: t('notifications.channels'), dataIndex: 'channels', width: 180 },
-  { title: t('notifications.readStatus'), dataIndex: 'is_read', width: 120 },
-  { title: t('notifications.sentAt'), dataIndex: 'send_at', width: 170 },
-  { title: t('common.operation'), key: 'action', width: 170, fixed: 'right' as const },
+  { title: t('notifications.titleColumn'), dataIndex: 'title' },
+  { title: t('notifications.categoryColumn'), dataIndex: 'category', width: 120 },
+  { title: t('notifications.channels'), dataIndex: 'channels', width: 120 },
+  { title: t('notifications.readStatus'), dataIndex: 'is_read', width: 110 },
+  { title: t('notifications.sentAt'), dataIndex: 'send_at', width: 160 },
+  { title: t('common.operation'), key: 'action', width: 190, fixed: 'right' as const },
 ]);
 
 const cards = computed(() => [
@@ -135,7 +142,7 @@ onMounted(() => {
     <a-card :bordered="false" class="mtrip-card-shadow filter-card">
       <a-form layout="inline">
         <a-form-item :label="t('common.keyword')">
-          <a-input v-model:value="query.keyword" allow-clear :placeholder="t('notifications.keywordPlaceholder')" style="width: 240px" @press-enter="search" />
+          <a-input v-model:value="query.keyword" class="keyword-input" allow-clear :placeholder="t('notifications.keywordPlaceholder')" @press-enter="search" />
         </a-form-item>
         <a-form-item :label="t('notifications.categoryColumn')">
           <a-select v-model:value="query.category" allow-clear :placeholder="t('common.all')" style="width: 170px">
@@ -158,12 +165,12 @@ onMounted(() => {
     </a-card>
 
     <a-card :bordered="false" class="mtrip-card-shadow">
-      <a-table :columns="columns" :data-source="list" :loading="loading" :pagination="pagination" row-key="id" :scroll="{ x: 980 }">
+      <a-table class="notice-table" :columns="columns" :data-source="list" :loading="loading" :pagination="noticePagination" row-key="id" table-layout="fixed" :scroll="{ x: 1000 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'title'">
             <div class="notice-title" :class="{ unread: !record.is_read }">
               <span class="read-dot" />
-              <div>
+              <div class="notice-content">
                 <strong>{{ record.title }}</strong>
                 <p>{{ record.message }}</p>
               </div>
@@ -204,7 +211,7 @@ onMounted(() => {
         </a-descriptions>
         <div class="notice-message">{{ detail.message }}</div>
       </template>
-      <a-button v-if="detail && detail.deep_link_type !== 'none'" type="primary" @click="openDestination">{{ t('notifications.openDestination') }}</a-button>
+      <a-button v-if="detail && detail.deep_link_type !== 'none'" class="notice-destination" type="primary" @click="openDestination">{{ t('notifications.openDestination') }}</a-button>
     </a-drawer>
   </PageContainer>
 </template>
@@ -292,26 +299,23 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
+.keyword-input {
+  width: min(240px, 60vw);
+  height: 34px;
+  padding-block: 0;
+
+  :deep(input.ant-input) {
+    height: 100%;
+    min-height: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
 .notice-title {
   display: flex;
   gap: 10px;
   min-width: 0;
-
-  strong {
-    display: block;
-    color: var(--mtrip-text-main);
-    font-size: 13px;
-  }
-
-  p {
-    max-width: 520px;
-    margin: 3px 0 0;
-    overflow: hidden;
-    color: var(--mtrip-text-secondary);
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
   .read-dot {
     width: 7px;
@@ -328,6 +332,32 @@ onMounted(() => {
   }
 }
 
+.notice-content {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    display: block;
+    overflow: hidden;
+    color: var(--mtrip-text-main);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p {
+    display: -webkit-box;
+    margin: 3px 0 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    color: var(--mtrip-text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
 .notice-message {
   margin-top: 16px;
   padding: 14px;
@@ -339,6 +369,10 @@ onMounted(() => {
   line-height: 1.7;
 }
 
+.notice-destination {
+  margin-top: 16px;
+}
+
 @media (max-width: 900px) {
   .page-head {
     align-items: flex-start;
@@ -347,6 +381,16 @@ onMounted(() => {
 
   .metric-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .notice-table :deep(.ant-table-cell-fix-right) {
+    position: static !important;
+
+    &::after {
+      display: none;
+    }
   }
 }
 </style>
