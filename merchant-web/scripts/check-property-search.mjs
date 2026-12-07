@@ -25,12 +25,13 @@ async function component(path, h) {
         path === 'ant-design-vue' ? 'export const Modal={},message={};' :
         path === '@ant-design/icons-vue' ? 'export const BankOutlined={},CheckCircleOutlined={},CoffeeOutlined={},EnvironmentOutlined={},HomeOutlined={},PlusOutlined={},BellOutlined={},BookOutlined={},CheckOutlined={},DownOutlined={},GlobalOutlined={},LockOutlined={},LogoutOutlined={},RightOutlined={},SearchOutlined={},UserOutlined={};' :
         path === '@/api/properties' ? 'export const apiPropertyList=params=>h.list(params);' :
-        path === '@/stores/user' ? 'export const useUserStore=()=>({hasPerm:()=>true});' :
+        path === '@/stores/user' ? 'export const useUserStore=()=>h.user;' :
         path === '@/stores/app' ? 'export const useAppStore=()=>({locale:"en-US"});' :
         path === '@/api/auth' ? 'export const apiUpdatePassword=()=>{};' :
         path === '@/api/notifications' ? 'export const apiNotificationSummary=()=>({unread:0});' :
         path === '@/locales/menuI18n' ? 'export const resolveMenuTitle=()=>"Properties";' :
         path === '@/locales' ? 'export const SUPPORTED_LOCALES=[];' :
+        path.endsWith('/PromoIcon.vue') ? 'export default {};' :
         path.endsWith('.png') ? 'export default "fixture.png";' :
         (() => { throw new Error(path); })(),
       }));
@@ -47,6 +48,7 @@ const rows = [
   { id: 3, store_name: 'River Tour', address: '', merchant_name: 'Alpha Group', business_type: 'attraction', kyc_status: 1 },
 ];
 const h = { vue, calls: [], navigations: [], route: vue.reactive({ path: '/properties', query: { keep: 'yes' }, hash: '#portfolio', meta: {} }),
+  user: vue.reactive({ profile: { impersonation: false }, hasPerm: () => true }),
   list: async params => { h.calls.push(params); return { list: rows, total: rows.length, page: 1, pageSize: 200 }; },
   router: { replace: async target => { h.navigations.push(target); Object.assign(h.route, target); } },
 };
@@ -98,3 +100,15 @@ assert.deepEqual(h.calls.map(params => params.page), [1, 2]);
 assert.equal(page.summary.value[0].value, 201);
 passed++;
 console.log(`Property search: ${passed} tests passed`);
+
+assert.match(pageSfc.template.content, /<RouterLink\s+v-if="canViewTutorials"\s+to="\/support\/guides"/);
+assert.equal(page.canViewTutorials.value, true);
+h.user.hasPerm = (key) => key === 'mch:properties:add';
+assert.equal(page.canAdd.value, true);
+assert.equal(page.canViewTutorials.value, false);
+h.user.hasPerm = (key) => key === 'mch:support:guides';
+assert.equal(page.canAdd.value, false);
+assert.equal(page.canViewTutorials.value, true);
+h.user.profile.impersonation = true;
+assert.equal(page.canViewTutorials.value, false);
+console.log('Property tutorial shortcut: route, permissions and impersonation passed');

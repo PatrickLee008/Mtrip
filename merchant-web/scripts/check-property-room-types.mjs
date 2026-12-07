@@ -43,6 +43,13 @@ function fixture() {
 }
 
 let passed = 0;
+for (const [value, rangeUnderflow, expected] of [['-2', true, ''], ['0', false, '0'], ['12', false, '12'], ['', false, '']]) {
+  const { s } = fixture();
+  const input = { value, validity: { rangeUnderflow } };
+  s.onRoomTypesInput({ target: input });
+  assert.equal(input.value, expected, `Count ${JSON.stringify(value)} after input`);
+  passed++;
+}
 for (const value of [-1, -10, -0.5, 1.5, '', 'invalid', NaN, Infinity]) {
   const { h, s } = fixture();
   s.roomTypes.value = value;

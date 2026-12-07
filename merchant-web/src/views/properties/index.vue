@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { BankOutlined, CheckCircleOutlined, CoffeeOutlined, EnvironmentOutlined, HomeOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { apiPropertyList, type PropertyRow } from '@/api/properties';
 import { useUserStore } from '@/stores/user';
+import PromoIcon from '@/views/promotions/components/PromoIcon.vue';
 import resortImage from '@/assets/properties/hotel-resort.png';
 import boutiqueImage from '@/assets/properties/hotel-boutique.png';
 import villasImage from '@/assets/properties/hotel-villas.png';
@@ -23,6 +24,7 @@ const hotels = computed(() => properties.value.filter((item) => item.business_ty
 const restaurants = computed(() => properties.value.filter((item) => item.business_type === 'restaurant'));
 
 const canAdd = computed(() => userStore.hasPerm('mch:properties:add'));
+const canViewTutorials = computed(() => !userStore.profile?.impersonation && userStore.hasPerm('mch:support:guides'));
 const summary = computed(() => [
   { label: t('properties.total'), value: properties.value.length, sub: t('properties.acrossPortfolio'), icon: HomeOutlined, tone: 'blue' },
   { label: t('sidebar.hotels'), value: hotels.value.length, sub: t('properties.hotelSubtitle'), icon: BankOutlined, tone: 'blue' },
@@ -107,9 +109,15 @@ onMounted(load);
         <h1>{{ t('sidebar.allProperties') }}</h1>
         <p>{{ t('properties.subtitle') }}</p>
       </div>
-      <button v-if="canAdd" class="add-button" type="button" @click="addProperty">
-        <PlusOutlined /> {{ t('sidebar.addProperty') }}
-      </button>
+      <div v-if="canViewTutorials || canAdd" class="page-actions">
+        <RouterLink v-if="canViewTutorials" to="/support/guides" class="tutorial-link">
+          <PromoIcon name="play" :size="14" />
+          {{ t('properties.tutorialVideos') }}
+        </RouterLink>
+        <button v-if="canAdd" class="add-button" type="button" @click="addProperty">
+          <PlusOutlined /> {{ t('sidebar.addProperty') }}
+        </button>
+      </div>
     </div>
 
     <div class="summary-grid">
@@ -162,7 +170,25 @@ onMounted(load);
 .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .page-heading h1 { margin: 0; font-size: 20px; line-height: 30px; font-weight: 700; }
 .page-heading p { margin: 0; color: #7b7d89; font-size: 12px; line-height: 22px; }
-.add-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #4169ed; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.page-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.tutorial-link,
+.add-button { min-height: 44px; }
+.tutorial-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid var(--mtrip-border);
+  border-radius: var(--mtrip-radius-control);
+  background: #fff;
+  color: inherit;
+  font: 600 14px/21px Inter, system-ui, 'PingFang SC', sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover { background: #ebf0ff; color: inherit; }
+}
+.add-button { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: #4169ed; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .add-button:hover, .dashboard-button:hover { background: #335ad9; }
 .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 36px; }
 .summary-card { display: flex; flex-direction: column; min-height: 138px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }

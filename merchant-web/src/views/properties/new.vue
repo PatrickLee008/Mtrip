@@ -54,6 +54,11 @@ function onFileChange(event: Event): void {
   input.value = '';
 }
 
+function onRoomTypesInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  if (input.validity.rangeUnderflow) input.value = '';
+}
+
 function onDrop(event: DragEvent): void {
   event.preventDefault();
   setImage(event.dataTransfer?.files?.[0]);
@@ -194,7 +199,7 @@ onBeforeUnmount(removeImage);
           </label>
           <label class="field">
             <span>{{ t('properties.new.roomTypes') }}</span>
-            <input v-model.number="roomTypes" type="number" min="0" step="1" />
+            <input v-model.number="roomTypes" type="number" min="0" step="1" @input.capture="onRoomTypesInput" />
           </label>
           <label class="field">
             <span>{{ t('properties.new.location') }}</span>
@@ -260,7 +265,6 @@ onBeforeUnmount(removeImage);
 .new-property-page { min-height: calc(100vh - 56px); padding: 24px 28px 92px; background: #f7f8fa; color: #0f172a; }
 .breadcrumb { display: flex; align-items: center; gap: 12px; height: 44px; margin-bottom: 12px; font-size: 12px; }
 .breadcrumb button { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px; border: 0; background: none; color: #64748b; font: inherit; cursor: pointer; }
-.breadcrumb strong { font-size: 14px; }
 .breadcrumb-separator { color: #cbd5e1; font-size: 11px; }
 .step-card, .information-card, .kyc-card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
 .step-card { display: flex; align-items: center; height: 87px; padding: 16px 24px; margin-bottom: 14px; }
