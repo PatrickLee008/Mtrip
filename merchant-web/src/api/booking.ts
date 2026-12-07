@@ -31,6 +31,7 @@ export interface BookingRow {
   quantity: number;
   unit_price: string | number;
   total_amount: string | number;
+  currency?: string;
   pay_amount: string | number;
   pay_method: number;
   use_date: string | null;

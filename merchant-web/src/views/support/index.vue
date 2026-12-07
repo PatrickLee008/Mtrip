@@ -150,25 +150,6 @@ onBeforeUnmount(() => { epoch++; scopeGeneration++; controller?.abort(); clearIn
 .create-form :deep(.ticket-upload.ant-upload-disabled .upload-content) { opacity: .65; }
 .create-attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .create-attachments :deep(.ant-tag) { max-width: 100%; margin: 0; white-space: normal; overflow-wrap: anywhere; }
-.ticket-table {
-  :deep(.ant-pagination) {
-    margin: 0;
-    min-height: 52px;
-    padding: 12px 16px;
-    align-items: center;
-    border-top: 1px solid #edf0f4;
-  }
-  :deep(.ant-pagination-total-text) {
-    margin-right: auto;
-    color: #7b8495;
-    font-size: 11px;
-  }
-  :deep(.ant-pagination-item),
-  :deep(.ant-pagination-prev .ant-pagination-item-link),
-  :deep(.ant-pagination-next .ant-pagination-item-link) {
-    border-radius: 5px;
-  }
-}
 .support-heading { display:flex; justify-content:space-between; align-items:center; gap:20px; margin:12px 0 32px; } h1 { font-size:26px; font-weight:700; letter-spacing:-.5px; margin:0 0 8px; }.support-heading p { color:#8b8c96; margin:0; font-size:14px; }
 .summary-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:24px; }.summary-card { border:1px solid #e2e8f0; background:white; border-radius:12px; padding:20px 16px; text-align:left; cursor:pointer; box-shadow:0 1px 3px #0f172a05; }.summary-card div { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#8b8c96; font-size:12px; text-transform:uppercase; min-height:28px; }.summary-card .anticon { padding:7px; border-radius:7px; background:#f0f4ff; }.summary-card strong { display:block; margin-top:14px; font-size:30px; font-weight:600; }.blue strong,.blue .anticon { color:#4169ed; }.orange strong,.orange .anticon { color:#b45309; }.purple strong,.purple .anticon { color:#9333ea; }.green strong,.green .anticon { color:#22c55e; }
 .quick-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }.quick-grid button { display:flex; align-items:center; gap:14px; padding:16px; border:1px solid #e2e8f0; border-radius:12px; background:white; text-align:left; cursor:pointer; }.quick-grid .anticon { color:#9333ea; background:#faf0ff; padding:12px; border-radius:10px; font-size:19px; }.quick-grid button:nth-child(2) .anticon { color:#b45309; background:#fff7ed; }.quick-grid strong { display:block; color:#1e293b; font-size:14px; }.quick-grid small { display:block; color:#8b8c96; margin-top:5px; }.arrow { margin-left:auto; color:#cbd5e1; font-size:22px; }

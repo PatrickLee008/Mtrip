@@ -576,6 +576,8 @@ export default {
       reconciliation: '财务对账', reconciliationStates: { 0: '待对账', 1: '已对账', 2: '待人工核对' },
     },
     closeDetail: '关闭预订详情',
+    detailTitle: '预订 #{id}',
+    tutorials: '视频教程',
     title: '预订管理',
     subtitle: '集中管理酒店预订、房态与住客偏好。',
     download: '下载',
@@ -647,6 +649,7 @@ export default {
     sections: {
       summary: '预订概要',
       guest: '住客信息',
+      guestStay: '住客与住宿详情',
       payment: '支付概要',
       stay: '住宿明细',
       notes: '内部备注',
@@ -691,6 +694,8 @@ export default {
       noRefunds: '暂无退款',
       method: '支付方式',
       timeRemaining: '剩余支付时间',
+      awaiting: '等待支付',
+      awaitingHint: '房量已临时保留。支付时限结束后，未支付的预订将自动取消。',
       expired: '已超时',
     },
     paymentMethod: {

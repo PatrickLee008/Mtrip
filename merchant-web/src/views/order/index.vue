@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';
 import {
   CloseOutlined,
-  ExportOutlined,
+  DownloadOutlined,
   FilterOutlined,
+  PlayCircleOutlined,
   SearchOutlined,
 } from '@ant-design/icons-vue';
 import { useI18n } from 'vue-i18n';
@@ -195,7 +196,7 @@ function workflowStep(status: number): number {
 const showHotelColumn = computed(() => !propertyId.value);
 const columns = computed(() => {
   const cols: Record<string, unknown>[] = [
-    { title: t('booking.columns.bookingId'), dataIndex: 'order_no', width: 170 },
+    { title: t('booking.columns.bookingId'), dataIndex: 'order_no', width: 205 },
     { title: t('booking.columns.guest'), dataIndex: 'contact_name', width: 145, ellipsis: true },
   ];
   if (showHotelColumn.value) {
@@ -573,8 +574,13 @@ onBeforeUnmount(() => {
           <p class="bm-subtitle">{{ t('booking.subtitle') }}</p>
         </div>
         <div class="bm-header-actions">
+          <RouterLink
+            v-if="!userStore.profile?.impersonation && userStore.hasPerm('mch:support:guides')"
+            to="/support/guides"
+            class="ant-btn ant-btn-default bm-guide-btn"
+          ><PlayCircleOutlined />{{ t('booking.tutorials') }}</RouterLink>
           <a-button v-perm="'mch:order:export'" type="primary" class="bm-export-btn" :loading="exporting" @click="exportCsv">
-            <template #icon><ExportOutlined /></template>{{ t('booking.export') }}
+            <template #icon><DownloadOutlined /></template>{{ t('booking.export') }}
           </a-button>
         </div>
       </div>
@@ -594,7 +600,7 @@ onBeforeUnmount(() => {
         <a-popover v-model:open="moreOpen" trigger="click" placement="bottomRight" overlay-class-name="bm-more-pop">
           <template #content>
             <div class="bm-more">
-              <div class="bm-more-title">MORE FILTERS</div>
+              <div class="bm-more-title">{{ t('booking.moreFilters') }}</div>
               <div class="bm-more-field">
                 <div class="bm-more-label">{{ t('booking.filters.stayDates') }}</div>
                 <a-range-picker v-model:value="dateRange" value-format="YYYY-MM-DD" style="width: 100%" />
@@ -661,15 +667,17 @@ onBeforeUnmount(() => {
 
       <!-- 页签 -->
       <div class="bm-tabs">
-        <div
+        <button
           v-for="key in ['all', 'pending', 'confirmed', 'inhouse', 'checkedOut', 'cancelled', 'noShow']"
           :key="key"
+          type="button"
           class="bm-tab"
           :class="{ active: activeTab === key }"
+          :aria-pressed="activeTab === key"
           @click="switchTab(key)"
         >
           {{ t(`booking.tabs.${key}`) }}
-        </div>
+        </button>
       </div>
 
       <!-- 列表保持全宽，详情覆盖在页面右侧 -->
@@ -688,7 +696,7 @@ onBeforeUnmount(() => {
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'order_no'">
-                <span class="bm-booking-id">{{ record.order_no }}</span>
+                <button type="button" class="bm-booking-id" @click.stop="openDetail(record.id)">{{ record.order_no }}</button>
               </template>
               <template v-else-if="column.dataIndex === 'contact_name'">
                 <span class="bm-guest">{{ record.contact_name }}</span>
@@ -697,7 +705,7 @@ onBeforeUnmount(() => {
                 <span class="bm-dates">{{ stayDatesText(record) }}</span>
               </template>
               <template v-else-if="column.key === 'totalAmount'">
-                <AmountText :value="record.total_amount" />
+                <AmountText :value="record.total_amount" :currency="record.currency" />
               </template>
               <template v-else-if="column.key === 'status'">
                 <span class="btag" :class="`btag-${BOOKING_TAG[record.booking_status] ?? 'pending'}`">{{ bookingStatusText(record.booking_status) }}</span>
@@ -720,21 +728,18 @@ onBeforeUnmount(() => {
           placement="right"
           width="min(380px, 100vw)"
           :closable="false"
-          :header-style="{ padding: '24px', borderBottom: '1px solid #f1f5f9' }"
+          :header-style="{ padding: '24px', borderBottom: '1px solid #e2e8f0' }"
           :body-style="{ padding: 0 }"
-          :footer-style="{ padding: '20px 24px' }"
+          :footer-style="{ padding: '24px', borderTop: '1px solid #e2e8f0' }"
           :mask-style="{ background: 'rgba(0, 0, 0, 0.25)' }"
           @close="closeDetail"
         >
           <template #title>
             <div class="bm-panel-head">
               <div class="bm-panel-heading">
-                <span class="bm-panel-no">{{ detail?.order.order_no ?? '...' }}</span>
+                <span class="bm-panel-no">{{ detail ? t('booking.detailTitle', { id: detail.order.order_no }) : t('booking.columns.bookingId') }}</span>
                 <div v-if="detail" class="bm-panel-received">{{ t('booking.summary.received') }}: {{ detail.order.created_at }}</div>
               </div>
-              <span v-if="detail" class="btag" :class="`btag-${BOOKING_TAG[detail.order.booking_status] ?? 'pending'}`">
-                {{ bookingStatusText(detail.order.booking_status) }}
-              </span>
               <a-button type="text" size="small" class="bm-panel-close" :aria-label="t('booking.closeDetail')" @click="closeDetail">
                 <template #icon><CloseOutlined /></template>
               </a-button>
@@ -762,26 +767,19 @@ onBeforeUnmount(() => {
                 </div>
               </section>
 
-              <!-- Booking Summary -->
-              <section class="bm-section">
-                <h3 class="bm-section-title">{{ t('booking.sections.summary') }}</h3>
-                <div class="bm-fields">
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.bookingId') }}</span><span class="bm-value">{{ detail.order.order_no }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.hotel') }}</span><span class="bm-value">{{ detail.order.goods_name }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.roomType') }}</span><span class="bm-value">{{ detail.order.sku_name }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.channel') }}</span><span class="bm-value">{{ channelText(detail.order.booking_channel) }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.received') }}</span><span class="bm-value">{{ detail.order.created_at }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.checkIn') }}</span><span class="bm-value">{{ fmtDate(detail.stay.useDate) }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.checkOut') }}</span><span class="bm-value">{{ fmtDate(detail.stay.endDate) }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.duration') }}</span><span class="bm-value">{{ t('booking.durationNights', { n: detail.nights }) }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.guests') }}</span><span class="bm-value">{{ detail.stay.quantity }}</span></div>
-                </div>
+              <section
+                v-if="detail.order.booking_status === 1 && detail.payment.paymentStatus === 1"
+                class="bm-payment-countdown"
+              >
+                <strong>{{ countdownText(detail.payment.paymentExpiresAt) }}</strong>
+                <div>{{ t('booking.pay.awaiting') }}</div>
+                <p>{{ t('booking.pay.awaitingHint') }}</p>
               </section>
 
-              <!-- Guest Information -->
+              <!-- Guest & Stay Details -->
               <section class="bm-section">
-                <h3 class="bm-section-title">{{ t('booking.sections.guest') }}</h3>
-                <div class="bm-fields">
+                <h3 class="bm-section-title">{{ t('booking.sections.guestStay') }}</h3>
+                <div class="bm-fields bm-detail-card">
                   <div class="bm-field"><span class="bm-label">{{ t('booking.columns.guest') }}</span><span class="bm-value">{{ detail.order.contact_name }}</span></div>
                   <div class="bm-field">
                     <span class="bm-label">{{ t('booking.guest.phone') }}</span>
@@ -796,23 +794,38 @@ onBeforeUnmount(() => {
                       >{{ t('booking.guest.reveal') }}</a-button>
                     </span>
                   </div>
+                  <div class="bm-hint">{{ t('booking.guest.maskedTip') }}</div>
+                  <div class="bm-field bm-field-divider"><span class="bm-label">{{ t('booking.summary.roomType') }}</span><span class="bm-value bm-accent-value">{{ detail.order.sku_name }}</span></div>
+                  <div class="bm-field"><span class="bm-label">{{ t('booking.stay.roomNo') }}</span><span class="bm-value">{{ detail.stay.roomNo || '—' }}</span></div>
+                  <div class="bm-field">
+                    <span class="bm-label">{{ t('booking.summary.duration') }}</span>
+                    <span class="bm-value">{{ fmtDate(detail.stay.useDate) }} – {{ fmtDate(detail.stay.endDate) }} ({{ t('booking.durationNights', { n: detail.nights }) }})</span>
+                  </div>
+                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.hotel') }}</span><span class="bm-value">{{ detail.order.goods_name }}</span></div>
+                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.channel') }}</span><span class="bm-value">{{ channelText(detail.order.booking_channel) }}</span></div>
+                  <div class="bm-field"><span class="bm-label">{{ t('booking.summary.guests') }}</span><span class="bm-value">{{ detail.stay.quantity }}</span></div>
                 </div>
-                <div class="bm-hint">{{ t('booking.guest.maskedTip') }}</div>
+              </section>
+
+              <section class="bm-section">
+                <h3 class="bm-section-title">{{ t('booking.stay.specialRequests') }}</h3>
+                <div class="bm-detail-card bm-special-request">{{ detail.stay.specialRequests || t('booking.stay.noRequests') }}</div>
               </section>
 
               <!-- Payment Summary -->
               <section class="bm-section">
-                <h3 class="bm-section-title">
-                  {{ t('booking.sections.payment') }}
-                  <span class="btag bm-section-tag" :class="`btag-pay-${PAY_TAG[detail.payment.paymentStatus] ?? 'pending'}`">
-                    {{ t(`booking.paymentStatus.${PAY_TEXT_KEY[detail.payment.paymentStatus] ?? 'pending'}`) }}
-                  </span>
-                </h3>
-                <div class="bm-fields">
+                <h3 class="bm-section-title">{{ t('booking.sections.payment') }}</h3>
+                <div class="bm-fields bm-detail-card" :class="{ 'bm-detail-card-pay-hotel': detail.payment.payAtHotel && detail.payment.paymentStatus === 1 }">
+                  <div class="bm-field"><span class="bm-label">{{ t('booking.pay.method') }}</span><span class="bm-value">{{ paymentMethodText(detail.payment.payMethod) }}</span></div>
+                  <div class="bm-field">
+                    <span class="bm-label">{{ t('booking.columns.payment') }}</span>
+                    <span class="btag" :class="detail.payment.payAtHotel && detail.payment.paymentStatus === 1 ? 'btag-pay-hotel' : `btag-pay-${PAY_TAG[detail.payment.paymentStatus] ?? 'pending'}`">
+                      {{ detail.payment.payAtHotel && detail.payment.paymentStatus === 1 ? t('booking.paymentMethod.payAtHotel') : t(`booking.paymentStatus.${PAY_TEXT_KEY[detail.payment.paymentStatus] ?? 'pending'}`) }}
+                    </span>
+                  </div>
                   <div class="bm-field"><span class="bm-label">{{ t('booking.pay.roomTotal') }}</span><AmountText class="bm-value" :value="detail.payment.totalAmount" /></div>
                   <div class="bm-field"><span class="bm-label">{{ t('booking.pay.discount') }}</span><AmountText class="bm-value" :value="detail.payment.discountAmount" /></div>
                   <div v-if="Number(detail.payment.addonAmount) > 0" class="bm-field"><span class="bm-label">{{ t('booking.stay.addons') }}</span><AmountText class="bm-value" :value="detail.payment.addonAmount ?? 0" /></div>
-                  <div class="bm-field bm-field-strong"><span class="bm-label">{{ t('booking.pay.payAmount') }}</span><AmountText class="bm-value" :value="detail.payment.payAmount" /></div>
                   <template v-if="detail.payment.payAtHotel">
                     <div class="bm-field"><span class="bm-label">{{ t('booking.hotelTerms.commission') }}</span><AmountText class="bm-value" :value="detail.payment.commission ?? 0" /></div>
                     <div class="bm-field"><span class="bm-label">{{ t('booking.hotelTerms.deposit') }}</span><AmountText class="bm-value" :value="detail.payment.merchantDeposit ?? 0" /></div>
@@ -822,15 +835,14 @@ onBeforeUnmount(() => {
                     <div class="bm-field"><span class="bm-label">{{ t('booking.hotelTerms.settlement') }}</span><span class="bm-value">{{ detail.payment.operationalSettlementStatus === 1 ? t('booking.hotelTerms.completed') : t('booking.hotelTerms.pending') }}</span></div>
                     <div class="bm-field"><span class="bm-label">{{ t('booking.hotelTerms.reconciliation') }}</span><span class="bm-value">{{ t(`booking.hotelTerms.reconciliationStates.${detail.payment.financialReconciliationStatus ?? 0}`) }}</span></div>
                   </template>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.pay.method') }}</span><span class="bm-value">{{ paymentMethodText(detail.payment.payMethod) }}</span></div>
                   <div v-if="detail.payment.payTime" class="bm-field"><span class="bm-label">{{ t('booking.pay.payTime') }}</span><span class="bm-value">{{ detail.payment.payTime }}</span></div>
                   <div v-if="detail.payment.payTradeNo" class="bm-field"><span class="bm-label">{{ t('booking.pay.tradeNo') }}</span><span class="bm-value">{{ detail.payment.payTradeNo }}</span></div>
                   <div v-if="detail.payment.paymentStatus === 1 && detail.payment.paymentExpiresAt" class="bm-field">
                     <span class="bm-label">{{ t('booking.pay.expiresAt') }}</span><span class="bm-value">{{ detail.payment.paymentExpiresAt }}</span>
                   </div>
-                  <div v-if="detail.order.booking_status === 1 && detail.payment.paymentStatus === 1" class="bm-payment-countdown">
-                    <span>{{ t('booking.pay.timeRemaining') }}</span>
-                    <strong>{{ countdownText(detail.payment.paymentExpiresAt) }}</strong>
+                  <div class="bm-field bm-field-divider bm-field-strong">
+                    <span class="bm-label">{{ t('booking.pay.payAmount') }}</span>
+                    <AmountText class="bm-value bm-accent-value" :value="detail.payment.payAmount" :currency="detail.order.currency" />
                   </div>
                 </div>
                 <div v-if="detail.payment.refunds.length" class="bm-refunds">
@@ -846,9 +858,8 @@ onBeforeUnmount(() => {
               <!-- Stay Details -->
               <section class="bm-section">
                 <h3 class="bm-section-title">{{ t('booking.sections.stay') }}</h3>
-                <div class="bm-fields">
+                <div class="bm-fields bm-detail-card">
                   <div class="bm-field"><span class="bm-label">{{ t('booking.stay.mealPlan') }}</span><span class="bm-value">{{ detail.stay.mealPlan || '—' }}</span></div>
-                  <div class="bm-field"><span class="bm-label">{{ t('booking.stay.roomNo') }}</span><span class="bm-value">{{ detail.stay.roomNo || '—' }}</span></div>
                   <div class="bm-field"><span class="bm-label">{{ t('booking.stay.cancellationPolicy') }}</span><span class="bm-value">{{ policyText(detail.stay.cancellationPolicy) }}</span></div>
                   <div v-if="detail.stay.noShowDeadline" class="bm-field"><span class="bm-label">{{ t('booking.stay.noShowDeadline') }}</span><span class="bm-value">{{ deadlineText(detail.stay.noShowDeadline) }}</span></div>
                 </div>
@@ -858,8 +869,6 @@ onBeforeUnmount(() => {
                   <div v-for="item in detail.stay.addons.items" :key="item.key">{{ t(`properties.profile.addonsTab.items.${item.key}`) }} × {{ item.quantity }} · {{ item.amount.toLocaleString('en-US') }}</div>
                 </div>
                 <div v-else class="bm-value bm-requests">{{ t('booking.stay.noAddons') }}</div>
-                <div class="bm-label" style="margin-top: 8px">{{ t('booking.stay.specialRequests') }}</div>
-                <div class="bm-value bm-requests">{{ detail.stay.specialRequests || t('booking.stay.noRequests') }}</div>
               </section>
 
               <!-- Internal Notes -->
@@ -868,7 +877,8 @@ onBeforeUnmount(() => {
                 <a-textarea
                   v-model:value="noteDraft"
                   v-perm="'mch:order:note'"
-                  :rows="2"
+                  :rows="3"
+                  class="bm-note-input"
                   :maxlength="2000"
                   :placeholder="t('booking.notes.placeholder')"
                 />
@@ -921,80 +931,76 @@ onBeforeUnmount(() => {
                 </a-button>
               </section>
 
-              <!-- Actions -->
-              <section class="bm-section bm-section-actions">
-                <h3 class="bm-section-title">{{ t('booking.sections.actions') }}</h3>
-                <div class="bm-action-btns">
-                  <a-button
-                    v-if="detail.availableActions.includes('check-in')"
-                    v-perm="'mch:order:check-in'"
-                    type="primary"
-                    block
-                    @click="openAction('checkIn', detail.order)"
-                  >{{ t('booking.actions.checkIn') }}</a-button>
-                  <a-button
-                    v-if="detail.availableActions.includes('confirm')"
-                    v-perm="'mch:order:confirm'"
-                    type="primary"
-                    block
-                    @click="openAction('confirm', detail.order)"
-                  >{{ t('booking.actions.confirm') }}</a-button>
-                  <a-button
-                    v-if="detail.availableActions.includes('check-out')"
-                    v-perm="'mch:order:check-out'"
-                    type="primary"
-                    block
-                    @click="openAction('checkOut', detail.order)"
-                  >{{ t('booking.actions.checkOut') }}</a-button>
-                  <a-button
-                    v-if="detail.availableActions.includes('mark-paid')"
-                    v-perm="'mch:order:mark-paid'"
-                    type="primary"
-                    block
-                    @click="openAction('markPaid', detail.order)"
-                  >{{ t('booking.actions.markPaid') }}</a-button>
-                  <a-button
-                    v-if="detail.availableActions.includes('refund')"
-                    v-perm="'mch:order:refund'"
-                    block
-                    @click="openAction('refund', detail.order)"
-                  >{{ t('booking.actions.refund') }}</a-button>
-                  <a-button
-                    v-if="detail.availableActions.includes('cancel')"
-                    v-perm="'mch:order:cancel'"
-                    block
-                    class="bm-btn-danger"
-                    @click="openAction('cancel', detail.order)"
-                  >{{ t('booking.actions.cancel') }}</a-button>
-                  <a-button
-                    v-if="detail.order.booking_status === 2"
-                    v-perm="'mch:order:no-show'"
-                    block
-                    class="bm-btn-warning"
-                    :disabled="!detail.availableActions.includes('no-show')"
-                    :title="!detail.availableActions.includes('no-show') ? t('booking.actions.noShowBeforeDeadline') : ''"
-                    @click="openAction('noShow', detail.order)"
-                  >{{ t('booking.actions.noShow') }}</a-button>
-                  <a-button
-                    v-if="detail.availableActions.includes('voucher')"
-                    v-perm="'mch:order:voucher'"
-                    block
-                    class="bm-btn-ghost"
-                    @click="openAction('voucher', detail.order)"
-                  >{{ t('booking.actions.voucher') }}</a-button>
-                  <a-button
-                    v-if="detail.availableActions.includes('message')"
-                    v-perm="'mch:order:message'"
-                    block
-                    class="bm-btn-ghost"
-                    @click="openMessageDrawer"
-                  >{{ t('booking.actions.messageGuest') }}</a-button>
-                </div>
-              </section>
             </div>
           </a-spin>
           <template #footer>
-            <a-button block @click="closeDetail">{{ t('booking.closeDetail') }}</a-button>
+            <div v-if="detail" class="bm-action-btns">
+              <a-button
+                v-if="detail.availableActions.includes('check-in')"
+                v-perm="'mch:order:check-in'"
+                type="primary"
+                block
+                @click="openAction('checkIn', detail.order)"
+              >{{ t('booking.actions.checkIn') }}</a-button>
+              <a-button
+                v-if="detail.availableActions.includes('confirm')"
+                v-perm="'mch:order:confirm'"
+                type="primary"
+                block
+                @click="openAction('confirm', detail.order)"
+              >{{ t('booking.actions.confirm') }}</a-button>
+              <a-button
+                v-if="detail.availableActions.includes('check-out')"
+                v-perm="'mch:order:check-out'"
+                type="primary"
+                block
+                @click="openAction('checkOut', detail.order)"
+              >{{ t('booking.actions.checkOut') }}</a-button>
+              <a-button
+                v-if="detail.availableActions.includes('mark-paid')"
+                v-perm="'mch:order:mark-paid'"
+                type="primary"
+                block
+                @click="openAction('markPaid', detail.order)"
+              >{{ t('booking.actions.markPaid') }}</a-button>
+              <a-button
+                v-if="detail.availableActions.includes('cancel')"
+                v-perm="'mch:order:cancel'"
+                block
+                class="bm-btn-danger"
+                @click="openAction('cancel', detail.order)"
+              >{{ t('booking.actions.cancel') }}</a-button>
+              <a-button
+                v-if="detail.order.booking_status === 2"
+                v-perm="'mch:order:no-show'"
+                block
+                class="bm-btn-warning"
+                :disabled="!detail.availableActions.includes('no-show')"
+                :title="!detail.availableActions.includes('no-show') ? t('booking.actions.noShowBeforeDeadline') : ''"
+                @click="openAction('noShow', detail.order)"
+              >{{ t('booking.actions.noShow') }}</a-button>
+              <a-button
+                v-if="detail.availableActions.includes('refund')"
+                v-perm="'mch:order:refund'"
+                block
+                @click="openAction('refund', detail.order)"
+              >{{ t('booking.actions.refund') }}</a-button>
+              <a-button
+                v-if="detail.availableActions.includes('voucher')"
+                v-perm="'mch:order:voucher'"
+                block
+                class="bm-btn-ghost"
+                @click="openAction('voucher', detail.order)"
+              >{{ t('booking.actions.voucher') }}</a-button>
+              <a-button
+                v-if="detail.availableActions.includes('message')"
+                v-perm="'mch:order:message'"
+                block
+                class="bm-btn-ghost"
+                @click="openMessageDrawer"
+              >{{ t('booking.actions.messageGuest') }}</a-button>
+            </div>
+            <a-button class="bm-footer-close" block @click="closeDetail">{{ t('booking.closeDetail') }}</a-button>
           </template>
         </a-drawer>
       </div>
@@ -1158,40 +1164,46 @@ onBeforeUnmount(() => {
 /* Booking Management:按 Figma 原型实测值还原(色值/尺寸见原型测量基线) */
 .bm-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 .bm-title {
   margin: 0;
-  font-size: 22px;
-  line-height: 1.35;
+  font-size: 20px;
+  line-height: 1.5;
   font-weight: 700;
   color: #0f172a;
 }
 .bm-subtitle {
-  max-width: 560px;
+  max-width: 488px;
   margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
   color: #64748b;
 }
 .bm-header-actions {
   display: flex;
-  gap: 8px;
+  gap: 16px;
 }
+.bm-guide-btn,
 .bm-export-btn {
-  height: 40px;
+  height: 41px;
   padding: 0 16px;
-  border-radius: 7px;
-  border-color: #4776ed;
-  background: #4776ed;
+  border-radius: 8px;
   box-shadow: none;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.bm-export-btn,
+.bm-action-btns {
+  --mtrip-primary: #4169ed;
 }
 
 /* 工具条 */
@@ -1199,37 +1211,40 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 16px;
 
-  :deep(.ant-input-affix-wrapper) {
-    height: 40px;
+  :deep(.bm-input.ant-input-affix-wrapper) {
+    height: 45px;
     align-items: center;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-radius: 7px !important;
-    border-color: #e2e8f0;
-    background: #fff;
-    box-shadow: none;
-    font-size: 12px;
+    gap: 12px;
+    padding: 0 16px;
+    border-radius: 8px !important;
+    background: #fff !important;
+  }
+  :deep(.ant-input-prefix) {
+    margin-inline-end: 0;
+    font-size: 18px;
   }
 }
 .bm-input {
   flex: 1;
+  min-width: 0;
 
   :deep(input.ant-input) {
     min-height: 0 !important;
     height: 100%;
     padding-top: 0;
     padding-bottom: 0;
-    line-height: normal;
+    line-height: 21px;
+    font-size: 14px !important;
     background: transparent !important;
   }
 }
 .bm-filter-btn {
-  width: 40px;
-  height: 40px;
+  width: 45px;
+  height: 45px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   border-color: #e2e8f0;
   color: #64748b;
 }
@@ -1264,30 +1279,30 @@ onBeforeUnmount(() => {
 .bm-tabs {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
   overflow-x: auto;
 }
 .bm-tab {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
-  padding: 7px 15px;
-  border: 1px solid #dfe4ec;
+  min-height: 37px;
+  padding: 7px 16px;
+  border: 1px solid #e2e8f0;
   border-radius: 999px;
   background: #fff;
-  font-size: 11px;
-  line-height: 1;
+  font-size: 14px;
+  line-height: 21px;
   font-weight: 600;
-  color: #334155;
+  color: #1b1d30;
   cursor: pointer;
   white-space: nowrap;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 
   &.active {
     color: #fff;
-    border-color: #4776ed;
-    background: #4776ed;
+    border-color: #4169ed;
+    background: #4169ed;
   }
 }
 
@@ -1302,26 +1317,31 @@ onBeforeUnmount(() => {
   min-width: 0;
   background: #fff;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
 
   :deep(.ant-table) {
-    font-size: 11px;
+    font-family: Inter, 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 14px;
   }
   :deep(.ant-table-thead > tr > th) {
-    height: 42px;
-    padding: 10px 16px;
-    font-size: 10px;
-    font-weight: 600;
-    color: #768196;
+    height: 46px;
+    padding: 12px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #626775;
     background: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
   }
   :deep(.ant-table-tbody > tr > td) {
     height: 54px;
-    padding: 11px 16px;
+    padding: 12px 16px;
     color: #64748b;
     border-bottom: 1px solid #edf0f4;
+  }
+  :deep(.ant-table-thead > tr > th:first-child),
+  :deep(.ant-table-tbody > tr > td:first-child) {
+    padding-left: 24px;
   }
   :deep(.ant-table-tbody > tr:last-child > td) {
     border-bottom: 0;
@@ -1330,46 +1350,32 @@ onBeforeUnmount(() => {
     background: #f7f9ff;
   }
   :deep(.ant-table-tbody > tr.bm-row-active > td) {
-    background: #eff6ff;
+    background: #eef2ff;
   }
   :deep(.ant-table-tbody > tr) {
     cursor: pointer;
   }
   :deep(.amount-text) {
     color: #172033;
-    font-size: 11px;
-    font-weight: 700;
-  }
-  :deep(.ant-pagination) {
-    margin: 0;
-    min-height: 52px;
-    padding: 12px 16px;
-    align-items: center;
-    border-top: 1px solid #edf0f4;
-  }
-  :deep(.ant-pagination-total-text) {
-    margin-right: auto;
-    color: #7b8495;
-    font-size: 11px;
-  }
-  :deep(.ant-pagination-item),
-  :deep(.ant-pagination-prev .ant-pagination-item-link),
-  :deep(.ant-pagination-next .ant-pagination-item-link) {
-    border-radius: 5px;
+    font-weight: 600;
+    white-space: nowrap;
   }
 }
 .bm-booking-id {
-  color: #4776ed;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4169ed;
+  font: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .bm-guest {
   color: #172033;
-  font-size: 11px;
   font-weight: 600;
 }
 .bm-dates {
-  font-size: 11px;
   color: #697386;
   white-space: nowrap;
 }
@@ -1389,11 +1395,10 @@ onBeforeUnmount(() => {
 .btag {
   display: inline-flex;
   align-items: center;
-  min-height: 22px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 10px;
-  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 18px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1444,7 +1449,12 @@ onBeforeUnmount(() => {
 
 /* Figma: 380px 右侧遮罩抽屉，头部固定、内容独立滚动。 */
 :global(.bm-detail-drawer .ant-drawer-content) {
+  border-left: 1px solid #e2e8f0;
   border-radius: 0;
+}
+:global(.bm-detail-drawer .ant-drawer-footer) {
+  max-height: 40vh;
+  overflow-y: auto;
 }
 .bm-panel-head {
   display: flex;
@@ -1455,15 +1465,16 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .bm-panel-received {
-  margin-top: 6px;
-  font-size: 11px;
+  margin-top: 4px;
+  font-size: 12px;
   font-weight: 400;
   color: #94a3b8;
 }
 .bm-panel-no {
-  font-size: 16px;
-  font-weight: 600;
-  color: #0f172a;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #1b1d30;
   overflow-wrap: anywhere;
 }
 .bm-panel-close {
@@ -1474,7 +1485,7 @@ onBeforeUnmount(() => {
   padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
 }
 .bm-terminal-alert {
   display: flex;
@@ -1509,9 +1520,9 @@ onBeforeUnmount(() => {
 .bm-workflow-step::before {
   content: '';
   position: absolute;
-  top: 10px;
-  right: 50%;
-  width: 100%;
+  top: 17px;
+  right: calc(50% + 29px);
+  width: calc(100% - 58px);
   height: 2px;
   background: #e2e8f0;
   z-index: 0;
@@ -1521,39 +1532,38 @@ onBeforeUnmount(() => {
 }
 .bm-workflow-step.done::before,
 .bm-workflow-step.current::before {
-  background: #2563eb;
+  background: #4169ed;
 }
 .bm-workflow-dot {
   position: relative;
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 2px solid #cbd5e1;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #e2e8f0;
   border-radius: 50%;
-  background: #fff;
-  font-size: 10px;
+  background: #f8fafc;
+  font-size: 12px;
   font-weight: 700;
 }
 .bm-workflow-step.done,
 .bm-workflow-step.current {
-  color: #1d4ed8;
+  color: #4169ed;
   font-weight: 600;
 }
 .bm-workflow-step.done .bm-workflow-dot,
 .bm-workflow-step.current .bm-workflow-dot {
-  border-color: #2563eb;
-  background: #2563eb;
+  border-color: #4169ed;
+  background: #4169ed;
   color: #fff;
 }
 .bm-section-title {
-  margin: 0 0 10px;
-  font-size: 10px;
+  margin: 0 0 12px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 1px;
-  color: #94a3b8;
+  color: #626775;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1567,6 +1577,45 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+}
+.bm-detail-card {
+  padding: 16px;
+  border-radius: 8px;
+  background: #f6f8fa;
+
+  &.bm-fields { gap: 10px; }
+  .bm-field { align-items: baseline; }
+  .bm-label {
+    flex: 0 0 auto;
+    max-width: 48%;
+    font-size: 12px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .bm-value {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #1b1d30;
+    overflow-wrap: anywhere;
+  }
+  .bm-accent-value { color: #4169ed; }
+  .bm-field-strong .bm-value { font-size: 16px; }
+}
+.bm-detail-card-pay-hotel {
+  box-shadow: inset 0 0 0 1px #fdba74;
+}
+.bm-field-divider {
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+.bm-special-request {
+  color: #9a3412;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .bm-label {
   font-size: 10px;
@@ -1587,19 +1636,30 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 .bm-payment-countdown {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 4px;
-  padding: 9px 10px;
+  padding: 12px;
+  border: 1px solid #c2410c;
   border-radius: 8px;
   background: #fff7ed;
   color: #9a3412;
-  font-size: 11px;
+  font-size: 14px;
+}
+.bm-payment-countdown p {
+  margin: 4px 0 0;
+  font-size: 12px;
 }
 .bm-payment-countdown strong {
+  display: block;
+  margin-bottom: 8px;
   font-variant-numeric: tabular-nums;
-  font-size: 14px;
+  font-size: 24px;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.bm-note-input.ant-input {
+  min-height: 80px !important;
+  padding: 12px;
+  border-radius: 8px !important;
+  background: #fff !important;
 }
 .bm-hint {
   font-size: 11px;
@@ -1700,30 +1760,33 @@ onBeforeUnmount(() => {
 
 /* Actions 区按钮(原型配色) */
 .bm-action-btns {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 
   :deep(.ant-btn) {
-    height: 37px;
+    height: 42px;
     border-radius: 8px;
     font-size: 13px;
   }
   :deep(.ant-btn-primary) {
-    background: #2563eb;
-    border-color: #2563eb;
-
-    &:hover {
-      background: #1d4ed8;
-      border-color: #1d4ed8;
-    }
+    grid-column: 1 / -1;
+    height: 45px;
   }
 }
+.bm-footer-close {
+  height: 42px;
+  border-radius: 8px;
+  background: #f6f8fa;
+}
+.bm-action-btns:has(> .ant-btn) + .bm-footer-close {
+  margin-top: 8px;
+}
 .bm-btn-danger {
-  border-color: #fecaca !important;
+  border-color: #dc2626 !important;
   color: #dc2626 !important;
 }
-.bm-btn-warning {
+.bm-btn-warning:not(:disabled) {
   border-color: #fed7aa !important;
   color: #ea580c !important;
 }
@@ -1838,8 +1901,10 @@ onBeforeUnmount(() => {
     gap: 12px;
   }
   .bm-export-btn {
-    width: 100%;
-    justify-content: center;
+    flex: 1;
+  }
+  .bm-header-actions {
+    gap: 8px;
   }
   .bm-tabs {
     margin-right: -16px;
