@@ -30,12 +30,12 @@ import {
   Pressable,
   Platform,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type ImageSourcePropType,
   type ViewStyle,
 } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import Svg, { Defs, Image as SvgImage, LinearGradient, Mask, Rect, Stop } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
@@ -112,7 +112,7 @@ export default function HotelResultCard<T extends CardHotel>({
   onPress,
   onToggleFavorite,
 }: Props<T>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { width: winW } = useWindowDimensions();
   const siteCurrency = useSiteStore((s) => s.currency);
   const currency = priceCurrency || siteCurrency;
@@ -288,7 +288,7 @@ export default function HotelResultCard<T extends CardHotel>({
                   <View style={styles.promoCol}>
                     {shownPromo.strike.map((amount) => (
                       <Text key={amount} style={styles.promoStrike}>
-                        {formatMoney(amount, currency)}
+                        {formatMoney(amount, currency, i18n.language)}
                       </Text>
                     ))}
                   </View>
@@ -306,7 +306,7 @@ export default function HotelResultCard<T extends CardHotel>({
             ) : null}
 
             {!hidePrice && <View style={styles.priceLine}>
-              <Text style={styles.price}>{formatMoney(price, currency)}</Text>
+              <Text style={styles.price}>{formatMoney(price, currency, i18n.language)}</Text>
               <Text style={styles.perNight}>{t('home.stays.perNight')}</Text>
             </View>}
           </View>

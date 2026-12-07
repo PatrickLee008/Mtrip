@@ -23,8 +23,10 @@
  * 与所选筛选跳结果页,之后点 Search 也会带上同一份筛选。
  */
 
+import { formatCalendarDate } from '@/utils/format';
 import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/common/LocalizedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -81,7 +83,7 @@ export default function HotelsScreen() {
   /* 设计稿的日期形如 Wed, Jun 3;跟随当前语言,zh-CN 会渲染成中文写法 */
   const formatDay = (key: string) => {
     const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(i18n.language, {
+    return formatCalendarDate(new Date(y, m - 1, d), i18n.language, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -140,19 +142,19 @@ export default function HotelsScreen() {
                 </Pressable>
               </View>
 
-              <View style={styles.dateRow}>
+              <View style={[styles.dateRow, i18n.language === 'my-MM' && styles.wrapDates]}>
                 {(['checkIn', 'checkOut'] as const).map((field) => (
                   <Pressable
                     key={field}
                     style={({ pressed }) => [
                       styles.field,
-                      styles.dateField,
+                      styles.dateField, i18n.language === 'my-MM' && styles.myanmarDate,
                       pressed && styles.pressed,
                     ]}
                     onPress={() => setDateOpen(true)}
                   >
                     <HomeIcon name="calendar" size={20} color={colors.primary} />
-                    <View>
+                    <View style={styles.fieldCopy}>
                       <Text style={styles.fieldLabel}>
                         {t(field === 'checkIn' ? 'hotels.checkIn' : 'hotels.checkOut')}
                       </Text>
@@ -167,7 +169,7 @@ export default function HotelsScreen() {
                 onPress={() => setGuestOpen(true)}
               >
                 <HomeIcon name="travelers" size={22} color={colors.primary} />
-                <View>
+                <View style={styles.fieldCopy}>
                   <Text style={styles.fieldLabel}>{t('hotels.guests')}</Text>
                   <Text style={styles.fieldValue}>
                     {t('hotels.guestsValue', { adults: guests.adults, rooms: guests.rooms })}
@@ -227,6 +229,8 @@ export default function HotelsScreen() {
             <GuidePill onPress={() => setGuideOpen(true)} />
             <Pressable
               style={({ pressed }) => [styles.roundBtn, styles.filterBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={t('hotels.filter.title')}
               onPress={() => setFilterOpen(true)}
               hitSlop={8}
             >
@@ -354,9 +358,12 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: colors.heading,
   },
+  fieldCopy: { flex: 1, minWidth: 0 },
   dateRow: { flexDirection: 'row', gap: 12 },
-  dateField: { flex: 1, height: 60 },
-  guestField: { height: 60 },
+  wrapDates: { flexWrap: 'wrap' },
+  myanmarDate: { flexBasis: 140, flexGrow: 1 },
+  dateField: { flex: 1, minHeight: 60 },
+  guestField: { minHeight: 60 },
   fieldLabel: {
     fontFamily: fonts.interSemi,
     fontSize: 12,

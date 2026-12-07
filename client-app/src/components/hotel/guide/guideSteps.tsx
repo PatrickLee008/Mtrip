@@ -22,7 +22,8 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import { TEMP_PAY_ICONS, TEMP_ROOM_COVERS } from '@/assets/tempImages';
@@ -44,7 +45,7 @@ import {
 import { DETAIL_ROOMS, ROOM_FACILITY_ICONS } from '@/screens/hotel/detailDemo';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsSku } from '@/types/models';
-import { formatMoney } from '@/utils/format';
+import { formatCalendarDate, formatMoney } from '@/utils/format';
 
 /** 插图里的按钮一律不可点,回调给个空实现 */
 const noop = () => undefined;
@@ -90,11 +91,12 @@ function StepDestination({ lite }: StepProps) {
 /* ------------------------------------------------------------------ 02 入离日期 */
 
 function StepDates({ lite }: StepProps) {
-  const { t } = useTranslation();
-  /* 设计稿写死 Wed, Jun 3 → Fri, Jun 5;引导是静态插图,不跟随用户已选日期 */
+  const { t, i18n } = useTranslation();
+  /* 演示日期对齐设计稿的 6 月 3–5 日，显示跟随当前语言。 */
+  const dateOptions = { weekday: 'short', month: 'short', day: 'numeric' } as const;
   const cells = [
-    { key: 'checkIn', label: t('hotels.checkIn'), value: 'Wed, Jun 3' },
-    { key: 'checkOut', label: t('hotels.checkOut'), value: 'Fri, Jun 5' },
+    { key: 'checkIn', label: t('hotels.checkIn'), value: formatCalendarDate(new Date(2026, 5, 3), i18n.language, dateOptions) },
+    { key: 'checkOut', label: t('hotels.checkOut'), value: formatCalendarDate(new Date(2026, 5, 5), i18n.language, dateOptions) },
   ];
   return (
     /* 设计稿这一张的两格是直接浮在遮罩上的,没有白卡托底 */
@@ -105,7 +107,7 @@ function StepDates({ lite }: StepProps) {
           style={[styles.field, styles.dateField, lite && styles.dateFieldLite]}
         >
           <HomeIcon name="calendar" size={lite ? 24 : 20} color={colors.primary} />
-          <View>
+          <View style={styles.fieldCopy}>
             <Text style={[styles.fieldLabel, lite && styles.fieldLabelLite]}>{cell.label}</Text>
             <Text style={[styles.fieldValue, lite && styles.fieldValueLite]}>{cell.value}</Text>
           </View>
@@ -123,7 +125,7 @@ function StepGuests({ lite }: StepProps) {
     <View style={styles.sheet}>
       <View style={[styles.field, styles.guestField, lite && styles.dateFieldLite]}>
         <HomeIcon name="travelers" size={lite ? 26 : 22} color={colors.primary} />
-        <View>
+        <View style={styles.fieldCopy}>
           <Text style={[styles.fieldLabel, lite && styles.fieldLabelLite]}>
             {t('hotels.guests')}
           </Text>
@@ -147,9 +149,10 @@ function StepGuests({ lite }: StepProps) {
 /* ------------------------------------------------------------------ 04 选酒店 */
 
 function StepHotel({ lite }: StepProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const goods = {
     ...DEMO_HOTEL,
+    minPrice: i18n.language === 'my-MM' ? 185_000 : DEMO_HOTEL.minPrice,
     goods_name: t(`hotels.results.demo.${DEMO_HOTEL_KEY}.name`),
     address: t(`hotels.results.demo.${DEMO_HOTEL_KEY}.address`),
   };
@@ -181,7 +184,7 @@ function StepHotel({ lite }: StepProps) {
 /* ------------------------------------------------------------------ 05 选房 */
 
 function StepRoom({ lite }: StepProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const currency = useSiteStore((s) => s.currency);
 
   if (lite) {
@@ -216,9 +219,9 @@ function StepRoom({ lite }: StepProps) {
         size: ROOM_FACILITY_ICONS[key].size,
         label: t(`hotels.detail.rooms.facilities.${key}`),
       }))}
-      strike={DEMO_ROOM.strike ? formatMoney(DEMO_ROOM.strike, currency) : null}
+      strike={DEMO_ROOM.strike ? formatMoney(DEMO_ROOM.strike, currency, i18n.language) : null}
       promo={DEMO_ROOM.promoKey ? t(DEMO_ROOM.promoKey) : null}
-      price={formatMoney(DEMO_ROOM.price, currency)}
+      price={formatMoney(DEMO_ROOM.price, currency, i18n.language)}
       perNightLabel={DEMO_ROOM.perNight ? t('hotels.detail.rooms.perNight') : null}
       selectLabel={t('hotels.detail.rooms.choose')}
       /* 引导页只是张示意卡:恒为未选态(显示 Choose),加减器不会出现 */
@@ -238,9 +241,8 @@ function StepRoom({ lite }: StepProps) {
 /* ------------------------------------------------------------------ 06 填资料 */
 
 function StepDetails() {
-  const { t } = useTranslation();
-  /* 只画三栏:设计稿那张卡是四栏 + 提示 + Save Info,整卡近 450 高,
-     叠上箭头与文案后在小屏上放不下,砍掉手机号那栏(它的说明价值与姓名重复) */
+  const { t, i18n } = useTranslation();
+  const myanmar = i18n.language === 'my-MM';
   return (
     <View style={styles.sheet}>
       <FormInput
@@ -255,12 +257,25 @@ function StepDetails() {
         editable={false}
         placeholder={t('hotels.booking.guests.lastNamePlaceholder')}
       />
+      {myanmar && (
+        <FormInput label={t('hotels.booking.guests.phone')} required editable={false}
+          placeholder={t('hotels.booking.guests.phonePlaceholder')} />
+      )}
       <FormInput
         label={t('hotels.booking.guests.email')}
         required
         editable={false}
         placeholder={t('hotels.booking.guests.emailPlaceholder')}
       />
+      {myanmar && (
+        <>
+          <Text style={styles.fieldLabel}>{t('hotels.booking.guests.emailNote')}</Text>
+          <View style={styles.citizenRow}>
+            <HomeIcon name="checkbox" size={20} color={colors.primary} />
+            <Text style={styles.fieldValue}>{t('hotels.booking.guests.saveInfo')}</Text>
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -268,7 +283,7 @@ function StepDetails() {
 /* ------------------------------------------------------------------ 07 付款 */
 
 function StepPayment() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const currency = useSiteStore((s) => s.currency);
   return (
     <View style={styles.payList}>
@@ -293,7 +308,7 @@ function StepPayment() {
         title={t('hotels.booking.payment.methods.wallet.title')}
         /* 钱包是本期唯一开通的渠道,插图里给它勾上 */
         desc={t('hotels.booking.payment.methods.wallet.desc', {
-          amount: formatMoney(250_000, currency),
+          amount: formatMoney(250_000, currency, i18n.language),
         })}
         checked
         onPress={noop}
@@ -350,10 +365,11 @@ const styles = StyleSheet.create({
   },
   searchTextLite: { fontSize: 24 },
 
+  fieldCopy: { flex: 1, minWidth: 0 },
   dateRow: { flexDirection: 'row', gap: 12, width: '100%' },
-  dateField: { flex: 1, height: 60 },
-  dateFieldLite: { height: 72 },
-  guestField: { height: 60 },
+  dateField: { flex: 1, minHeight: 60 },
+  dateFieldLite: { minHeight: 72 },
+  guestField: { minHeight: 60 },
   fieldLabel: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.textSoft },
   fieldLabelLite: { fontSize: 16, lineHeight: 20 },
   fieldValue: {

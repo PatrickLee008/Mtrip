@@ -10,7 +10,8 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, StyleSheet, View, type TextInputProps } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/common/LocalizedText';
 
 import HomeIcon from '@/components/home/HomeIcon';
 import { PLACEHOLDER, bookingShared } from '@/components/hotel/booking/bookingShared';

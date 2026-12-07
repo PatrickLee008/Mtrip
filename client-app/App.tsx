@@ -73,6 +73,10 @@ export default function App() {
 
   // 设计稿字体(Outfit 标题 / Inter 正文),未就绪时继续停在纯开屏
   const [fontsLoaded] = useFonts({
+    NotoSansMyanmarRegular: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Regular.ttf'),
+    NotoSansMyanmarMedium: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Medium.ttf'),
+    NotoSansMyanmarSemiBold: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-SemiBold.ttf'),
+    NotoSansMyanmarBold: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Bold.ttf'),
     Outfit_400Regular,
     Outfit_600SemiBold,
     Outfit_700Bold,

@@ -24,6 +24,7 @@
  * 计价口径下拉没有第二组选项,走 onComingSoon。
  */
 
+import { myanmarDigits } from '@/utils/format';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -32,11 +33,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/common/LocalizedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -155,7 +155,7 @@ export default function HotelFilterSheet({
   onApply,
   onComingSoon,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
 
@@ -366,7 +366,7 @@ export default function HotelFilterSheet({
             <Text style={styles.rowLabel}>{option.label}</Text>
           )}
         </View>
-        {count !== undefined && <Text style={styles.rowCount}>{count}</Text>}
+        {count !== undefined && <Text style={styles.rowCount}>{i18n.language === 'my-MM' ? myanmarDigits(count) : count}</Text>}
       </Pressable>
     );
   };
@@ -393,7 +393,7 @@ export default function HotelFilterSheet({
         >
           {/* 吸顶头 */}
           <View style={styles.header}>
-            <View style={styles.headerSide}>
+            <View style={[styles.headerSide, i18n.language === 'my-MM' && styles.myanmarClose]}>
               <Pressable onPress={onClose} hitSlop={12}>
                 <HomeIcon name="close" size={12} color={colors.textSoft} />
               </Pressable>
@@ -512,6 +512,7 @@ const styles = StyleSheet.create({
   },
   /* 三等分栏:左 X / 中标题 / 右 Reset。不给 flex-start 的话按钮会被拉满整栏,误触关闭 */
   headerSide: { flex: 1, alignItems: 'flex-start' },
+  myanmarClose: { flex: 0, width: 32 },
   headerRight: { alignItems: 'flex-end' },
   headerTitle: {
     flex: 1,
@@ -543,8 +544,9 @@ const styles = StyleSheet.create({
   },
 
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rowLeft: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   rowLabel: {
+    flexShrink: 1,
     fontFamily: fonts.inter,
     fontSize: 12,
     lineHeight: 20,

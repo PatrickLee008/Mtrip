@@ -2,8 +2,10 @@
  * 多币种价格文本:货币符号来自当前站点 currency
  */
 
+import { useTranslation } from 'react-i18next';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import React from 'react';
-import { StyleSheet, Text, type TextStyle } from 'react-native';
+import { StyleSheet, type TextStyle } from 'react-native';
 
 import { colors, fontSize } from '@/config/theme';
 import { useSiteStore } from '@/store/siteStore';
@@ -22,10 +24,11 @@ interface Props {
 const SIZE_MAP = { sm: fontSize.sm, md: fontSize.price, lg: fontSize.xl } as const;
 
 export default function PriceText({ amount, currency, suffix, size = 'md', style }: Props) {
+  const { i18n } = useTranslation();
   const siteCurrency = useSiteStore((s) => s.currency);
   return (
     <Text style={[styles.price, { fontSize: SIZE_MAP[size] }, style]}>
-      {formatMoney(amount, currency ?? siteCurrency)}
+      {formatMoney(amount, currency ?? siteCurrency, i18n.language)}
       {suffix ? <Text style={styles.suffix}>{suffix}</Text> : null}
     </Text>
   );

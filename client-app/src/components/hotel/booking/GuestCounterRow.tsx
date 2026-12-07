@@ -7,8 +7,11 @@
  * 设计稿即如此,不统一)。第二行上方一条 1px `rgba(211,228,254,0.3)` 分隔线。
  */
 
+import { useTranslation } from 'react-i18next';
+import { myanmarDigits } from '@/utils/format';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 
 import HomeIcon from '@/components/home/HomeIcon';
 import { ROW_DIVIDER, bookingShared } from '@/components/hotel/booking/bookingShared';
@@ -38,6 +41,7 @@ export default function GuestCounterRow({
   divider = false,
   onChange,
 }: Props) {
+  const { i18n } = useTranslation();
   const canMinus = value > min;
   const canPlus = value < max;
 
@@ -69,7 +73,7 @@ export default function GuestCounterRow({
         </Pressable>
 
         <View style={styles.valueBox}>
-          <Text style={styles.value}>{value}</Text>
+          <Text style={styles.value}>{i18n.language === 'my-MM' ? myanmarDigits(value) : value}</Text>
         </View>
 
         <Pressable
@@ -115,7 +119,7 @@ const styles = StyleSheet.create({
   circleSolid: { backgroundColor: colors.primary },
   circleDisabled: { opacity: 0.5, borderColor: 'rgba(116, 118, 134, 0.3)' },
 
-  valueBox: { width: 16, alignItems: 'center' },
+  valueBox: { minWidth: 16, alignItems: 'center' },
   value: {
     fontFamily: fonts.interSemi,
     fontSize: 24,

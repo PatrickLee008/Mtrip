@@ -26,8 +26,10 @@
  * 选中即回填目的地。
  */
 
+import { formatCalendarDate } from '@/utils/format';
 import React, { useCallback, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/common/LocalizedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -88,7 +90,7 @@ export default function HotelsLiteScreen() {
   const formatDay = (key: string) => {
     if (!key) return t('hotels.lite.pickDate');
     const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(i18n.language, {
+    return formatCalendarDate(new Date(y, m - 1, d), i18n.language, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',

@@ -11,7 +11,8 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { NavigationContainer } from '@react-navigation/native';
 import FacebookCompleteScreen from '@/screens/user/FacebookCompleteScreen';
 import { isFacebookCompletion } from '@/utils/facebook';
@@ -123,6 +124,8 @@ const TAB_BAR_PADDING = 16;
 
 function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { i18n } = useTranslation();
+  const myanmar = i18n.language === 'my-MM';
   return (
     <View style={[styles.tabBar, { paddingBottom: TAB_BAR_PADDING + insets.bottom }]}>
       {state.routes.map((route, index) => {
@@ -143,14 +146,14 @@ function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         return (
           <Pressable
             key={route.key}
-            style={[styles.tabItem, focused && styles.tabItemActive]}
+            style={[styles.tabItem, myanmar && styles.myanmarTab, focused && styles.tabItemActive]}
             accessibilityRole="button"
             accessibilityState={focused ? { selected: true } : {}}
             accessibilityLabel={label}
             onPress={onPress}
           >
             <TabBarIcon name={route.name as keyof MainTabParamList} color={iconColor} />
-            <Text style={[styles.tabLabel, focused ? styles.tabFgActive : styles.tabFgInactive]}>
+            <Text style={[styles.tabLabel, myanmar && styles.myanmarLabel, focused ? styles.tabFgActive : styles.tabFgInactive]}>
               {label}
             </Text>
           </Pressable>
@@ -572,6 +575,8 @@ const styles = StyleSheet.create({
     padding: 4,
     borderRadius: 20,
   },
+  myanmarTab: { flex: 1, width: undefined, minHeight: TAB_ITEM_HEIGHT, height: 'auto' },
+  myanmarLabel: { fontSize: 11, textAlign: 'center' },
   tabItemActive: { backgroundColor: colors.primary },
   tabLabel: { marginTop: 4, fontSize: 12, fontWeight: '600', lineHeight: 16 },
   tabFgActive: { color: TAB_BAR_BG },

@@ -4,15 +4,35 @@
 
 import { CURRENCY_SYMBOLS, ZERO_DECIMAL_CURRENCIES } from '@/config/global';
 
-/** 多币种价格:formatMoney(1234.5, 'EUR') => €1,234.50;零小数币种 => MMK 185,000 */
-export function formatMoney(amount: number | string, currency = 'EUR'): string {
-  const value = typeof amount === 'string' ? Number(amount) : amount;
-  if (!Number.isFinite(value)) return '-';
+export function myanmarDigits(value: number | string): string {
+  return String(value).replace(/[0-9]/g, digit => '၀၁၂၃၄၅၆၇၈၉'[Number(digit)]);
+}
+
+// Burmese locale data is optional in Android and desktop Intl builds.
+const myMonths = ['ဇန်နဝါရီ', 'ဖေဖော်ဝါရီ', 'မတ်', 'ဧပြီ', 'မေ', 'ဇွန်', 'ဇူလိုင်', 'ဩဂုတ်', 'စက်တင်ဘာ', 'အောက်တိုဘာ', 'နိုဝင်ဘာ', 'ဒီဇင်ဘာ'];
+const myShortMonths = ['ဇန်', 'ဖေ', 'မတ်', 'ဧ', 'မေ', 'ဇွန်', 'ဇူ', 'ဩ', 'စက်', 'အောက်', 'နို', 'ဒီ'];
+const myWeekdays = ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'];
+
+export function formatCalendarDate(date: Date, locale: string, options: Intl.DateTimeFormatOptions): string {
+  if (locale !== 'my-MM') return date.toLocaleDateString(locale, options);
+  const parts = [];
+  if (options.year) parts.push(myanmarDigits(date.getFullYear()));
+  if (options.month) parts.push((options.month === 'short' ? myShortMonths : myMonths)[date.getMonth()]);
+  if (options.day) parts.push(myanmarDigits(date.getDate()));
+  if (options.weekday) {
+    const day = myWeekdays[date.getDay()];
+    parts.push(options.weekday === 'narrow' ? day[0] : day);
+  }
+  return parts.join(' ');
+}
+
+/** Format display prices independently of amounts sent to checkout. */
+export function formatMoney(amount: number | string, currency = 'EUR', locale?: string): string {
+  const formatted = formatAmount(amount, currency);
+  if (formatted === '-') return formatted;
+  if (locale === 'my-MM' && currency === 'MMK') return `${myanmarDigits(formatted)} ကျပ်`;
   const symbol = CURRENCY_SYMBOLS[currency] ?? `${currency} `;
-  const digits = ZERO_DECIMAL_CURRENCIES.includes(currency) ? 0 : 2;
-  const [int, dec] = value.toFixed(digits).split('.');
-  const withComma = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return dec ? `${symbol}${withComma}.${dec}` : `${symbol}${withComma}`;
+  return symbol + formatted;
 }
 
 /**

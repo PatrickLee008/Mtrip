@@ -21,7 +21,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
@@ -41,7 +42,7 @@ interface Props {
 }
 
 export default function HotelGuideOverlay({ visible, onClose, lite = false }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [step, setStep] = useState(0);
 
   /* 每次重新打开都从第 1 步起 —— 关掉时停在第几步不该被记住 */
@@ -49,6 +50,7 @@ export default function HotelGuideOverlay({ visible, onClose, lite = false }: Pr
     if (visible) setStep(0);
   }, [visible]);
 
+  const myanmar = i18n.language === 'my-MM';
   const total = GUIDE_STEPS.length;
   const current = GUIDE_STEPS[step];
   const last = step === total - 1;
@@ -79,6 +81,7 @@ export default function HotelGuideOverlay({ visible, onClose, lite = false }: Pr
           </Pressable>
 
           <ScrollView
+            key={current.id}
             style={styles.flex}
             contentContainerStyle={styles.scroll}
             showsVerticalScrollIndicator={false}
@@ -88,7 +91,7 @@ export default function HotelGuideOverlay({ visible, onClose, lite = false }: Pr
               <Illustration lite={lite} />
             </View>
 
-            <View style={styles.copy}>
+            <View style={[styles.copy, myanmar && styles.myanmarCopy]}>
               <View style={styles.arrowBox}>
                 <Svg width={62.191} height={37.274} viewBox="0 0 64.1463 45.3947">
                   {/* 路径逐字符取自设计稿导出的 SVG,未重绘 */}
@@ -108,13 +111,14 @@ export default function HotelGuideOverlay({ visible, onClose, lite = false }: Pr
             </View>
           </ScrollView>
 
-          <View style={styles.bar}>
+          <View style={[styles.bar, myanmar && styles.myanmarBar]}>
             {/* 第 1 步没有上一步:留一个等宽占位,免得指示点跟着左右跳 */}
             {step > 0 ? (
               <Pressable
                 style={({ pressed }) => [
                   styles.btn,
                   lite && styles.btnLite,
+                  myanmar && styles.myanmarButton,
                   pressed && styles.pressed,
                 ]}
                 onPress={() => setStep((s) => Math.max(s - 1, 0))}
@@ -138,6 +142,7 @@ export default function HotelGuideOverlay({ visible, onClose, lite = false }: Pr
                 styles.btn,
                 styles.btnNext,
                 lite && styles.btnLite,
+                myanmar && styles.myanmarButton,
                 pressed && styles.pressed,
               ]}
               onPress={next}
@@ -175,6 +180,7 @@ const styles = StyleSheet.create({
   stage: { width: '100%', alignItems: 'center' },
 
   /** 设计稿文案块宽 320、左对齐 */
+  myanmarCopy: { maxWidth: 333 },
   copy: { width: '100%', maxWidth: 320, alignSelf: 'center', gap: 8 },
   /** 箭头在设计稿里整体旋转 -53.55°,指向上方的插图 */
   arrowBox: { width: 66.933, height: 72.17, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-53.55deg' }] },
@@ -202,6 +208,8 @@ const styles = StyleSheet.create({
   },
   btnLite: { paddingHorizontal: 24, paddingVertical: 16 },
   /** 设计稿 Next 比 Previous 略宽(110) */
+  myanmarBar: { gap: 4, paddingHorizontal: 12 },
+  myanmarButton: { minWidth: 0, flexShrink: 1, paddingHorizontal: 12 },
   btnNext: { minWidth: 110 },
   btnPlaceholder: { width: 100 },
   btnText: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 20, color: LINE },

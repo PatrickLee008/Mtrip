@@ -15,7 +15,8 @@
  */
 
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import { PAGE_PADDING, shadows } from '@/config/theme';
@@ -31,7 +32,7 @@ interface Props {
 }
 
 export default function QuickActionGrid({ items, onPress }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { width } = useWindowDimensions();
   // 先用窗口宽度估一个初值,onLayout 拿到真实行宽后校正(web 端竖向滚动条会占宽)
   const [rowWidth, setRowWidth] = useState(width - PAGE_PADDING * 2);
@@ -61,7 +62,7 @@ export default function QuickActionGrid({ items, onPress }: Props) {
               resizeMode="cover"
             />
           </View>
-          <Text style={styles.label} numberOfLines={1}>
+          <Text style={[styles.label, i18n.language === 'my-MM' && styles.myanmarLabel]} numberOfLines={i18n.language === 'my-MM' ? undefined : 1}>
             {t(`home.quickAction.${item.key}`)}
           </Text>
         </Pressable>
@@ -78,6 +79,7 @@ const styles = StyleSheet.create({
   tileShadow: { borderRadius: 24, backgroundColor: '#FFFFFF' },
   /* 图标即底板:正方形 + 圆角 24,不加白底 */
   tile: { borderRadius: 24 },
+  myanmarLabel: { fontSize: 14, lineHeight: 24, textAlign: 'center' },
   label: {
     marginTop: 8,
     fontFamily: fonts.inter,

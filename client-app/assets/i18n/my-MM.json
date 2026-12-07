@@ -133,7 +133,7 @@
       "newChat": "Start a new chat",
       "recent": "Recently viewed hotels",
       "aboutHotel": "About {{name}}: ",
-      "fab": "Chat with us",
+      "fab": "စကားပြောရန်",
       "scene": {
         "general": "General",
         "payment": "Awaiting payment",
@@ -181,26 +181,26 @@
     "booking": {
       "dates": "ရက်စွဲများ",
       "travelers": "ခရီးသွားများ",
-      "travelersValue": "ခရီးသွား {{people}} ဦး၊ အခန်း {{rooms}} ခန်း",
+      "travelersValue": "ခရီးသွား {{people, myDigits}} ဦး၊ အခန်း {{rooms, myDigits}} ခန်း",
       "viewDetails": "အသေးစိတ်ကြည့်ရန်",
       "empty": "ဤအပိုင်းတွင် ကြိုတင်မှာယူမှု မရှိသေးပါ",
       "sample": {
         "hotel": "The Heritage Bagan Hotel",
         "address": "မင်းနန်သူရွာ၊ ပုဂံ",
         "room": "ဘုရားမြင်ကွင်းပါ Deluxe အခန်း",
-        "dates": "ကြာသပတေး၊ ဇွန် 4 - သောကြာ၊ ဇွန် 5"
+        "dates": "ကြာသပတေး၊ ဇွန် ၄ - သောကြာ၊ ဇွန် ၅"
       },
       "bookingId": "ကြိုတင်မှာယူမှု ID: ",
-      "multiBooking": "အခန်းစုံ ကြိုတင်မှာယူမှု ({{stays}} ခု)",
+      "multiBooking": "အခန်းစုံ ကြိုတင်မှာယူမှု ({{stays, myDigits}} ခု)",
       "secondStay": "ဒုတိယအခန်း",
       "rooms": "အခန်းအရေအတွက်",
-      "roomsValue": "အခန်း {{rooms}} ခန်း"
+      "roomsValue": "အခန်း {{rooms, myDigits}} ခန်း"
     },
     "feedback": {
       "title": "သင့်နောက်ဆုံးတည်းခိုမှု ဘယ်လိုရှိခဲ့ပါသလဲ",
-      "desc": "သင့်ရိုးသားသောအမြင်ကို မျှဝေပြီး နောက်ခရီးစဉ်အတွက် သစ္စာရှင်အမှတ် 70 ရယူပါ။",
+      "desc": "သင့်ရိုးသားသောအမြင်ကို မျှဝေပြီး နောက်ခရီးစဉ်အတွက် သစ္စာရှင်အမှတ် ၇၀ ရယူပါ။",
       "action": "ယခုသုံးသပ်ရန်",
-      "noStay": "No completed stay to review yet"
+      "noStay": "သုံးသပ်ချက်ရေးရန် ပြီးဆုံးထားသော တည်းခိုမှု မရှိသေးပါ။"
     },
     "savedHotels": {
       "emptyPageTitle": "သိမ်းထားသော ဟိုတယ်များ",
@@ -237,7 +237,7 @@
       "freeDelivery": "အခမဲ့ပို့ဆောင်ခြင်း",
       "goldenMandalay": {
         "name": "The Golden Mandalay",
-        "discount": "15% လျှော့"
+        "discount": "၁၅% လျှော့"
       },
       "shweFlower": {
         "name": "Shwe Flower"
@@ -451,16 +451,16 @@
       "bus": "ဘတ်စ်ကား",
       "food": "အစားအစာ",
       "cars": "ကားများ",
-      "package": "ခရီးစဉ်အစုံ",
+      "package": "ကားနှင့် ဟိုတယ်",
       "tours": "ခရီးစဉ်များ",
       "flights": "လေယာဉ်",
       "parks": "ပန်းခြံများ",
       "support": "အကူအညီ"
     },
     "promo": {
-      "badge": "အသုံးပြုသူသစ် အထူးကမ်းလှမ်းချက်",
+      "badge": "အသုံးပြုသူအသစ်များ အထူးအစီအစဉ်",
       "category": "ဟိုတယ်များ",
-      "title": "20% လျှော့"
+      "title": "၂၀% လျှော့ဈေး"
     },
     "member": {
       "title": "အဖွဲ့ဝင်များ ပိုမိုချွေတာနိုင်သည်",
@@ -471,7 +471,7 @@
       "title": "လူကြိုက်များသောခရီးစဉ်များ",
       "bagan": {
         "name": "ပုဂံ",
-        "desc": "ရှေးဟောင်းဘုရား 2,200+",
+        "desc": "ရှေးဟောင်းဘုရား ၂,၂၀၀+",
         "category": "သမိုင်းဝင်အံ့ဖွယ်များ"
       },
       "inleLake": {
@@ -488,11 +488,11 @@
     "specialDeals": {
       "title": "အထူးအရောင်းများ",
       "badge": "အထူးကမ်းလှမ်းချက်",
-      "headline": "ပုဂံလေ့လာရန် - 20% လျှော့"
+      "headline": "ပုဂံလေ့လာရန် - ၂၀% လျှော့"
     },
     "stays": {
       "title": "ဟိုတယ်အထူးကမ်းလှမ်းချက်",
-      "preferred": "အကြိုက်ဆုံး",
+      "preferred": "ဦးစားပေးရွေးချယ်မှု",
       "perNight": "/ တစ်ည"
     },
     "dining": {
@@ -522,9 +522,9 @@
       "title": "မြန်မာကို လေ့လာပါ",
       "pagodaTips": {
         "category": "ယဉ်ကျေးမှုလမ်းညွှန်",
-        "title": "မြန်မာ့ဘုရားများသို့ သွားရောက်ရာတွင် လေးစားမှုပြသရန် အချက် 10 ချက်",
+        "title": "မြန်မာ့ဘုရားများသို့ သွားရောက်ရာတွင် လေးစားမှုပြသရန် အချက် ၁၀ ချက်",
         "excerpt": "ဝတ်စားဆင်ယင်မှုမှသည် ရိုးရာနှုတ်ဆက်ခြင်းအထိ ဒေသခံယဉ်ကျေးမှုအခြေခံများကို လေ့လာပြီး သင့်ခရီးစဉ်ကို အကောင်းဆုံးဖြစ်စေပါ။",
-        "meta": "သီရိကျော် • 5 မိနစ်ဖတ်ရန်"
+        "meta": "သီရိကျော် • ၅ မိနစ်ဖတ်ရန်"
       }
     }
   },
@@ -1820,90 +1820,90 @@
   },
   "hotels": {
     "longStay": {
-      "maxNights": "{{nights}} ညထက် မပိုသော တည်းခိုရက်ကို ရွေးပါ။",
+      "maxNights": "{{nights, myDigits}} ညထက် မပိုသော တည်းခိုရက်ကို ရွေးပါ။",
       "title": "ရက်ရှည်တည်းခို အထူးအစီအစဉ်",
-      "offer": "ရက်ရှည်တည်းခို · {{percent}}% လျှော့စျေး",
-      "saved": "{{nights}} ညအတွက် {{amount}} သက်သာသည်"
+      "offer": "ရက်ရှည်တည်းခို · {{percent, myDigits}}% လျှော့စျေး",
+      "saved": "{{nights, myDigits}} ညအတွက် {{amount}} သက်သာသည်"
     },
-    "title": "ဟိုတယ်နှင့် တည်းခိုခန်း",
+    "title": "ဟိုတယ်နှင့် လုံးချင်း",
     "searchPlaceholder": "ရှာဖွေရန်",
-    "checkIn": "ဝင်ရောက်ရက်",
-    "checkOut": "ထွက်ခွာရက်",
-    "guests": "ဧည့်သည်များ",
-    "guestsValue": "လူကြီး {{adults}} ဦး၊ အခန်း {{rooms}} ခန်း",
+    "checkIn": "စတည်းမည့် နေ့",
+    "checkOut": "ထွက်မည့် နေ့",
+    "guests": "တည်းခိုမည့်သူ",
+    "guestsValue": "လူကြီး {{adults, myDigits}} ယောက်၊ အခန်း {{rooms, myDigits}} ခန်း",
     "myanmarCitizen": "မြန်မာနိုင်ငံသား",
     "citizenTip": "မြန်မာနိုင်ငံသားများသည် ပြည်တွင်းနေထိုင်သူနှုန်းထားကို ရရှိနိုင်ပါသည်။ check-in ဝင်ရာတွင် မှတ်ပုံတင်ကတ် ပြသပေးပါ။",
     "howToBook": "ဘယ်လိုကြိုတင်မှာယူရမလဲ",
-    "search": "ရှာဖွေရန်",
-    "stayLonger": "ကြာကြာနေ၊ ပိုသက်သာ",
+    "search": "ရှာဖွေမည်",
+    "stayLonger": "ပိုကြာကြာနေ၊ ပိုမိုသက်သာ",
     "guide": {
-      "skip": "သင်ခန်းစာ ကျော်ရန်",
+      "skip": "အသုံးပြုပုံလမ်းညွှန်ကို ကျော်မည်",
       "previous": "နောက်သို့",
-      "next": "ဆက်လက်ရန်",
+      "next": "ရှေ့သို့",
       "done": "ပြီးပါပြီ",
       "steps": {
         "s1": {
-          "title": "01. ဘယ်ကိုသွားမှာလဲ?",
-          "desc": "ရရှိနိုင်သော ဟိုတယ်များကို ကြည့်ရန် ခရီးစဉ်နေရာကို ထည့်ပါ။"
+          "title": "၀၁။ ဘယ်ကိုသွားမလို့လဲ။",
+          "desc": "သွားရောက်မည့်နေရာကို ထည့်သွင်း၍ ရရှိနိုင်သော ဟိုတယ်များကို ရှာဖွေပါ။"
         },
         "s2": {
-          "title": "02. ဘယ်အချိန်တည်းခိုမှာလဲ?",
-          "desc": "ဝင်ရောက်ရက်နှင့် ထွက်ခွာရက်ကို ရွေးပါ။"
+          "title": "၀၂။ ဘယ်အချိန် တည်းခိုမလဲ။",
+          "desc": "စတည်းမည့် ရက်နှင့် ထွက်မည့် ရက်များကို ရွေးချယ်ပါ။"
         },
         "s3": {
-          "title": "03. ဘယ်သူတွေ တည်းခိုမှာလဲ?",
-          "desc": "ဧည့်သည်နှင့် အခန်းအရေအတွက်ကို ရွေးပါ။ မြန်မာနိုင်ငံသားဖြစ်ပါက အမှန်ခြစ်ထားပါ။"
+          "title": "၀၃။ ဘယ်သူတည်းမှာလဲ။",
+          "desc": "ဧည့်သည်များနှင့် အခန်းများကို ရွေးချယ်ပါ။ သက်ဆိုင်ပါက 'မြန်မာနိုင်ငံသား' ကို ဆက်လက်ရွေးချယ်ထားပါ။"
         },
         "s4": {
-          "title": "04. ဟိုတယ်ရွေးပါ",
-          "desc": "တည်နေရာ၊ အဆင့်သတ်မှတ်ချက်၊ ဈေးနှုန်းနှင့် ကမ်းလှမ်းချက်များဖြင့် ဟိုတယ်များကို နှိုင်းယှဉ်ပါ။"
+          "title": "၀၄။ သင့်ဟိုတယ်ကို ရွေးချယ်ပါ။",
+          "desc": "ဟိုတယ်များကို တည်နေရာ၊ အဆင့်သတ်မှတ်ချက်၊ ဈေးနှုန်းနှင့် ပရိုမိုးရှင်းများအလိုက် နှိုင်းယှဉ်ပါ။"
         },
         "s5": {
-          "title": "05. အခန်းရွေးပါ",
-          "desc": "မမှာယူမီ အခန်းအသေးစိတ်၊ ဈေးနှုန်းနှင့် ပယ်ဖျက်မှုမူဝါဒကို စစ်ဆေးပါ။"
+          "title": "၀၅။ သင့်အခန်းကို ရွေးချယ်ပါ",
+          "desc": "ဘွတ်ကင်မတင်မီ အခန်းအသေးစိတ်၊ ဈေးနှုန်းနှင့် ပယ်ဖျက်ခြင်းဆိုင်ရာစည်းမျဉ်းများကို စစ်ဆေးပါ။"
         },
         "s6": {
-          "title": "06. အချက်အလက်ဖြည့်ပါ",
-          "desc": "မှာယူမှုပြီးမြောက်ရန် လိုအပ်သောအချက်အလက်များကို ဖြည့်ပါ။"
+          "title": "၀၆။ အချက်အလက် ထည့်ပါ။",
+          "desc": "သင့်ဘွတ်ကင်ကို အပြီးသတ်ရန် လိုအပ်သော အချက်အလက်များ ထည့်သွင်းပါ။"
         },
         "s7": {
-          "title": "07. မှာယူမှုပြီးမြောက်ပါ",
-          "desc": "ငွေပေးချေမှုနည်းလမ်းကို ရွေးပြီး ငွေပေးချေမှုကို ပြီးမြောက်အောင်လုပ်ပါ။"
+          "title": "၀၇။ ဘွတ်ကင်ကို အပြီးသတ်ပါ",
+          "desc": "ငွေပေးချေမှုနည်းလမ်းကို ရွေးချယ်ပြီး ငွေပေးချေမှုကို အပြီးသတ်ပါ။"
         }
       }
     },
-    "nights": "{{nights}} ည",
+    "nights": "{{nights, myDigits}} ည",
     "adTitle": "သင့်ကြော်ငြာနေရာ",
     "adSize": "320*180",
     "datePicker": {
       "title": "ရက်စွဲရွေးရန်",
       "totalDuration": "စုစုပေါင်းကြာချိန်",
       "exactDates": "အတိအကျရက်စွဲ",
-      "flexDay": "±1 ရက်",
-      "flexDays": "±{{days}} ရက်",
+      "flexDay": "±၁ ရက်",
+      "flexDays": "±{{days, myDigits}} ရက်",
       "confirm": "အတည်ပြုရန်",
       "holidays": {
         "nationalDay": "အမျိုးသားနေ့"
       }
     },
     "results": {
-      "found": "အိမ်ရာ {{total}} ခု တွေ့ရှိသည်",
-      "taxNote": "ဈေးနှုန်းများတွင် အခွန်နှင့် အခကြေးငွေ ပါဝင်သည်",
+      "found": "ရွေးစရာ {{total, myDigits}} ခု တွေ့ရှိ",
+      "taxNote": "စျေးနှုန်းတွင် အခွန်အခများ ပါဝင်ပြီး",
       "viewMap": "မြေပုံကြည့်ရန်",
-      "sortBy": "အစဉ်လိုက်စီရန်",
+      "sortBy": "စီရန်",
       "empty": "အိမ်ရာ မတွေ့ပါ",
       "favoriteFailed": "အနှစ်သက်ဆုံးစာရင်းကို မွမ်းမံ၍မရပါ",
-      "rating": "အဆင့်သတ်မှတ်ချက်: {{score}}",
-      "reviews": "(သုံးသပ်ချက် {{reviews}} ခု)",
+      "rating": "အဆင့်သတ်မှတ်ချက်: {{score, myDigits}}",
+      "reviews": "(သုံးသပ်ချက် {{reviews, myDigits}} ခု)",
       "excellent": "အလွန်ကောင်း",
-      "highDemand": "လိုအပ်ချက်မြင့်",
-      "citizenOff": "နိုင်ငံသားများအတွက် {{percent}}% လျှော့",
+      "highDemand": "လူကြိုက်များ",
+      "citizenOff": "နိုင်ငံသားများအတွက် {{percent, myDigits}}% လျှော့",
       "bestSeller": "အရောင်းရဆုံး",
       "chips": {
-        "rating4": "Rating 8+",
-        "freeCancellation": "အခမဲ့ပယ်ဖျက်",
-        "breakfast": "မနက်စာ",
-        "freeWifi": "အခမဲ့ Wifi"
+        "rating4": "အဆင့် ၈ နှင့်အထက်",
+        "freeCancellation": "အခမဲ့ ပယ်ဖျက်နိုင်သည်",
+        "breakfast": "နံနက်စာ ပါဝင်သည်",
+        "freeWifi": "အခမဲ့ ဝိုင်ဖိုင်"
       },
       "sort": {
         "recommended": "mTrip အကြံပြုချက်",
@@ -1914,10 +1914,10 @@
         "rating": "ဧည့်သည်အဆင့် အမြင့်ဆုံး"
       },
       "demo": {
-        "longStayOff": "7 ညအတွက် 5% လျှော့",
+        "longStayOff": "၇ ညအတွက် ၅% လျှော့",
         "heritageBagan": {
-          "name": "The Heritage Bagan Hotel",
-          "address": "ညောင်ဦး၊ ပုဂံဟောင်း"
+          "name": "The Heritage Bagan ဟိုတယ်",
+          "address": "ညောင်ဦး၊ ပုဂံမြို့ဟောင်း"
         },
         "aureumPalace": {
           "name": "Aureum Palace Resort",
@@ -1932,7 +1932,7 @@
           "address": "ပုဂံသစ်"
         }
       },
-      "availableDates": "Available {{from}} – {{to}}"
+      "availableDates": "{{from}} မှ {{to}} အထိ ရနိုင်သည်"
     },
     "detail": {
       "tabs": {
@@ -1990,24 +1990,24 @@
           "sqm": "စတုရန်းမီတာ"
         },
         "names": {
-          "standard": "ရိုးရိုးအခန်း",
+          "standard": "ပုံမှန်အခန်း",
           "deluxe": "Deluxe အခန်း",
           "family": "မိသားစုအခန်းဆွဲ"
         },
-        "left": "{{rooms}} ခန်းကျန်",
+        "left": "{{rooms, myDigits}} ခန်းသာ ကျန်ရှိ",
         "seeDetails": "အသေးစိတ်ကြည့်ရန်",
-        "guests": "ဧည့်သည် {{guests}} ဦး",
+        "guests": "ဧည့်သည် {{guests, myDigits}} ဦး",
         "beds": {
           "queen": "Queen",
           "king": "King"
         },
-        "bedsMultiple": "{{beds}} {{bed}}",
-        "area": "{{area}} {{unit}}",
+        "bedsMultiple": "{{beds, myDigits}} {{bed}}",
+        "area": "{{area, myDigits}} {{unit}}",
         "facilities": {
-          "wifi": "အမြန်နှုန်းမြင့် Wifi",
-          "parking": "ကားရပ်နားရန်",
-          "pool": "အတွင်းရေကူးကန်",
-          "breakfast": "မနက်စာကောင်း"
+          "wifi": "မြန်နှုန်းမြင့် ဝိုင်ဖိုင်",
+          "parking": "ကားပါကင်",
+          "pool": "အိမ်တွင်းရေကူးကန်",
+          "breakfast": "အထူး နံနက်စာ"
         },
         "averageNight": "တစ်ည ပျမ်းမျှ",
         "estimate": "ခန့်မှန်း {{amount}}",
@@ -2194,34 +2194,34 @@
       "popular": "လူကြိုက်များသောစစ်ထုတ်မှုများ",
       "propertyTypes": "အိမ်ရာအမျိုးအစားများ",
       "showMore": "နောက်ထပ်ပြရန်",
-      "showResults": "ရလဒ်များပြရန် ({{total}})",
+      "showResults": "ရလဒ်များပြရန် ({{total, myDigits}})",
       "options": {
-        "breakfast": "မနက်စာပါဝင်သည်",
+        "breakfast": "နံနက်စာ ပါဝင်သည်",
         "hotel": "ဟိုတယ်",
-        "rating9": "အဆင့် 9 +",
-        "freeCancellation": "အခမဲ့ပယ်ဖျက်",
-        "wifi": "Wifi ပါဝင်သည်",
+        "rating9": "အဆင့်သတ်မှတ်ချက် ၉ နှင့်အထက်",
+        "freeCancellation": "အခမဲ့ ပယ်ဖျက်နိုင်သည်",
+        "wifi": "ဝိုင်ဖိုင် ပါဝင်သည်",
         "gym": "အားကစားခန်းမ",
-        "bedrooms2": "အိပ်ခန်း 2 ခန်း",
-        "bedrooms3": "အိပ်ခန်း 3 ခန်း",
+        "bedrooms2": "အိပ်ခန်း ၂ ခန်း",
+        "bedrooms3": "အိပ်ခန်း ၃ ခန်း",
         "pool": "ရေကူးကန်",
         "homesApts": "အိမ်နှင့်တိုက်ခန်း",
         "hostels": "ဟော်စတယ်",
         "hourly": "နာရီအလိုက်အခန်း",
-        "payAtHotel": "Pay at Hotel"
+        "payAtHotel": "ဟိုတယ်တွင် ပေးချေရန်"
       },
-      "starRating": "Star Rating",
-      "reviewScore": "Guest Review Score",
-      "scoreAtLeast": "Rating {{score}}+",
-      "starsLabel": "{{stars}} stars",
-      "amenities": "Amenities & Facilities",
-      "bedType": "Bed Type",
-      "roomFeatures": "Room Features & View",
-      "location": "Location",
-      "bedrooms": "Bedrooms",
-      "bedroomsN": "{{bedrooms}} bedroom(s)",
-      "bedroomsPlus": "{{bedrooms}}+ bedrooms",
-      "payment": "Payment"
+      "starRating": "ဟိုတယ် ကြယ်အဆင့်",
+      "reviewScore": "ဧည့်သည်များ၏ အဆင့်သတ်မှတ်ချက်",
+      "scoreAtLeast": "အဆင့် {{score, myDigits}} နှင့်အထက်",
+      "starsLabel": "ကြယ် {{stars, myDigits}} ပွင့်",
+      "amenities": "ဝန်ဆောင်မှုနှင့် အဆောက်အအုံများ",
+      "bedType": "အိပ်ရာအမျိုးအစား",
+      "roomFeatures": "အခန်းတွင်း အသုံးအဆောင်များနှင့် မြင်ကွင်း",
+      "location": "တည်နေရာ",
+      "bedrooms": "အိပ်ခန်းများ",
+      "bedroomsN": "အိပ်ခန်း {{bedrooms, myDigits}} ခန်း",
+      "bedroomsPlus": "အိပ်ခန်း {{bedrooms, myDigits}} ခန်းနှင့်အထက်",
+      "payment": "ငွေပေးချေမှု"
     },
     "booking": {
       "steps": {
@@ -2307,15 +2307,15 @@
         "leadGuest": "ပင်မ ဧည့်သည်",
         "select": "ရွေးရန်",
         "firstName": "အမည်",
-        "firstNamePlaceholder": "ဥပမာ John",
-        "lastName": "မျိုးနွယ်အမည်",
-        "lastNamePlaceholder": "ဥပမာ Doe",
+        "firstNamePlaceholder": "ဥပမာ - John",
+        "lastName": "မျိုးရိုးအမည်",
+        "lastNamePlaceholder": "ဥပမာ - Doe",
         "phone": "ဖုန်းနံပါတ်",
         "phonePlaceholder": "9 123 4567",
-        "email": "အီးမေးလ် လိပ်စာ",
+        "email": "အီးမေးလ်လိပ်စာ",
         "emailPlaceholder": "john.doe@example.com",
-        "emailNote": "ဘွတ်ကင် အတည်ပြုချက်ကို ဤအီးမေးလ်သို့ ပေးပို့ပါမည်။",
-        "saveInfo": "အချက်အလက် သိမ်းရန်",
+        "emailNote": "ဘွတ်ကင်အတည်ပြုချက်ကို ဤအီးမေးလ်သို့ ပေးပို့ပါမည်။",
+        "saveInfo": "အချက်အလက် သိမ်းမည်",
         "additional": "ထပ်ဆောင်း ဧည့်သည်များ",
         "additionalHint": "ရွေးချယ်နိုင်သည် - ခရီးသွား {{guests}} ဦး ထပ်ထည့်ပါ",
         "secureTitle": "လုံခြုံသော ဘွတ်ကင်",
@@ -2392,19 +2392,19 @@
         "methods": {
           "mmqr": {
             "title": "MMQR Pay",
-            "desc": "စကင်ဖတ်၍ ချက်ချင်း ပေးချေရန်"
+            "desc": "Scan ဖတ်ပြီး ယခုပေးချေပါ"
           },
           "kbzpay": {
             "title": "KBZPay",
-            "desc": "မိုဘိုင်း ပိုက်ဆံအိတ်"
+            "desc": "မိုဘိုင်း Wallet"
           },
           "wavepay": {
             "title": "Wave Pay",
             "desc": "မိုဘိုင်း ပိုက်ဆံအိတ်"
           },
           "wallet": {
-            "title": "mTrip ပိုက်ဆံအိတ်ဖြင့် ပေးချေရန်",
-            "desc": "ကျန်ငွေ - {{amount}}"
+            "title": "mTrip Wallet ဖြင့် ပေးချေမည်",
+            "desc": "လက်ကျန်: {{amount}}"
           },
           "hotel": {
             "title": "ဟိုတယ်တွင် ပေးချေရန်",
@@ -2599,19 +2599,19 @@
       "replyFrom": "ဟိုတယ်မှ ပြန်ကြားချက်"
     },
     "lite": {
-      "title": "ဟိုတယ်နှင့် တည်းခိုခန်း",
+      "title": "ဟိုတယ်နှင့် လုံးချင်း",
       "howToBook": "ဘယ်လိုမှာမလဲ",
       "searchHint": "ရှာဖွေရန်",
-      "searchFocusHint": "မြို့၊ နေရာ",
+      "searchFocusHint": "တည်နေရာ သို့မဟုတ် ဟိုတယ်အမည်",
       "nearby": "အနီးအနား",
-      "searchOnMap": "မြေပုံပေါ်တွင် ရှာရန်",
-      "recentSearch": "မကြာသေးမီက ရှာဖွေမှု",
-      "checkIn": "ဝင်ရောက်ရက်",
-      "checkOut": "ထွက်ခွာရက်",
+      "searchOnMap": "မြေပုံတွင် ရှာဖွေပါ",
+      "recentSearch": "မကြာသေးမီက ရှာဖွေမှုများ",
+      "checkIn": "စတည်းမည့် နေ့",
+      "checkOut": "ထွက်မည့် နေ့",
       "pickDate": "ရွေးရန်",
-      "guests": "ဧည့်သည်",
-      "guestSummary": "လူကြီး {{adults}} ဦး၊ အခန်း {{rooms}} ခန်း",
-      "search": "ရှာဖွေရန်",
+      "guests": "တည်းခိုမည့်သူ",
+      "guestSummary": "လူကြီး {{adults, myDigits}} ယောက်၊ အခန်း {{rooms, myDigits}} ခန်း",
+      "search": "ရှာဖွေမည်",
       "chooseHotel": "ဟိုတယ် ရွေးပါ",
       "choose": "ရွေးရန်",
       "perNight": "/ တစ်ည",
@@ -2620,11 +2620,11 @@
         "title": "အခန်းနှင့် ဧည့်သည် ပြင်ရန်",
         "reset": "ပြန်လည်သတ်မှတ်",
         "room": "အခန်း",
-        "roomHint": "လူကြီး 2 ဦးနှင့် ကလေး 1 ဦး ခွင့်ပြု",
+        "roomHint": "လူကြီး ၂ ဦးနှင့် ကလေး ၁ ဦး ခွင့်ပြု",
         "adults": "လူကြီး",
-        "adultsHint": "အသက် 13 နှစ်နှင့်အထက်",
+        "adultsHint": "အသက် ၁၃ နှစ်နှင့်အထက်",
         "children": "ကလေး",
-        "childrenHint": "အသက် 2 - 12 နှစ်",
+        "childrenHint": "အသက် ၂ - ၁၂ နှစ်",
         "save": "သိမ်းရန်"
       },
       "detailTitle": "ဟိုတယ် အသေးစိတ်",
@@ -2714,15 +2714,15 @@
       "desc": "ပြထားသော ကြိုတင်ငွေကို ယခုပေးချေပြီး ကျန်ငွေကို ဟိုတယ်တွင် ပေးချေပါ။ ငွေရှင်းချိန်တွင် အသေးစိတ်စစ်ဆေးပါ။"
     },
     "reviewLabel": {
-      "exceptional": "Exceptional",
-      "excellent": "Excellent",
-      "veryGood": "Very Good",
-      "good": "Good",
-      "average": "Average",
-      "belowAverage": "Below Average",
-      "poor": "Poor",
-      "veryPoor": "Very Poor",
-      "terrible": "Terrible"
+      "exceptional": "ထူးချွန်",
+      "excellent": "အလွန်ကောင်း",
+      "veryGood": "အတော်ကောင်း",
+      "good": "ကောင်း",
+      "average": "အသင့်အတင့်",
+      "belowAverage": "ပျမ်းမျှအောက်",
+      "poor": "ညံ့",
+      "veryPoor": "အလွန်ညံ့",
+      "terrible": "အလွန်ဆိုး"
     }
   }
 }

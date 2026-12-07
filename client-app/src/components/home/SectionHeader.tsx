@@ -3,7 +3,8 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import { text } from '@/config/typography';
@@ -17,10 +18,10 @@ interface Props {
 }
 
 export default function SectionHeader({ title, onSeeAll, seeAllLabel }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <View style={styles.row}>
-      <Text style={text.h2} numberOfLines={1}>
+      <Text style={[text.h2, styles.title]} numberOfLines={i18n.language === 'my-MM' ? undefined : 1}>
         {title}
       </Text>
       {onSeeAll ? (
@@ -33,6 +34,7 @@ export default function SectionHeader({ title, onSeeAll, seeAllLabel }: Props) {
 }
 
 const styles = StyleSheet.create({
+  title: { flexShrink: 1, marginRight: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

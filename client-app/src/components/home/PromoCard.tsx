@@ -9,7 +9,8 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path } from 'react-native-svg';
 
@@ -50,7 +51,7 @@ export default function PromoCard({ onPress }: { onPress: () => void }) {
 
 const styles = StyleSheet.create({
   card: {
-    height: 180,
+    minHeight: 180,
     justifyContent: 'center',
     borderRadius: radius.card,
     backgroundColor: colors.deepBlue,

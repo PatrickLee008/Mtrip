@@ -4,7 +4,8 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import HomeIcon from '@/components/home/HomeIcon';
@@ -39,7 +40,7 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
-  title: { marginLeft: 12 },
+  title: { marginLeft: 12, flexShrink: 1 },
   /* 设计稿 884:1700 按钮靠右 */
   btn: {
     alignSelf: 'flex-end',

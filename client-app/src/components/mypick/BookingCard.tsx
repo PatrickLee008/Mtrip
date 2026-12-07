@@ -25,7 +25,8 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import CoverImage from '@/components/home/CoverImage';
@@ -100,7 +101,7 @@ export default function BookingCard({
   onPressDetail,
   onPressMap,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const stay = variant === 'stay';
   /* stay 版封面内嵌在 p25 的卡里,可用宽要再减两侧 padding */
   const coverWidth = width - 2 - (stay ? 50 : 0);
@@ -183,7 +184,7 @@ export default function BookingCard({
             <HomeIcon name="calendar" size={16} color={colors.primary} />
             <View style={styles.metaText}>
               <Text style={styles.metaLabel}>{t('myPick.booking.dates')}</Text>
-              <Text style={styles.metaValue} numberOfLines={1}>
+              <Text style={styles.metaValue} numberOfLines={i18n.language === 'my-MM' ? undefined : 1}>
                 {dates}
               </Text>
             </View>
@@ -194,7 +195,7 @@ export default function BookingCard({
               <Text style={styles.metaLabel}>
                 {travelersLabel ?? t('myPick.booking.travelers')}
               </Text>
-              <Text style={styles.metaValue} numberOfLines={1}>
+              <Text style={styles.metaValue} numberOfLines={i18n.language === 'my-MM' ? undefined : 1}>
                 {travelers}
               </Text>
             </View>

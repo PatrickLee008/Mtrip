@@ -7,7 +7,8 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 
 import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -51,14 +52,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 52,
+    minHeight: 52,
     padding: 8,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
   },
   item: {
     flex: 1,
-    height: 36,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,

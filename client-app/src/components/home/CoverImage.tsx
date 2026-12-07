@@ -12,13 +12,13 @@ import React from 'react';
 import {
   Image,
   StyleSheet,
-  Text,
   View,
   type ImageSourcePropType,
   type ImageStyle,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { colors } from '@/config/theme';

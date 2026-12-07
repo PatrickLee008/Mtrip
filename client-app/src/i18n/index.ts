@@ -6,6 +6,7 @@
  */
 
 import i18n from 'i18next';
+import { myanmarDigits } from '@/utils/format';
 import { initReactI18next } from 'react-i18next';
 
 import enUS from '../../assets/i18n/en-US.json';
@@ -23,7 +24,10 @@ export function initI18n(lang: Lang): void {
     },
     lng: lang,
     fallbackLng: 'en-US',
-    interpolation: { escapeValue: false },
+    interpolation: {
+      escapeValue: false,
+      format: (value, format) => format === 'myDigits' ? myanmarDigits(value) : String(value),
+    },
     compatibilityJSON: 'v3',
   });
 }

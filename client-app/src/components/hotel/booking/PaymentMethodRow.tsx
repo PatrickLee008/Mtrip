@@ -11,7 +11,8 @@
  */
 
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 
 import HomeIcon from '@/components/home/HomeIcon';
 import { PAY_TILE_BG, TINT_DEEP, bookingShared } from '@/components/hotel/booking/bookingShared';

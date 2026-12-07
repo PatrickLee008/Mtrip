@@ -8,7 +8,8 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { fetchNotifyUnread } from '@/api/notify';

@@ -26,6 +26,7 @@
  *   - 设计稿的 ±3Day/±7Day 少了复数,这里统一按 1 天/多天两个文案键。
  */
 
+import { formatCalendarDate, myanmarDigits } from '@/utils/format';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -34,10 +35,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import HomeIcon from '@/components/home/HomeIcon';
@@ -181,7 +182,7 @@ export default function DatePickerSheet({
   const weekdays = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) =>
-        addDays(MONDAY_ANCHOR, i).toLocaleDateString(i18n.language, { weekday: 'narrow' }),
+        formatCalendarDate(addDays(MONDAY_ANCHOR, i), i18n.language, { weekday: 'narrow' }),
       ),
     [i18n.language],
   );
@@ -206,7 +207,7 @@ export default function DatePickerSheet({
       const date = new Date(y, m, d);
       const name = HOLIDAYS[dateKey(date).slice(5)];
       if (!name) continue;
-      const md = date.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+      const md = formatCalendarDate(date, i18n.language, { month: 'short', day: 'numeric' });
       list.push({ key: dateKey(date), label: `${md} ${t(`hotels.datePicker.holidays.${name}`)}` });
     }
     return list;
@@ -232,7 +233,7 @@ export default function DatePickerSheet({
 
   const formatField = (key: string) =>
     key
-      ? parseKey(key).toLocaleDateString(i18n.language, {
+      ? formatCalendarDate(parseKey(key), i18n.language, {
           weekday: 'short',
           month: 'short',
           day: 'numeric',
@@ -276,7 +277,7 @@ export default function DatePickerSheet({
             (isStart || isEnd) && styles.cellTextEdge,
           ]}
         >
-          {date.getDate()}
+          {i18n.language === 'my-MM' ? myanmarDigits(date.getDate()) : date.getDate()}
         </Text>
       </Pressable>
     );
@@ -361,7 +362,7 @@ export default function DatePickerSheet({
                   <HomeIcon name="caretLeftSlim" size={12} color={colors.heading} />
                 </Pressable>
                 <Text style={styles.monthLabel}>
-                  {cursor.toLocaleDateString(i18n.language, { month: 'long', year: 'numeric' })}
+                  {formatCalendarDate(cursor, i18n.language, { month: 'long', year: 'numeric' })}
                 </Text>
                 <Pressable
                   style={({ pressed }) => [styles.monthNav, styles.flip, pressed && styles.pressed]}
@@ -480,7 +481,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    height: 60,
+    minHeight: 60,
     padding: 12,
     borderRadius: radius.lg,
     backgroundColor: colors.tintBg,

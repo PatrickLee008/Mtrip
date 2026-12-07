@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -7,16 +8,16 @@ import type { LongStayQuote } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 
 export default function LongStayPrice({ quote }: { quote: LongStayQuote }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <View style={styles.panel}>
       <Text style={styles.label}>{t('hotels.longStay.offer', { percent: quote.rate })}</Text>
       <View style={styles.amounts}>
-        <Text style={styles.original}>{formatMoney(quote.original, quote.currency)}</Text>
-        <Text style={styles.price}>{formatMoney(quote.total, quote.currency)}</Text>
+        <Text style={styles.original}>{formatMoney(quote.original, quote.currency, i18n.language)}</Text>
+        <Text style={styles.price}>{formatMoney(quote.total, quote.currency, i18n.language)}</Text>
       </View>
       <Text style={styles.label}>{t('hotels.longStay.saved', {
-        amount: formatMoney(quote.discount, quote.currency), nights: quote.nights,
+        amount: formatMoney(quote.discount, quote.currency, i18n.language), nights: quote.nights,
       })}</Text>
     </View>
   );

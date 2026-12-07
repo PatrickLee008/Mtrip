@@ -21,7 +21,8 @@
  */
 
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';

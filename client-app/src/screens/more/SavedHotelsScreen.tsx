@@ -1,11 +1,12 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image, PanResponder, Pressable, Text, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { fetchFavoriteList, removeFavorite } from '@/api/user';
 import HotelResultCard from '@/components/hotel/HotelResultCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import TabBarIcon from '@/components/common/TabBarIcon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import HomeIcon from '@/components/home/HomeIcon';
