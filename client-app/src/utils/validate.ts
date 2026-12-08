@@ -31,11 +31,11 @@ export function isEmail(value: string): boolean {
 }
 
 /**
- * 设密码(注册 / 重置 / 修改):6-32 位,至少 1 个大写字母和 1 个数字
+ * 设密码(注册 / 重置 / 修改):8-32 位,至少 1 个大写字母和 1 个数字
  * (与 user-service UserAuthService::PASSWORD_PATTERN 同步,改一处须同改)
  */
 export function isPassword(value: string): boolean {
-  return /^(?=.*[A-Z])(?=.*\d).{6,32}$/s.test(value);
+  return /^(?=.*[A-Z])(?=.*\d)\S{8,32}$/u.test(value);
 }
 
 /** 登录只校验长度:规则收紧前注册的老密码可能不含大写/数字,不能挡在登录页 */

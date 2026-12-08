@@ -46,7 +46,7 @@ import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
-import { digitsOnly, isMobile, isPassword } from '@/utils/validate';
+import { digitsOnly, isPassword } from '@/utils/validate';
 import { getReferralDestination } from '@/utils/referralInvitation';
 
 /** 设计稿固定展示 +95(缅甸),区号选择未实现 */
@@ -73,8 +73,9 @@ export default function RegisterScreen() {
   const [sending, setSending] = useState(false);
 
   /* 设计稿的 CTA 是 50% 透明的禁用态,对应必填项没填完或未勾选条款 */
+  const validMobile = /^[1-9]\d{8,14}$/.test(mobile);
   const canSubmit =
-    mobile.trim().length > 0 &&
+    validMobile &&
     realName.trim().length > 0 &&
     password.length > 0 &&
     confirm.length > 0 &&
@@ -84,7 +85,7 @@ export default function RegisterScreen() {
   const comingSoon = () => showToast(t('home.comingSoon'));
 
   const submit = async () => {
-    if (!isMobile(mobile)) {
+    if (!validMobile) {
       showToast(t('user.invalidMobile'));
       return;
     }
@@ -193,7 +194,7 @@ export default function RegisterScreen() {
               onChangeText={setRealName}
               placeholder={t('user.namePlaceholder')}
               placeholderTextColor={colors.textSoft}
-              maxLength={50}
+              maxLength={20}
               autoCapitalize="words"
               autoCorrect={false}
             />
@@ -213,7 +214,7 @@ export default function RegisterScreen() {
               autoCapitalize="none"
             />
             <Pressable onPress={() => setSecurePwd((v) => !v)} hitSlop={10}>
-              <HomeIcon name="eyeOff" size={16} color={colors.body} />
+              <HomeIcon name={securePwd ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
             </Pressable>
           </View>
 
@@ -230,7 +231,7 @@ export default function RegisterScreen() {
               autoCapitalize="none"
             />
             <Pressable onPress={() => setSecureConfirm((v) => !v)} hitSlop={10}>
-              <HomeIcon name="eyeOff" size={16} color={colors.body} />
+              <HomeIcon name={secureConfirm ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
             </Pressable>
           </View>
         </View>

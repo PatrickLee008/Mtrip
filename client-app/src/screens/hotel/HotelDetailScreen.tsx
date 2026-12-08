@@ -40,6 +40,7 @@ import { fetchHotelDetail } from '@/api/goods';
 import { TEMP_HOTEL_GALLERY } from '@/assets/tempImages';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
+import PublishedHotelInfo from '@/components/hotel/PublishedHotelInfo';
 import HotelAmenitiesTab from '@/components/hotel/HotelAmenitiesTab';
 import LongStayPrice from '@/components/hotel/LongStayPrice';
 import SaveHotelButton from '@/components/hotel/SaveHotelButton';
@@ -275,6 +276,9 @@ export default function HotelDetailScreen() {
   const reviewTotal = typeof reviewCount === 'number' ? reviewCount : DETAIL_REVIEW_SUMMARY.total;
 
   const renderTab = () => {
+    if (detail && (tab === 'overview' || tab === 'nearby' || tab === 'policies')) {
+      return <PublishedHotelInfo detail={detail} section={tab} />;
+    }
     switch (tab) {
       case 'rooms':
         return (
@@ -299,7 +303,7 @@ export default function HotelDetailScreen() {
           />
         );
       case 'amenities':
-        return <HotelAmenitiesTab tiers={detail?.longStayTiers} activeRate={detail?.longStay?.rate} />;
+        return <HotelAmenitiesTab detail={detail ?? undefined} tiers={detail?.longStayTiers} activeRate={detail?.longStay?.rate} />;
       case 'nearby':
         return <HotelNearbyTab onComingSoon={comingSoon} />;
       case 'reviews':

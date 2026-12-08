@@ -13,6 +13,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import PublishedHotelInfo from './PublishedHotelInfo';
+import type { GoodsDetail } from '@/types/models';
 import HomeIcon from '@/components/home/HomeIcon';
 import { detailShared } from '@/components/hotel/detailShared';
 import { colors } from '@/config/theme';
@@ -23,7 +25,8 @@ import { DETAIL_AMENITY_GROUPS } from '@/screens/hotel/detailDemo';
 const GROUP_TITLE_COLOR = '#204DDA';
 const ITEM_TEXT_COLOR = '#0B1C30';
 
-export default function HotelAmenitiesTab({ tiers = [], activeRate }: {
+export default function HotelAmenitiesTab({ detail, tiers = [], activeRate }: {
+  detail?: GoodsDetail;
   tiers?: { minNights: number; rate: number }[];
   activeRate?: number;
 }) {
@@ -32,35 +35,37 @@ export default function HotelAmenitiesTab({ tiers = [], activeRate }: {
   return (
     <View style={styles.root}>
       {/* 01 设施分组 */}
-      <View style={[detailShared.panel, styles.amenityPanel]}>
-        <Text style={[detailShared.panelTitleDark, styles.amenityTitle]}>
-          {t('hotels.detail.tabs.amenities')}
-        </Text>
-        <View style={styles.groups}>
-          {DETAIL_AMENITY_GROUPS.map((group) => (
-            <View key={group.key} style={styles.group}>
-              <Text style={styles.groupTitle}>
-                {t(`hotels.detail.amenityGroups.${group.key}`)}
-              </Text>
-              <View style={styles.groupList}>
-                {group.items.map((item) => (
-                  <View key={item.key} style={styles.item}>
-                    <HomeIcon
-                      name={item.icon}
-                      width={item.width}
-                      height={item.height}
-                      color={colors.primary}
-                    />
-                    <Text style={styles.itemText}>
-                      {t(`hotels.detail.amenityList.${item.key}`)}
-                    </Text>
-                  </View>
-                ))}
+      {detail ? <PublishedHotelInfo detail={detail} section="amenities" /> : (
+        <View style={[detailShared.panel, styles.amenityPanel]}>
+          <Text style={[detailShared.panelTitleDark, styles.amenityTitle]}>
+            {t('hotels.detail.tabs.amenities')}
+          </Text>
+          <View style={styles.groups}>
+            {DETAIL_AMENITY_GROUPS.map((group) => (
+              <View key={group.key} style={styles.group}>
+                <Text style={styles.groupTitle}>
+                  {t(`hotels.detail.amenityGroups.${group.key}`)}
+                </Text>
+                <View style={styles.groupList}>
+                  {group.items.map((item) => (
+                    <View key={item.key} style={styles.item}>
+                      <HomeIcon
+                        name={item.icon}
+                        width={item.width}
+                        height={item.height}
+                        color={colors.primary}
+                      />
+                      <Text style={styles.itemText}>
+                        {t(`hotels.detail.amenityList.${item.key}`)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </View>
-      </View>
+      )}
 
       {tiers.length > 0 ? (
         <View style={[detailShared.panel, styles.listPanel]}>

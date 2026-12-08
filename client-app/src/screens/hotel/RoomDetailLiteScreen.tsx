@@ -36,15 +36,10 @@
  *          左 Inter 700/24/32、右 Inter 600/24/32 主色;CTA 主色圆角 12 py16 Inter 400/20 白(带 media 阴影);
  *          脚注 Inter 600/16 居中 --text-2
  *
- * **税费展示位**:稿面 `2352:6131` 有「Tax & Service Fees (15%)」行。本轮**画出展示位**,值取占位常量
- * `TAX_AMOUNT = 0` —— 后端 `PricingService` 算的实付里没有这笔税费,而且**稿面自己的数也对不上**
- * (212,750 + 27,75,Total 仍是 212,750),照抄会让本页 Total 与结账页实收不一致。
- * **后端出税费字段后,把 `TAX_AMOUNT` 换成接口值即可**(只改这一处)。
- *
  * **另两处偏差(后端没有对应数据,不编造)**
  *   1. 设施卡设计稿分了 ESSENTIALS / RECREATION / DINING 三组,`hotel_room_type.facilities`
  *      是一维字符串数组、没有分类字段 —— 接口给了就按真实值平铺一组(组标题「Room Amenities」),
- *      没给才回落到设计稿那三组(`DETAIL_AMENITY_GROUPS`,与 `HotelInfoLiteScreen` 同一份)。
+ *      没有设施时显示空态。
  *   2. 「Loyalty Status Module」(会员积分模块)没做:App 侧没有会员权益接口,且稿里是 `hidden`。
  *
  * **未照抄的两处稿面细节(有意为之)**
@@ -61,6 +56,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
+import { cancellationPolicyText } from '@/components/hotel/booking/bookingFormat';
 import { fetchHotelDetail } from '@/api/goods';
 import { TEMP_HOTEL_COVERS } from '@/assets/tempImages';
 import EdgeGradient from '@/components/common/EdgeGradient';
@@ -70,7 +66,6 @@ import { nightsBetween } from '@/components/hotel/booking/bookingFormat';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
-import { DETAIL_AMENITY_GROUPS } from '@/screens/hotel/detailDemo';
 import { useCommonStore } from '@/store/commonStore';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsDetail, GoodsSku } from '@/types/models';
@@ -81,14 +76,9 @@ import { resolveMediaUri } from '@/utils/media';
 const HERO_HEIGHT = 300;
 /** 设计稿顶栏遮罩带高(稿里顶栏自身高 = 16 上下内边距 + 48 胶囊) */
 const SCRIM_HEIGHT = 80;
-/**
- * 税费占位:**后端无税费字段**(见文件头「税费展示位」),故这里置 0、**待后端**出字段后替换。
- * 后端 `PricingService` 算的实付里没有这笔税费,稿面自身的数也对不上(212,750 + 27,75,Total 仍 212,750)。
- */
-const TAX_AMOUNT = 0;
 
 export default function RoomDetailLiteScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const params = useRoute<RouteProp<RootStackParamList, 'RoomDetailLite'>>().params;
   const currency = useSiteStore((s) => s.currency);
@@ -129,6 +119,11 @@ export default function RoomDetailLiteScreen() {
   if (loading) return <LoadingView />;
   if (error || !detail || !sku) return <ErrorView message={error} onRetry={() => void load()} />;
 
+  const roomRules = detail.refundRules?.filter(rule => rule.sku_id === sku.id) ?? [];
+  const propertyCancellation = detail.hotelPolicies?.booking?.cancellation;
+  const cancellation = roomRules.length === 0 && propertyCancellation
+    ? propertyCancellation
+    : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
   const total = nights > 0 ? price * nights : price;
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
@@ -226,15 +221,14 @@ export default function RoomDetailLiteScreen() {
                     <Meta icon="people" text={t('hotels.lite.guestsCount', { count: sku.max_guests })} />
                   ) : null}
                   {sku.bed_type ? <Meta icon="bedSize" text={sku.bed_type} /> : null}
-                  {sku.area ? <Meta icon="roomArea" text={sku.area} /> : null}
+                  {sku.area ? <Meta icon="roomArea" text={sku.area + ' ' + t('hotels.detail.rooms.units.sqm')} /> : null}
                 </View>
               </View>
 
               {/**
                * 房内设施。设计稿分 ESSENTIALS / RECREATION / DINING 三组,但
                * `hotel_room_type.facilities` 是**一维自由文本数组、没有分类字段** ——
-               * 所以:接口给了就按真实值平铺一组(不猜分类),没给才回落到设计稿那三组
-               * (`DETAIL_AMENITY_GROUPS`,与 `HotelInfoLiteScreen` 同一份,两页不会给出不同的设施)。
+               * 按发布内容显示设施。
                * 稿面这张卡的 gap 是 24(信息卡是 16),故本页单独覆盖。
                */}
               <View style={[styles.card, styles.amenitiesCard]}>
@@ -249,23 +243,7 @@ export default function RoomDetailLiteScreen() {
                     ))}
                   </View>
                 ) : (
-                  DETAIL_AMENITY_GROUPS.map((group) => (
-                    <View key={group.key} style={styles.amenityGroup}>
-                      <Text style={styles.groupTitle}>
-                        {t(`hotels.detail.amenityGroups.${group.key}`)}
-                      </Text>
-                      <View style={styles.amenityList}>
-                        {group.items.map((item) => (
-                          <View key={item.key} style={styles.amenityItem}>
-                            <HomeIcon name={item.icon} size={20} color={colors.primary} />
-                            <Text style={styles.amenityText}>
-                              {t(`hotels.detail.amenityList.${item.key}`)}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-                  ))
+                  <Text style={styles.amenityText}>{t('common.empty')}</Text>
                 )}
               </View>
 
@@ -290,11 +268,6 @@ export default function RoomDetailLiteScreen() {
                   <Text style={styles.summaryLabel}>{t('hotels.lite.room.pricePerNightPlain')}</Text>
                   <Text style={styles.summaryValue}>{formatMoney(price, currency)}</Text>
                 </View>
-                {/* 稿面 `2352:6131` 的税费行:值取占位常量,见文件头「税费展示位」 */}
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>{t('hotels.lite.room.taxAndFees')}</Text>
-                  <Text style={styles.summaryValue}>{formatMoney(TAX_AMOUNT, currency)}</Text>
-                </View>
                 {nights > 0 ? (
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryLabel}>{t('hotels.lite.room.nights')}</Text>
@@ -314,7 +287,7 @@ export default function RoomDetailLiteScreen() {
                   <Text style={styles.ctaText}>{t('hotels.lite.room.bookThisRoom')}</Text>
                 </Pressable>
 
-                <Text style={styles.footnote}>{t('hotels.lite.room.freeCancelNote')}</Text>
+                <Text style={styles.footnote}>{cancellation}</Text>
               </View>
             </View>
           </View>
@@ -430,16 +403,6 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: { fontFamily: fonts.interSemi, fontSize: 24, lineHeight: 32, color: colors.heading },
-  amenityGroup: { gap: 12 },
-  /* 稿面 `style_db23f563`:Inter 700/16,行高 16 */
-  groupTitle: {
-    fontFamily: fonts.interBold,
-    fontSize: 16,
-    lineHeight: 16,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: colors.primary,
-  },
   amenityList: { gap: 20 },
   amenityItem: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   amenityText: {

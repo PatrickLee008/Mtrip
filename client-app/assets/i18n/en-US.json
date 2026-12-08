@@ -754,7 +754,7 @@
     "gdprTip": "By continuing you agree to the Privacy Policy. Your data is processed under GDPR.",
     "notLogin": "Not signed in, tap to sign in",
     "invalidMobile": "Invalid mobile number",
-    "invalidPassword": "Password must be 6-32 characters with at least 1 uppercase letter and 1 number",
+    "invalidPassword": "Password must be 8-32 characters with at least 1 uppercase letter and 1 number, with no spaces",
     "invalidLoginPassword": "Password must be 6-32 characters",
     "tagline": "Travel with us",
     "mobilePlaceholder": "9xxxxxxxx",
@@ -816,7 +816,7 @@
       "submit": "Continue",
       "heading": "Set your new password",
       "confirmPlaceholder": "confirm new password",
-      "hint": "Password must be 6-32 characters and include at least 1 capital letter and 1 number.",
+      "hint": "Password must be 8-32 characters and include at least 1 capital letter and 1 number.",
       "successTitle": "Password Set",
       "successMessage": "You have successfully set a new password.",
       "backToLogin": "Back to login"

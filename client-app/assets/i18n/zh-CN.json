@@ -754,7 +754,7 @@
     "gdprTip": "继续使用即代表同意《隐私政策》,我们将按 GDPR 规范处理你的数据",
     "notLogin": "未登录,点击登录",
     "invalidMobile": "手机号格式不正确",
-    "invalidPassword": "密码须为6-32位,且至少包含1个大写字母和1个数字",
+    "invalidPassword": "密码须为8-32位,且至少包含1个大写字母和1个数字,不能含空格",
     "invalidLoginPassword": "密码长度须为6-32位",
     "tagline": "与我们一起旅行",
     "mobilePlaceholder": "9xxxxxxxx",
@@ -816,7 +816,7 @@
       "submit": "继续",
       "heading": "设置新密码",
       "confirmPlaceholder": "请再次输入新密码",
-      "hint": "密码须为 6-32 位,且至少包含 1 个大写字母和 1 个数字。",
+      "hint": "密码须为 8-32 位,且至少包含 1 个大写字母和 1 个数字。",
       "successTitle": "密码已设置",
       "successMessage": "新密码已设置成功。",
       "backToLogin": "返回登录"

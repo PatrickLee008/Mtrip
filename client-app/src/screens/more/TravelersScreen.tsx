@@ -18,14 +18,14 @@
  *   **管理模式**(更多 → 账号 → Traveler):设计稿的「Select Guest (n/3)」多选态,目前没有消费方,
  *     选中只停在本页,Done 关闭页面。
  *   **选择模式**(订房第 2 步的 Select,带 `pick: true`):主要入住人只有一位,多选会误导,
- *     故隐藏勾选框、**点一行即选中并返回**,用 `navigate(..., merge: true)` 把姓名合并回 `HotelBooking` 的参数。
+ *     故隐藏勾选框、**点一行即选中并返回**,把姓名传回打开选择页的预订向导。
  *     只回传姓名 —— `user_traveler` 没有联系方式列,`/app/user/me` 的手机号与邮箱又是脱敏的,
  *     拿不到可直接提交的原值,电话/邮箱仍由用户自己填。
  */
 
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { CommonActions, useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
@@ -80,13 +80,14 @@ export default function TravelersScreen() {
     }, [load]),
   );
 
-  /** 选择模式:把姓名合并回订房向导的路由参数,并弹回已在栈里的 HotelBooking */
+  /** 选择模式:把姓名合并回订房向导的路由参数,并返回原来的预订页 */
   const applyAsLeadGuest = (item: TravelerItem) => {
-    navigation.navigate({
-      name: 'HotelBooking',
-      params: { leadGuest: { firstName: item.first_name, lastName: item.last_name } },
-      merge: true,
-    });
+    const { routes, index } = navigation.getState();
+    const booking = routes[index - 1];
+    if (booking?.name !== 'HotelBooking' && booking?.name !== 'HotelBookingLite') return;
+    const leadGuest = { firstName: item.first_name, lastName: item.last_name };
+    navigation.dispatch({ ...CommonActions.setParams({ leadGuest }), source: booking.key });
+    navigation.goBack();
   };
 
   const toggle = (id: number) => {

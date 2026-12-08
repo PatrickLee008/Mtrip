@@ -381,7 +381,7 @@ final class HotelController extends AbstractController
         $property = (array) Db::table('merchant_store')->where('id', $propertyId)->where('site_id', $siteId)
             ->where('business_type', 'hotel')->whereNull('deleted_at')->first([
                 'id', 'merchant_id', 'hotel_policies', 'store_name', 'address', 'longitude', 'latitude', 'images', 'description', 'star_level',
-                'facilities', 'website', 'checkin_time', 'checkout_time', 'addons',
+                'facilities', 'amenities', 'nearby_attractions', 'website', 'checkin_time', 'checkout_time', 'addons',
             ]);
         if ($property === []) throw new BusinessException(ErrorCode::NOT_FOUND, '酒店物业不存在');
         foreach (['images', 'facilities'] as $field) $property[$field] = $this->jsonList($property[$field] ?? null);
@@ -431,7 +431,19 @@ final class HotelController extends AbstractController
         $policy = $this->commercialPolicies($siteId, [$merchantId])[$merchantId] ?? [];
         $detail['payAtHotel'] = PayAtHotelTerms::isAvailable((bool) ($policy['pay_at_hotel_enabled'] ?? false),
             $policy['source'] ?? '', $property['hotel_policies']);
-        unset($detail['hotel_policies']);
+        $amenities = $this->jsonList($property['amenities'] ?? null);
+        $detail['amenities'] = $amenities === []
+            ? array_map(static fn ($name) => ['name' => $name], $property['facilities'])
+            : self::enabledRows($amenities, 'enabled');
+        $detail['facilities'] = array_column($detail['amenities'], 'name');
+        $detail['nearbyAttractions'] = self::enabledRows($this->jsonList($property['nearby_attractions'] ?? null));
+        $policies = json_decode((string) ($property['hotel_policies'] ?? ''), true) ?: [];
+        foreach (['children', 'rules'] as $section) {
+            $policies[$section] = self::enabledRows($policies[$section] ?? []);
+        }
+        if (!filter_var($policies['pet']['status'] ?? true, FILTER_VALIDATE_BOOLEAN)) unset($policies['pet']);
+        $detail['hotelPolicies'] = $policies;
+        unset($detail['hotel_policies'], $detail['nearby_attractions']);
         $detail['goods_detail'] = $property['description'];
         $detail['open_time'] = $property['checkin_time'];
         $detail['close_time'] = $property['checkout_time'];
@@ -668,6 +680,12 @@ final class HotelController extends AbstractController
     {
         return $row + ['goods_type' => 1, 'category_id' => 0, 'goods_name' => $row['property_name'],
             'goods_brief' => $row['description'], 'is_recommend' => $row['featured'], 'is_hot' => 0];
+    }
+
+    private static function enabledRows(array $rows, string $flag = 'status'): array
+    {
+        return array_values(array_filter($rows, static fn ($row) =>
+            is_array($row) && filter_var($row[$flag] ?? true, FILTER_VALIDATE_BOOLEAN)));
     }
 
     private function jsonList(mixed $value): array

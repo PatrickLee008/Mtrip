@@ -21,18 +21,34 @@ use Mtrip\Shared\Support\RedisLock;
  */
 class UserAuthService
 {
-    /** 设密码规则(注册 / 重置 / 修改共用,与 client-app utils/validate.ts isPassword 同步):6-32 位,至少 1 个大写字母和 1 个数字 */
-    public const PASSWORD_PATTERN = '/^(?=.*[A-Z])(?=.*\d).{6,32}$/s';
+    /** 设密码规则(注册 / 重置 / 修改共用,与 client-app utils/validate.ts isPassword 同步):8-32 位,至少 1 个大写字母和 1 个数字 */
+    public const PASSWORD_PATTERN = '/^(?=.*[A-Z])(?=.*\d)\S{8,32}\z/u';
 
     public static function assertPassword(string $password): void
     {
         if (! preg_match(self::PASSWORD_PATTERN, $password)) {
-            throw new BusinessException(ErrorCode::PARAM_ERROR, '密码须为6-32位,且至少包含1个大写字母和1个数字');
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '密码须为8-32位,不能含空格,且至少包含1个大写字母和1个数字');
         }
     }
 
     public function __construct(protected ConfigInterface $config, protected RedisLock $lock)
     {
+    }
+
+    /** A Myanmar national number entered after +95 must omit the domestic trunk prefix. */
+    public function assertRegistrationMobile(int $siteId, string $mobile): void
+    {
+        if (str_starts_with($mobile, '+95')) {
+            $valid = preg_match('/^\+95[1-9]\d{8,14}$/D', $mobile);
+        } elseif (str_starts_with($mobile, '+')) {
+            $valid = preg_match('/^\+\d{6,20}$/D', $mobile);
+        } else {
+            $country = Db::connection('system')->table('sys_site')->where('id', $siteId)->value('country_code');
+            $valid = strtoupper((string) $country) === 'MM'
+                ? preg_match('/^[1-9]\d{8,14}$/D', $mobile)
+                : preg_match('/^\d{6,20}$/D', $mobile);
+        }
+        if (!$valid) throw new BusinessException(ErrorCode::PARAM_ERROR, '手机号格式不正确');
     }
 
     public function register(

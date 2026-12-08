@@ -13,7 +13,7 @@
  *
  * 对设计稿的偏离:
  *   - 说明文案稿面写的是「至少 6 位,含大写、小写和特殊字符」,与后端真实规则不符
- *     (`UserAuthService::PASSWORD_PATTERN` = 6-32 位、至少 1 个大写字母 + 1 个数字,`isPassword` 同步),
+ *     (`UserAuthService::PASSWORD_PATTERN` = 8-32 位、至少 1 个大写字母 + 1 个数字,`isPassword` 同步),
  *     按真实规则改写,否则用户照稿设的密码可能被拒、照规则设的密码又不满足稿面描述。
  *   - 稿里密码框没有眼睛图标;两次盲输新密码容易输错,沿用登录页的明文切换(右侧 eye-off 16)。
  *   - 占位符稿面是 Inter Light Italic,同第一步说明,用常规体。
@@ -59,7 +59,7 @@ export default function ResetPasswordScreen() {
   const canSubmit = !submitting && !done;
 
   const submit = async () => {
-    if (!password || (params.method === 'first' && !isPassword(password))) {
+    if (!isPassword(password)) {
       showToast(t('user.invalidPassword'));
       return;
     }

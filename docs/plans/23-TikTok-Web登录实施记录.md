@@ -1,5 +1,7 @@
 # TikTok Web 登录实施记录
 
+12 月 8 日生产站点 7 的 Web 登录入口返回有效授权地址。日本出口未登录浏览器到达 TikTok 登录页。QA 授权页返回 non_sandbox_target；需核对当前 client_key 对应的 Sandbox 和 Target users。按约定使用美国节点，以已添加的测试账号完成授权并返回 mTrip。
+
 日期：2026-10-30。消费者 `client-app`；本次按用户指定的 [Figma 505:1293](https://www.figma.com/design/k6yJOiDvU0fqkmrHUGBfyT/M-Trip?node-id=505-1293&m=dev) 实现 TikTok 登录，沿用[Facebook 已确认的 Web 首期规则](./21-Facebook-Web登录实施方案.md)。知识库消费者 PRD v1.0.6 未检索到 TikTok 专项条款，本次需求与既有 Facebook 方案为实现依据，不扩大到原生 SDK、旧账号绑定或资产合并。
 
 ## 实现范围

@@ -79,12 +79,13 @@ export default function LoginScreen() {
   }, []);
 
   /* 设计稿的登录按钮是 50% 透明的禁用态,对应两栏未填完 */
-  const canSubmit = mobile.trim().length > 0 && password.length > 0 && !submitting;
+  const validMobile = mobile.length >= 9 && isMobile(mobile);
+  const canSubmit = validMobile && isLoginPassword(password) && !submitting;
 
   const comingSoon = () => showToast(t('home.comingSoon'));
 
   const submit = async () => {
-    if (!isMobile(mobile)) {
+    if (!validMobile) {
       showToast(t('user.invalidMobile'));
       return;
     }
@@ -175,7 +176,12 @@ export default function LoginScreen() {
             <TextInput
               style={styles.input}
               value={password}
-              onChangeText={setPassword}
+              onKeyPress={({ nativeEvent, preventDefault }) => { if (nativeEvent.key === ' ') preventDefault(); }}
+              onChangeText={(value) => {
+                // Allow pasting a complete legacy password that contains a space.
+                if (value.length === password.length + 1 && value.replace(/\s/g, '') === password.replace(/\s/g, '')) return;
+                setPassword(value);
+              }}
               placeholder={t('user.passwordPlaceholder')}
               placeholderTextColor={colors.textSoft}
               secureTextEntry={secure}
@@ -183,7 +189,7 @@ export default function LoginScreen() {
               autoCapitalize="none"
             />
             <Pressable onPress={() => setSecure((v) => !v)} hitSlop={10}>
-              <HomeIcon name="eyeOff" size={16} color={colors.body} />
+              <HomeIcon name={secure ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
             </Pressable>
           </View>
         </View>

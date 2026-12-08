@@ -169,6 +169,7 @@ class SmsVerifyService
     {
         self::assertInternalScene($scene);
         $this->assertMobileFormat($mobile);
+        if ($scene === 'register') $this->auth->assertRegistrationMobile($siteId, $mobile);
         $mobileHash = $this->auth->mobileHash($mobile);
 
         // 场景前置条件:注册要求号码未占用,登录/重置要求号码已存在且可用。

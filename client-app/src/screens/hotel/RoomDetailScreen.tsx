@@ -27,8 +27,7 @@
  *
  * **与稿面的偏差(无数据,不编造)**
  *   - 设施网格:`hotel_room_type.facilities` 是自由文本数组,接口给了就按关键词配图标平铺;
- *     没给才回落到设计稿那六项。稿面图标底宽度 27~40 不等(是稿面按字形收缩的),统一为 40 见方。
- *   - 税费行:同关怀模式页,后端实付里没有税费,值取占位 `TAX_AMOUNT = 0`(稿面自身的数也对不上)。
+ *     没有设施时显示空态。稿面图标底宽度 27~40 不等(是稿面按字形收缩的),统一为 40 见方。
  *   - 早餐卡只在房型确实含早时出现;有入离日期时价格卡多一行晚数,合计 = 单价 × 晚数(与购物车同口径)。
  *   - 圆点按实际图片数渲染,只有一张时不画;backdrop-blur RN 无原生支持,只保留底色。
  */
@@ -41,6 +40,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
+import { cancellationPolicyText } from '@/components/hotel/booking/bookingFormat';
 import { fetchHotelDetail } from '@/api/goods';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
@@ -48,7 +48,6 @@ import { realRoomCartEntry, realRoomCover } from '@/components/hotel/HotelRoomsT
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
-import { DETAIL_DEMO } from '@/screens/hotel/detailDemo';
 import { useCommonStore } from '@/store/commonStore';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
 import { useSiteStore } from '@/store/siteStore';
@@ -60,8 +59,6 @@ import { resolveMediaUri } from '@/utils/media';
 const HERO_HEIGHT = 300;
 /** 底部价格栏:pt17 + 内容 55(12/16 + 16/24 + 10/15)+ pb16,与酒店详情页同值 */
 const BOTTOM_BAR_HEIGHT = 88;
-/** 税费占位:后端无税费字段,见文件头 */
-const TAX_AMOUNT = 0;
 
 interface Amenity {
   key: string;
@@ -70,16 +67,6 @@ interface Amenity {
   height: number;
   label: string;
 }
-
-/** 设计稿那六项(接口没给设施时回落),图标尺寸取稿面原值 */
-const DEMO_AMENITIES = [
-  { key: 'highSpeedWifi', icon: 'wifiFilled', width: 24, height: 17 },
-  { key: 'climateControl', icon: 'airConditioning', width: 20, height: 20 },
-  { key: 'miniBar', icon: 'miniBar', width: 19, height: 20 },
-  { key: 'smartTv', icon: 'smartTv', width: 20, height: 16 },
-  { key: 'ensuiteBathroom', icon: 'bathroom', width: 20, height: 20 },
-  { key: 'coffeeMachine', icon: 'coffeeMachine', width: 16, height: 20 },
-] as const;
 
 /** 真实设施是自由文本,按关键词配图标(配不上用对勾),尺寸同上 */
 function amenityIcon(label: string): Pick<Amenity, 'icon' | 'width' | 'height'> {
@@ -99,7 +86,7 @@ function amenityIcon(label: string): Pick<Amenity, 'icon' | 'width' | 'height'> 
 }
 
 export default function RoomDetailScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const params = useRoute<RouteProp<RootStackParamList, 'RoomDetail'>>().params;
   const insets = useSafeAreaInsets();
@@ -138,23 +125,23 @@ export default function RoomDetailScreen() {
   const sku = detail && skuIndex >= 0 ? detail.skus[skuIndex] : undefined;
   if (error || !detail || !sku) return <ErrorView message={error} onRetry={() => void load()} />;
 
+  const roomRules = detail.refundRules?.filter(rule => rule.sku_id === sku.id) ?? [];
+  const propertyCancellation = detail.hotelPolicies?.booking?.cancellation;
+  const cancellation = roomRules.length === 0 && propertyCancellation
+    ? propertyCancellation
+    : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
   /** 与购物车/详情页底栏同口径:缺日期按 1 晚 */
   const nights = nightsBetween(params.checkIn, params.checkOut);
   const hasDates = Boolean(params.checkIn && params.checkOut);
-  const total = price * nights + TAX_AMOUNT;
+  const total = price * nights;
 
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
   const images = (sku.images ?? [])
     .map((uri) => resolveMediaUri(uri))
     .filter((uri): uri is string => uri !== null);
 
-  const amenities: Amenity[] = sku.facilities?.length
-    ? sku.facilities.map((label) => ({ key: label, label, ...amenityIcon(label) }))
-    : DEMO_AMENITIES.map((item) => ({
-        ...item,
-        label: t(`hotels.detail.roomDetail.amenityList.${item.key}`),
-      }));
+  const amenities: Amenity[] = (sku.facilities ?? []).map(label => ({ key: label, label, ...amenityIcon(label) }));
 
   /**
    * Book This Room / Reserve now:本房型放进车(已在车里就不动间数)后进订房向导。
@@ -248,7 +235,7 @@ export default function RoomDetailScreen() {
               {sku.area ? (
                 <View style={styles.spec}>
                   <HomeIcon name="roomArea" size={12.763} color={colors.body} />
-                  <Text style={styles.specText}>{sku.area}</Text>
+                  <Text style={styles.specText}>{sku.area} {t('hotels.detail.rooms.units.sqm')}</Text>
                 </View>
               ) : null}
             </View>
@@ -258,6 +245,7 @@ export default function RoomDetailScreen() {
           <View style={[styles.card, styles.amenitiesCard]}>
             <Text style={styles.sectionTitle}>{t('hotels.detail.roomDetail.amenities')}</Text>
             <View style={styles.amenityGrid}>
+              {amenities.length === 0 && <Text style={styles.amenityText}>{t('common.empty')}</Text>}
               {amenities.map((item) => (
                 <View key={item.key} style={styles.amenityItem}>
                   <View style={styles.amenityIcon}>
@@ -291,10 +279,6 @@ export default function RoomDetailScreen() {
                 <Text style={styles.summaryLabel}>{t(sku.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.detail.roomDetail.pricePerNight')}</Text>
                 <Text style={styles.summaryValue}>{formatMoney(price, currency)}</Text>
               </View>
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>{t('hotels.detail.roomDetail.taxAndFees')}</Text>
-                <Text style={styles.summaryValue}>{formatMoney(TAX_AMOUNT, currency)}</Text>
-              </View>
               {hasDates ? (
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryLabel}>{t('hotels.detail.roomDetail.nights')}</Text>
@@ -311,7 +295,7 @@ export default function RoomDetailScreen() {
               <Text style={styles.ctaText}>{t('hotels.detail.roomDetail.bookThisRoom')}</Text>
             </Pressable>
 
-            <Text style={styles.footnote}>{t('hotels.detail.roomDetail.freeCancelNote')}</Text>
+            <Text style={styles.footnote}>{cancellation}</Text>
           </View>
         </View>
       </ScrollView>
@@ -359,9 +343,6 @@ export default function RoomDetailScreen() {
         <View>
           <Text style={styles.barLabel}>{t('hotels.detail.totalPrice')}</Text>
           <Text style={styles.barPrice}>{formatMoney(total, currency)}</Text>
-          <Text style={styles.barDiscount}>
-            {t('hotels.detail.discountToday', { percent: DETAIL_DEMO.discountPercent })}
-          </Text>
         </View>
         <Pressable style={({ pressed }) => [styles.reserveBtn, pressed && styles.pressed]} onPress={book}>
           <Text style={styles.reserveText}>{t('hotels.detail.roomDetail.reserveNow')}</Text>
@@ -591,7 +572,6 @@ const styles = StyleSheet.create({
   },
   barLabel: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.heading },
   barPrice: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
-  barDiscount: { fontFamily: fonts.interBold, fontSize: 10, lineHeight: 15, color: colors.emergencyFg },
   reserveBtn: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -176,6 +176,8 @@ export interface GoodsSku {
   room_name?: string;
   bed_type?: string;
   area?: string;
+  area_unit?: 'sqm' | 'sqft';
+  bed_count?: number;
   max_guests?: number;
   breakfast?: number;
   images?: string[];
@@ -211,7 +213,41 @@ export interface HotelAddon {
 }
 
 /** 商品详情 */
+export interface HotelAmenity {
+  name: string;
+  category?: string;
+  description?: string;
+  enabled?: boolean;
+  highlighted?: boolean;
+}
+
+interface AttractionStop {
+  name?: string;
+  distance?: string;
+  travelTime?: string;
+  travelMode?: string;
+}
+
+interface HotelPolicyRow {
+  name: string;
+  description?: string;
+  status?: boolean;
+  amount?: string;
+  currency?: string;
+  unit?: string;
+}
+
 export interface GoodsDetail extends GoodsItem {
+  amenities?: HotelAmenity[];
+  nearbyAttractions?: Array<AttractionStop & { image?: string; status?: boolean; stops?: AttractionStop[] }>;
+  hotelPolicies?: {
+    booking?: { cancellation?: string; prepayment?: string; taxesFees?: string };
+    checkIn?: { time?: string; description?: string; documents?: string[] };
+    checkOut?: { time?: string; description?: string };
+    pet?: { description?: string; status?: boolean };
+    children?: HotelPolicyRow[];
+    rules?: HotelPolicyRow[];
+  };
   longStayTiers?: { minNights: number; rate: number }[];
   /** 酒店附加服务(Enhance Your Stay);非酒店或未配置为空 */
   addons?: HotelAddon[];

@@ -4,17 +4,13 @@
  * 主详情页标题卡右下角的「View Hotel Detail」落到这里。设计稿自上而下:
  * 图库 → 标题卡 → Why Guests Choose → Amenities(分组)→ Location & Attractions → Reviews 摘要。
  *
- * **内容与完整模式同源**:设施 / 周边 / 评价这三段完整版已有页签
- * (`HotelAmenitiesTab` / `HotelNearbyTab` / `HotelReviewsTab`),数据都来自
- * `screens/hotel/detailDemo.ts` + `hotels.detail.*` 文案 —— 关怀版直接复用同一份,
- * 只把版式换成一列大卡、字号大一档。**不另造一套 Lite 数据**,否则两种模式会对不上。
+ * 酒店资料采用普通版相同的已发布内容。
  *
  * 设计稿实测:卡片 1px --secondary、圆角 24、padding 24、gap16,弱投影;
  * 区块标题 Inter 600/24/32;分组小标 Inter 700/16 大写 tracking1.2 主色;
  * 条目文字 Inter 400/20/24 #0B1C30;链接 Inter 600/16 主色。
  *
  * 未接通能力一律 comingSoon:See Map / Get Directions(没接地图 SDK)。
- * 评分与评论仍是设计稿数值 —— 后端没有评价接口(完整模式同此状态)。
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -25,9 +21,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { fetchHotelDetail } from '@/api/goods';
-import { TEMP_HOTEL_COVERS, tempCoverFor } from '@/assets/tempImages';
+import { TEMP_HOTEL_COVERS } from '@/assets/tempImages';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import HomeIcon from '@/components/home/HomeIcon';
+import PublishedHotelInfo from '@/components/hotel/PublishedHotelInfo';
 import LiteAiSummary from '@/components/hotel/lite/LiteAiSummary';
 import LiteDetailBottomBar, {
   LITE_DETAIL_BAR_HEIGHT,
@@ -37,12 +34,7 @@ import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import {
-  DETAIL_AMENITY_GROUPS,
-  DETAIL_ATTRACTIONS,
-  DETAIL_DEMO,
-  DETAIL_REASONS,
   DETAIL_REVIEW_SUMMARY,
-  DETAIL_TRANSPORT,
 } from '@/screens/hotel/detailDemo';
 import { dimensionRows } from '@/screens/hotel/reviewDimensions';
 import { useCommonStore } from '@/store/commonStore';
@@ -140,95 +132,9 @@ export default function HotelInfoLiteScreen() {
             </Pressable>
           </View>
 
-          {/* Why Guests Choose */}
-          <View style={liteShared.card}>
-            <Text style={liteShared.sectionTitle}>{t('hotels.lite.info.whyChoose')}</Text>
-            {DETAIL_REASONS.map((reason) => (
-              <View key={reason.key} style={styles.reason}>
-                <View style={styles.reasonIcon}>
-                  <HomeIcon name={reason.icon} size={24} color={colors.primary} />
-                </View>
-                <View style={liteShared.flexCol}>
-                  <Text style={liteShared.itemTitle}>
-                    {t(`hotels.detail.reasons.${reason.key}.title`)}
-                  </Text>
-                  <Text style={liteShared.body}>
-                    {t(`hotels.detail.reasons.${reason.key}.desc`)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-
-          {/* 设施(与完整模式 Amenities 页签同一份数据) */}
-          <View style={liteShared.card}>
-            <Text style={liteShared.sectionTitle}>{t('hotels.detail.tabs.amenities')}</Text>
-            {DETAIL_AMENITY_GROUPS.map((group) => (
-              <View key={group.key} style={styles.group}>
-                <Text style={liteShared.groupTitle}>
-                  {t(`hotels.detail.amenityGroups.${group.key}`)}
-                </Text>
-                {group.items.map((item) => (
-                  <View key={item.key} style={styles.amenityItem}>
-                    <HomeIcon
-                      name={item.icon}
-                      width={item.width}
-                      height={item.height}
-                      color={colors.primary}
-                    />
-                    <Text style={liteShared.bodyLarge}>
-                      {t(`hotels.detail.amenityList.${item.key}`)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ))}
-          </View>
-
-          {/* 周边:交通耗时 + 景点 */}
-          <View style={liteShared.card}>
-            <View style={liteShared.rowBetween}>
-              <Text style={liteShared.sectionTitle}>{t('hotels.detail.nearby.title')}</Text>
-              <Pressable onPress={comingSoon} hitSlop={6}>
-                <Text style={liteShared.link}>{t('hotels.detail.nearby.getDirections')}</Text>
-              </Pressable>
-            </View>
-
-            {DETAIL_TRANSPORT.map((item) => (
-              <View key={item.key} style={liteShared.row}>
-                <HomeIcon
-                  name={item.icon}
-                  width={item.width}
-                  height={item.height}
-                  color={colors.primary}
-                />
-                <View style={liteShared.flexCol}>
-                  <Text style={liteShared.itemTitle}>
-                    {t(`hotels.detail.nearby.transport.${item.key}.name`)}
-                  </Text>
-                  <Text style={liteShared.body}>
-                    {t(`hotels.detail.nearby.transport.${item.key}.time`)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-
-            <View style={liteShared.divider} />
-
-            {DETAIL_ATTRACTIONS.map((key, index) => (
-              <View key={key} style={liteShared.row}>
-                <Image source={tempCoverFor(index)} style={styles.attraction} resizeMode="cover" />
-                <View style={liteShared.flexCol}>
-                  <Text style={liteShared.itemTitle}>
-                    {t(`hotels.detail.nearby.attractions.${key}.name`)}
-                  </Text>
-                  <Text style={liteShared.body}>
-                    {t(`hotels.detail.nearby.attractions.${key}.meta`)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
+          <PublishedHotelInfo lite detail={detail} section="overview" />
+          <PublishedHotelInfo lite detail={detail} section="amenities" />
+          <PublishedHotelInfo lite detail={detail} section="nearby" />
 
           {/* 评价摘要:整块点进 Reviews 页 */}
           <View style={liteShared.card}>
@@ -283,7 +189,6 @@ export default function HotelInfoLiteScreen() {
 
       <LiteDetailBottomBar
         priceFrom={detail.minPrice}
-        discountPercent={DETAIL_DEMO.discountPercent}
         onPress={() => navigation.navigate('HotelDetailLite', { id: detail.id })}
       />
     </View>
@@ -312,21 +217,6 @@ const styles = StyleSheet.create({
 
   hotelName: { fontFamily: fonts.interSemi, fontSize: 24, lineHeight: 32, color: colors.heading },
   addressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
-
-  reason: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
-  reasonIcon: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.softBlue,
-  },
-
-  group: { gap: 16 },
-  amenityItem: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-
-  attraction: { width: 72, height: 72, borderRadius: 16 },
 
   score: { fontFamily: fonts.interBold, fontSize: 40, lineHeight: 48, color: colors.primary },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

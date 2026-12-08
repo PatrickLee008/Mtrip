@@ -3,9 +3,7 @@
  *
  * 结构:标题行(Room Explorer + 面积单位切换)→ 三张房型卡(gap 16)。
  *
- * 设计稿的面积单位在 Standard/Deluxe 写 sq Ft、Family 写 sqm,页头还给了个 `Unit Sq Ft ⇄` 的切换按钮。
- * 两种单位之间的换算口径没有依据(设计稿数值本身也对不上),故**单位按卡片各自的原值展示**,
- * 切换按钮走 comingSoon。
+ * 已发布房型面积存为平方米,显示时可换算为平方英尺。
  *
  * 新稿 222:1428 把底栏改成了**购物车栏**:每张卡的按钮由 Select 改为 Choose,点一下把该房型
  * 加入购物车,按钮**就地换成加减器**(与购物车页同一个 `RoomStepper`),减到 0 直接移出、
@@ -14,10 +12,10 @@
  * 卡片按钮也不再直接跳转。选中态与间数由页面持有(`roomCartStore`),本组件只做展示与回调。
  *
  * 真实房型的 See Details 进正常模式房型详情页(`RoomDetail`,Figma 281:1041);
- * 其余交互(演示房型的 See Details、收藏、360°/全景、面积单位切换)仍是 comingSoon。
+ * 其余交互(演示房型的 See Details、收藏、360°/全景）仍是 comingSoon。
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -96,7 +94,7 @@ export function realRoomCartEntry(room: GoodsSku, index: number, t: TFunction) {
       cover: realRoomCover(room, index),
       attrs: [
         attr('guests', 'guests', t('hotels.detail.rooms.guests', { guests: room.max_guests ?? 2 })),
-        attr('bed', 'bedSize', room.bed_type || t('hotels.detail.rooms.beds.king')),
+        attr('bed', 'bedSize', room.bed_type || '–'),
         ...(room.breakfast
           ? [attr('breakfast', 'breakfast', t('hotels.detail.rooms.facilities.breakfast'))]
           : []),
@@ -110,7 +108,8 @@ function facilityIcon(label: string) {
   if (key.includes('breakfast') || key.includes('餐')) return ROOM_FACILITY_ICONS.breakfast;
   if (key.includes('pool') || key.includes('泳')) return ROOM_FACILITY_ICONS.pool;
   if (key.includes('parking') || key.includes('停')) return ROOM_FACILITY_ICONS.parking;
-  return ROOM_FACILITY_ICONS.wifi;
+  if (key.includes('wifi') || key.includes('wi-fi') || key.includes('网')) return ROOM_FACILITY_ICONS.wifi;
+  return { icon: 'checkmarkCircle' as const, size: 20 };
 }
 
 
@@ -126,6 +125,7 @@ export default function HotelRoomsTab({
 }: Props) {
   const { t } = useTranslation();
   const currency = useSiteStore((s) => s.currency);
+  const [unit, setUnit] = useState<'sqm' | 'sqft'>('sqm');
   const realMode = Array.isArray(rooms);
 
   return (
@@ -134,11 +134,11 @@ export default function HotelRoomsTab({
         <Text style={detailShared.sectionTitle}>{t('hotels.detail.rooms.title')}</Text>
         <Pressable
           style={({ pressed }) => [styles.unitBtn, pressed && styles.pressed]}
-          onPress={onComingSoon}
+          onPress={realMode ? () => setUnit(unit === 'sqm' ? 'sqft' : 'sqm') : onComingSoon}
           hitSlop={6}
         >
           <Text style={styles.unitLabel}>{t('hotels.detail.rooms.unit')}</Text>
-          <Text style={styles.unitValue}>{t('hotels.detail.rooms.units.sqft')}</Text>
+          <Text style={styles.unitValue}>{t('hotels.detail.rooms.units.' + (realMode ? unit : 'sqft'))}</Text>
           <View style={styles.unitSwap}>
             <HomeIcon name="swapUnit" size={20} color={colors.primary} />
           </View>
@@ -153,9 +153,9 @@ export default function HotelRoomsTab({
         <View style={styles.list}>
           {realMode ? rooms.map((room, index) => {
             const images = Array.isArray(room.images) ? room.images : [];
-            const facilities = (Array.isArray(room.facilities) && room.facilities.length > 0
-              ? room.facilities
-              : ['WiFi']).slice(0, 4);
+            const facilities = (room.facilities ?? []).slice(0, 4);
+            const area = Number(room.area);
+            const displayedArea = unit === 'sqft' ? area / 0.09290304 : area;
             return (
               <HotelRoomCard
                 key={room.id}
@@ -171,11 +171,11 @@ export default function HotelRoomsTab({
                 }
                 seeDetailsLabel={t('hotels.detail.rooms.seeDetails')}
                 guestsLabel={t('hotels.detail.rooms.guests', { guests: room.max_guests ?? 2 })}
-                bedLabel={room.bed_type || t('hotels.detail.rooms.beds.king')}
-                bedCount={1}
+                bedLabel={room.bed_type || '–'}
+                bedCount={Math.min(room.bed_count ?? 0, 3)}
                 areaLabel={t('hotels.detail.rooms.area', {
-                  area: room.area || '-',
-                  unit: '',
+                  area: area > 0 ? Number(displayedArea.toFixed(2)) : '–',
+                  unit: t('hotels.detail.rooms.units.' + unit),
                 })}
                 facilities={facilities.map((label) => {
                   const meta = facilityIcon(label);

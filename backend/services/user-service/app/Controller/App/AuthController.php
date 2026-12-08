@@ -35,8 +35,10 @@ class AuthController extends AbstractController
         $siteId = $this->requireSiteId();
         $mobile = $this->requireStr('mobile');
         $password = $this->requireStr('password');
-        if (! preg_match('/^\+?\d{6,20}$/', $mobile)) {
-            throw new BusinessException(ErrorCode::PARAM_ERROR, '手机号格式不正确');
+        $this->authService->assertRegistrationMobile($siteId, $mobile);
+        $realName = $this->strInput('realName');
+        if (mb_strlen($realName) > 20) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '姓名最多20个字符');
         }
         UserAuthService::assertPassword($password);
 
@@ -64,7 +66,7 @@ class AuthController extends AbstractController
             $this->clientIp(),
             $this->strInput('referralCode'),
             // 姓名:注册页取代邮箱栏的那一栏,落 user_info.real_name(加密列)
-            mb_substr($this->strInput('realName'), 0, 50),
+            $realName,
             $this->intInput('referralPropertyId'),
         );
 
