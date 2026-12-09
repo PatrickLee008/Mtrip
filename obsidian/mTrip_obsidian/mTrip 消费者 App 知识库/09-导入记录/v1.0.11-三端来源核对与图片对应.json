@@ -1,0 +1,271 @@
+{
+  "checked_on": "2026-12-09",
+  "source_directory": "F:\\tesa\\translate",
+  "unchanged_sources": [
+    {
+      "product": "mTrip 商户 App 知识库",
+      "manifest": "导入清单-v1.0.15.json",
+      "input": "mTrip_Merchant App PRD_v1.0.15.zh.md",
+      "archive": "mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.15_中文版.md",
+      "sha256": "2abf8c8497111ca99a7ca04408bea3638c80fb7665872e90558f9eb3322deba7",
+      "unchanged": true
+    },
+    {
+      "product": "mTrip 商户 App 知识库",
+      "manifest": "导入清单-v1.0.15.json",
+      "input": "mTrip_Merchant App PRD_v1.0.15.docx",
+      "archive": "mTrip 商户 App 知识库/08-原始资料/mTrip_Merchant App PRD_v1.0.15.docx",
+      "sha256": "e47bb4bbf22b3c13fbe63785b7ff09431a43a6df2cb08220047a8dd1673014eb",
+      "unchanged": true
+    },
+    {
+      "product": "mTrip 超级管理后台知识库",
+      "manifest": "导入清单-v1.0.20-2026-12-01.json",
+      "input": "mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.20.zh.md",
+      "archive": "mTrip 超级管理后台知识库/08-原始资料/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.20_2026-12-01_中文版.md",
+      "sha256": "d1a3ec6721cee2acff6aaacfb431f89e922c5e9387936e649d99fc5a7057d299",
+      "unchanged": true
+    },
+    {
+      "product": "mTrip 超级管理后台知识库",
+      "manifest": "导入清单-v1.0.20-2026-12-01.json",
+      "input": "mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.20.docx",
+      "archive": "mTrip 超级管理后台知识库/08-原始资料/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.20_2026-12-01.docx",
+      "sha256": "b4d58c211a32f0208e0b73cf2b41ec9d7b88af9fc4ef8996a83204e130831279",
+      "unchanged": true
+    }
+  ],
+  "images": [
+    {
+      "old": "images_consumer_v109/img_001.png",
+      "new": "images_consumer_v111/img_001.png",
+      "old_sha256": "3ff4765c3fed4fc611f660e1156ec3ce28fe041a91b3ce4fc2d51449d27fe9f0",
+      "new_sha256": "3ff4765c3fed4fc611f660e1156ec3ce28fe041a91b3ce4fc2d51449d27fe9f0",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_002.png",
+      "new": "images_consumer_v111/img_002.png",
+      "old_sha256": "913f2246d01de696cbbc98c3997401e661036ba16ea71dcc60f8b2dc4f7aa29c",
+      "new_sha256": "ce42e86c4ace87bcd0ab3a123ffa9f69d0b302c40d0800c828ec26d70ae159a8",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_003.png",
+      "new": "images_consumer_v111/img_003.png",
+      "old_sha256": "55e269c71c74c597e4d3d9fb1cf19349ca5cb77dae0baa168c4d5773b7155b04",
+      "new_sha256": "55e269c71c74c597e4d3d9fb1cf19349ca5cb77dae0baa168c4d5773b7155b04",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_004.png",
+      "new": "images_consumer_v111/img_004.png",
+      "old_sha256": "c15fd83f27851055b4926d85bdec40a2cb908704214ec90144f7ab63360c0cee",
+      "new_sha256": "c15fd83f27851055b4926d85bdec40a2cb908704214ec90144f7ab63360c0cee",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_005.png",
+      "new": "images_consumer_v111/img_005.png",
+      "old_sha256": "f3047c965aea859d2e08b34509e693f6fd0d0b97e6da3f356288737d99455827",
+      "new_sha256": "e4c15752539a1f7c998f8d5991c240cbe50545ee93ce6b8b05de427ca3784dc0",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_006.png",
+      "new": "images_consumer_v111/img_006.png",
+      "old_sha256": "8c95ee36239f6fc7ef7faf0055079d126590b38351523bf0ad8e2dafb4601fc5",
+      "new_sha256": "8c95ee36239f6fc7ef7faf0055079d126590b38351523bf0ad8e2dafb4601fc5",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_007.png",
+      "new": "images_consumer_v111/img_007.png",
+      "old_sha256": "07fa9969955aca5d0b7b9f70a2a6d8234e7025596bda70a159b7bfb7c247b7ae",
+      "new_sha256": "5f65db092f8883d3d1db96c592f744bbc5f0e7a9c8ec5ef5702e4515d20add28",
+      "assessment": "长住流程实质调整"
+    },
+    {
+      "old": null,
+      "new": "images_consumer_v111/img_008.png",
+      "old_sha256": null,
+      "new_sha256": "a5eab9c8346e4c43e56a517272dbfc2787b5a072b4bcc219d05862a99218b5c7",
+      "assessment": "新增长住五步 UI"
+    },
+    {
+      "old": "images_consumer_v109/img_008.png",
+      "new": "images_consumer_v111/img_009.png",
+      "old_sha256": "47f55f907e85f2c19dd1ce1c4e0dffaf6771978fe5de2576ec8f1cbcc377a763",
+      "new_sha256": "47f55f907e85f2c19dd1ce1c4e0dffaf6771978fe5de2576ec8f1cbcc377a763",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_009.png",
+      "new": "images_consumer_v111/img_010.png",
+      "old_sha256": "8f4bc814f7d8c5752ba9649dd9904cc1b52aba85ca501366e585efca0bac56e6",
+      "new_sha256": "8f4bc814f7d8c5752ba9649dd9904cc1b52aba85ca501366e585efca0bac56e6",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_010.png",
+      "new": "images_consumer_v111/img_011.png",
+      "old_sha256": "cd1d6b39ba96ea1ae7e4c00ca4d7e12f8fdc86e4bafd87dc8fe905d682ebdf91",
+      "new_sha256": "cd1d6b39ba96ea1ae7e4c00ca4d7e12f8fdc86e4bafd87dc8fe905d682ebdf91",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_011.png",
+      "new": "images_consumer_v111/img_012.png",
+      "old_sha256": "68529cb4ffc05a3a5307fa2366be35affaa8e081ae9172792a2350335d69b74f",
+      "new_sha256": "e064550bc8bcf9326a85c7fbac31733be7b77101cab5ae4b2edb95722d371a9e",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_012.png",
+      "new": "images_consumer_v111/img_013.png",
+      "old_sha256": "2eb2fdd702f09a6bc96c1408ec4d73086bf03e8cbeb775cd2e24f7c355222b29",
+      "new_sha256": "c15647c7801e59b1396131bdc0fc0544b72dd9c63579141dcc12a48941295f10",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_013.png",
+      "new": "images_consumer_v111/img_014.png",
+      "old_sha256": "1c3600c88a7a3873ad1f96d95f7395adb97b99c901b5398b655b1b522e01c637",
+      "new_sha256": "00bb5a5411fa0f5f55879670b3bef591b2a2424275d0bee2df8e499ee5c898ae",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_014.png",
+      "new": "images_consumer_v111/img_015.png",
+      "old_sha256": "3ec9a454c753641a785f14eb15baf8ea7ce5fc3f70fda7e6afbcb9c4c6ed21dd",
+      "new_sha256": "71cc3306cebd19194106165da923555a2f506cc30568278d1b25a7b3fa502ef5",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_015.png",
+      "new": "images_consumer_v111/img_016.png",
+      "old_sha256": "9742be3763957a05aeeeb4b64cfb9a2f38c56414744db45ba0dfb74aa26dd011",
+      "new_sha256": "3b814b2b164fb6ca375ff263bb98ba707479e1879e64c9e825887f6557f1eedd",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_016.png",
+      "new": "images_consumer_v111/img_017.png",
+      "old_sha256": "d9d2dd4a32388e2bdb6e113dcda93795be75addfc61c0e7f9bc83adb1e803e46",
+      "new_sha256": "d9d2dd4a32388e2bdb6e113dcda93795be75addfc61c0e7f9bc83adb1e803e46",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_017.png",
+      "new": "images_consumer_v111/img_018.png",
+      "old_sha256": "c1266576cb8d525bd1ba632d5cdeb9748566e40b7f8e17d37375d593c4a7b9ef",
+      "new_sha256": "7460a71700b354e4b93ae73684ffe271c9d3797a5ee470d0e6d4dbdbad24c3cb",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_018.png",
+      "new": "images_consumer_v111/img_019.png",
+      "old_sha256": "df0ad4c75f7dc4742f8ce13e627687f2ce68f1892a3c8cb274ca4873b93f9576",
+      "new_sha256": "df0ad4c75f7dc4742f8ce13e627687f2ce68f1892a3c8cb274ca4873b93f9576",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_019.png",
+      "new": "images_consumer_v111/img_020.png",
+      "old_sha256": "6ca9e8c350dea8087fe5cedd89018fc559a91aedda4b774ef105368919288861",
+      "new_sha256": "2727d2b44481977a7d09ae84ed29bffface4ff62252ef333c7b496cc9d992bae",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_020.png",
+      "new": "images_consumer_v111/img_021.png",
+      "old_sha256": "8c9bf841050a74a72752916c7479214ae49963611ed7f8dce7228ebddf05caf5",
+      "new_sha256": "8c9bf841050a74a72752916c7479214ae49963611ed7f8dce7228ebddf05caf5",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_021.png",
+      "new": "images_consumer_v111/img_022.png",
+      "old_sha256": "b14936904680d71381792612292c5ce4e6312fa30634a57e8f1a7e1ae43b5df6",
+      "new_sha256": "145352faef59e41b6f91e0fb06a4dfc1ca4227d36160937d45e4e6efa3fb2eab",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_022.png",
+      "new": "images_consumer_v111/img_023.png",
+      "old_sha256": "c134da82b65df8a953c82b8234519e71933e43a46e80f5d1b59c3a73fc031950",
+      "new_sha256": "be940578740dad521cf34b187779f9a31658e154e97b05b3c9f7bfa68ce019e1",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_023.png",
+      "new": "images_consumer_v111/img_024.png",
+      "old_sha256": "698b450d9ca611ca4924182b89754cdf24da275c6f691c4f5bfac7a6b4e8d9d2",
+      "new_sha256": "d310f9bbe5fbed4fb8e2a0750d76c9acc8a8aea87482424dd7a998fc0c35e75b",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_024.png",
+      "new": "images_consumer_v111/img_025.png",
+      "old_sha256": "324b34cf1b7cf713383aca5c097e5f895b57c593caf41b8535523ecb9d36ca58",
+      "new_sha256": "b43d27f516b10f1efc1dd7229573dabdda9358e396df6f1d401437aa61a58d20",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_025.png",
+      "new": "images_consumer_v111/img_026.png",
+      "old_sha256": "6727762fe35f58e1be33c6f26902e4156fed098af52c58f031573d98a01e2abf",
+      "new_sha256": "6727762fe35f58e1be33c6f26902e4156fed098af52c58f031573d98a01e2abf",
+      "assessment": "字节一致"
+    },
+    {
+      "old": "images_consumer_v109/img_026.png",
+      "new": "images_consumer_v111/img_027.png",
+      "old_sha256": "7d629a907c36f41d546ac0c6f59cc992e0bef5359316696c3bb57d37815926a5",
+      "new_sha256": "ef6e06be63b7b65f1505c414157863cbe4ec2a0ab3e1f75f28e47cd8211adc8d",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_027.png",
+      "new": "images_consumer_v111/img_028.png",
+      "old_sha256": "df1a0e857438da7290a6e750722ecba25963ca18bfdf7745c3ac538b83c33882",
+      "new_sha256": "8c5caea3ff722aceddf918f0fd3504ba5a6c37450fdb13bbfe019f392e5755c0",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_028.png",
+      "new": "images_consumer_v111/img_029.png",
+      "old_sha256": "a3726a59273d4c782bd34642d1672b4b74b5e5e5f5a14c9deb573bdd854f0996",
+      "new_sha256": "78945b979ef056a85236b169faf009c364d5ea6c9c65d2720d2db915be1fc70b",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_029.png",
+      "new": "images_consumer_v111/img_030.png",
+      "old_sha256": "0c2cf38e7cdbaebd60c07698cedf74db74458b502acad3162d04aa626d3c1dd8",
+      "new_sha256": "5bef010bda49782b6c8267b84ba39f79621ef45a8c045f3c8c92f2ea586f4fd2",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_030.png",
+      "new": "images_consumer_v111/img_031.png",
+      "old_sha256": "8361bc37b9312265712e7391cb16b1fd737ed9e241d426621e304df22ab0cc1c",
+      "new_sha256": "3bc8ac1ef908ad4bcaeaf2bc4a3c39d8721dd0f9be5e53d56565742c7c99de2f",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_031.png",
+      "new": "images_consumer_v111/img_032.png",
+      "old_sha256": "7a0b74680daa867b498aa29bb8d3d1de0beebc62bd599ecb3afdfcdcae6daa4b",
+      "new_sha256": "28357cb80fa9bd06bf2ac665c769926cc6939d71f2d8f55f8cadb0de35c57a77",
+      "assessment": "字节变化，联系图目视主体一致"
+    },
+    {
+      "old": "images_consumer_v109/img_032.png",
+      "new": "images_consumer_v111/img_033.png",
+      "old_sha256": "c639a8ddd3ca62552ad54e7794a117ebe2bad37504453ddc638447cac5a27e07",
+      "new_sha256": "d70e85463ce9303d2fe3d7da3d1a13341981c292551b5382ef3e80f5f6778223",
+      "assessment": "字节变化，联系图目视主体一致"
+    }
+  ]
+}

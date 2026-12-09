@@ -1,0 +1,384 @@
+--- previous-v1.0.10
++++ 2026-12-09-v1.0.11
+@@ -293,116 +293,183 @@
+ AI-Powered Travel Experience
+ Enhance the user experience with AI hotel recommendations, AI-generated review summaries, and an AI Hotel Assistant to help users make informed booking decisions.
+-Module 2.1 - Long-Stay Deals
+-Overview
+-The Long Stay Deals feature enables users to discover and book accommodations with exclusive discounts for extended stays. Unlike the standard hotel booking entry, long-stay is provided as a dedicated entry point on the mTrip Home page to increase visibility and promote long-stay campaigns.
+-The booking journey remains largely consistent with the existing hotel booking flow, allowing users to enjoy a familiar booking experience while automatically receiving eligible long-stay discounts based on their stay duration.Objectives
+-Promote long-stay accommodations through a dedicated Home page entry.
++Module 2.1 – Long-Stay Deals
++Updated on: 8 December 2026
++2.1.1. Overview
++The Long Stay feature allows users to receive special discounts when booking hotels for extended stays.
++Users can select a stay duration of at least 7 nights. The app will automatically identify eligible Long Stay discounts based on the selected date range and display applicable discount information throughout the Hotel Search Results, Hotel Detail, and Checkout pages.
++The feature will reuse the existing hotel booking workflow while applying eligible Long Stay discounts according to each hotel's individual discount configuration.
++2.1.2. Objectives
++Promote long-stay accommodations through a dedicated entry point on the Hotel Home Page.
+ Encourage longer bookings by displaying attractive discount tiers.
+-Reuse the existing hotel booking workflow to reduce complexity.
+-Automatically calculate and apply eligible long-stay discounts.
+-Support long-stay exclusive promotions and coupons.
+-Entry Point of “Long Stay Deals” | “Long Stay”
+-A dedicated "Long Stay" icon button shall be displayed on the mTrip Home page as a standalone service, separate from the existing Hotel entry.
+-Selecting the Long Stay entry shall navigate users to the Long Stay Deals search experience.User Flow Diagram
+-Functional Requirements
+-1. Long Stay Entry
+-The system shall provide a dedicated “Long Stay” icon entry on the Home page.
+-The entry shall:
+-Be visually separated from the standard Hotel service.
+-Navigate users to the Long Stay Deals page.
+-Allow future campaign banners and promotional content.
+-2. Long Stay Deals Search Page
+-The system shall display a dedicated search page titled "Long-Stay Deals."
+-The search form shall reuse the existing hotel search experience, including:
+-Destination
+-Check-in Date
+-Check-out Date
+-Guest & Room Selection
+-Myanmar Citizen Selection
+-3. Stay Duration Validation
+-The system shall automatically calculate the total stay duration after users select their check-in and check-out dates.
+-The calculated duration shall determine whether the booking qualifies for a long-stay deal.
+-
+-Example: 
++Reuse the existing hotel booking workflow to reduce development complexity.
++Automatically identify, calculate, and apply eligible Long Stay discounts.
++Support Long Stay-exclusive promotions and coupons.
++Display accurate discount and savings information throughout the booking journey.
++2.1.3. Long Stay Entry Point
++The Long Stay promotional section will be available under the Hotel and Homestay section on the mTrip Home Page.
++Users can access the Long Stay feature by selecting Hotels and choosing their preferred Check-in and Check-out dates.
++2.1.4. Long Stay User Flow Diagram
++
++The Long Stay workflow follows these steps:
++Click the "Hotels" icon on the mTrip Home Page.
++Select the Check-in and Check-out dates.
++Click the "Confirm" button after selecting a date range of at least 7 nights.
++The system calculates the selected stay duration.
++The "Long Stay" label appears above the Search Input Box when the selected stay duration is at least 7 nights.
++The applicable discount tier in the "Stay Longer, Save More" section becomes highlighted.
++Click the "Search" button.
++The system displays hotels matching the user's search criteria, including eligible Long Stay deals and other applicable promotions.
++Select a hotel and continue with the existing Hotel Booking Workflow.
++The applicable Long Stay discount is reflected in the booking price breakdown.
++
++2.1.4.1 Long Stay UI Screen Flow: (Step 1 to 5)
++
++2.1.5. Hotel Home Page UI – Stay Longer, Save More
++Admin Configuration: Not Required
++The "Stay Longer, Save More" promotional section will be displayed under the Hotel and Homestay section.
++2.1.5.1 UI Content
++Card Title: Stay Longer, Save More
+ Stay Duration
+-Eligible
+-2 Nights
+-No
+-5 Nights
+-No
++Discount Display
+ 7 Nights
+-Yes
++Up to 5%
+ 14 Nights
+-Yes
++Up to 10%
+ 30 Nights
+-Yes
+-The minimum qualifying duration shall be configurable through the Admin Portal.
+-4. Long Stay Discount Tier
+-The system shall support configurable discount tiers based on stay duration.
+-Example configuration:
+-Stay Duration
+-Discount
++Up to 25%
++60 Nights
++Up to 30%
++90 Nights
++Up to 40%
++Note: The above percentages are sample data for UI illustration. Actual discount percentages must be dynamically retrieved from active hotel Long Stay discount configurations stored in the database. Since discount configurations may vary by hotel, the app should display only stay duration tiers that have valid discount configurations. If no discount configuration exists for a specific tier (e.g., 60 or 90 nights), that tier must be hidden completely without displaying a blank discount value.
++2.1.5.2 Display Rules
++Initially, the "Stay Longer, Save More" section and discount tiers are displayed in an unhighlighted state with reduced opacity.
++When the user selects a date range of at least 7 nights and confirms the selection, the applicable Long Stay UI elements become highlighted.
++The "Long Stay" label appears above the Search Input Box only when the selected date range is at least 7 nights.
++The promotional section must display the following duration tiers: 7, 14, 30, and 90 nights.
++The discount percentage for each tier must be dynamically retrieved from active hotel Long Stay discount configurations stored in the database.
++The system must extract and display the highest eligible discount percentage across all participating hotels for each corresponding duration tier.
++No separate Admin configuration is required for the Hotel Home Page promotional section for Long Stay: “Stay Longer, Save More”.
++2.1.6. Long Stay Discount Data Extraction Logic
++The Home Page promotional section must use dynamic data retrieved from the database.
++Since each hotel may have different Long Stay discount configurations, the system must retrieve the highest active discount percentage for each duration tier across eligible hotels.
++2.1.6.1 Sample Database Data
++Hotel
+ 7 Nights
+-Save 30%
+ 14 Nights
+-Save 35%
+ 30 Nights
+-Save 45%
+-60 Nights
+-Save 50%
+-The system shall determine the highest eligible tier automatically.
+-Discount percentages and qualifying durations shall be configurable.
+-5. Search Result Display
++90 Nights
++Hotel A
++5%
++10%
++20%
++35%
++Hotel B
++3%
++8%
++25%
++40%
++Hotel C
++4%
++10%
++15%
++30%
++Highest Discount
++5%
++10%
++25%
++40%
++2.1.6.2 Expected Home Page Display
++Duration
++Displayed Discount
++7 Nights
++Up to 5%
++14 Nights
++Up to 10%
++30 Nights
++Up to 25%
++90 Nights
++Up to 40%
++2.1.6.3 System Logic
++Retrieve active Long Stay discount configurations from the database.
++Identify eligible hotel discount configurations for each duration tier.
++Group the configurations by duration tier.
++Extract the highest discount percentage for each tier.
++Return the extracted percentages to the Consumer App.
++Display the values dynamically without requiring separate Admin configuration for the Home Page promotional section.
++If no active eligible hotel configuration exists for a particular tier, the system must not display an invented or default discount percentage for that tier.
++2.1.7. Hotel Search Results
++The hotel search results must display all hotels matching the user's search criteria, including:
++Hotels with Long Stay discounts.
++Hotels with other promotional discounts.
++Hotels without any discounts or promotions.
++2.1.7.1 Display Rules
++Each hotel may have different discount offers based on its own configured discount rules.
++For hotels eligible for Long Stay discounts, display the applicable Long Stay promotional information based on the user's selected date range and the hotel's own configuration.
++The highest discount percentage displayed on the Home Page must not be automatically applied to every hotel.
++Hotels without eligible Long Stay discounts can still appear in the search results if they match the user's search criteria.
++Other applicable promotions and discounts must follow the existing hotel listing rules.
++All displayed discount and promotional information must accurately reflect the actual offers applicable to the user's booking.
++Existing hotel search ranking, filtering, sorting, and promotional display logic must remain unchanged, except for the addition of applicable Long Stay discount information.
++2.1.7.2 Long Stay Information on Hotel Cards
+ Eligible hotels shall display Long Stay promotional information directly on the hotel card.
+ Example information:
+-Long Stay Deal badge
+-Save XX%
+-Original Price
+-Discounted Price
+-Total Savings
+-Hotels that do not participate in Long Stay Deals shall continue displaying their normal pricing.6. Hotel Detail Page
++Long Stay Deal badge.
++Save XX%.
++Original Price.
++Discounted Price.
++Total Savings.
++Hotels that do not participate in Long Stay Deals shall continue displaying their normal pricing and any other applicable promotional information according to existing hotel listing rules.
++2.1.8. Hotel Detail Page
+ For eligible bookings, the Hotel Detail page shall display:
+-Long Stay Deal badge
+-Eligible discount percentage
+-Original price
+-Discounted price
+-Total savings
+-7. Long Stay Coupon
+-The system shall support Long Stay exclusive coupons.
++Long Stay Deal badge.
++Eligible Long Stay discount percentage.
++Original Price.
++Discounted Price.
++Total Savings.
++The displayed discount must follow the selected date range and the hotel's own Long Stay discount configuration.
++2.1.9. Long Stay Coupon
++The system shall support Long Stay-exclusive coupons.
+ Eligible users may:
+-Claim Long Stay coupons
+-View available Long Stay coupons
+-Apply eligible coupons during checkout
+-Coupon validation shall follow the existing Promotion & Coupon module.8. Checkout
+-The checkout process shall remain identical to the standard Hotel booking flow.
+-If the booking qualifies for Long Stay Deals, the pricing summary shall display:
+-Original Price
+-Long Stay Discount
+-Coupon Discount (if applicable)
+-Final Payable Amount
+-All discounts shall be calculated before payment.
+-9. Business Rules for Long Stay Deals 
+-Rule
+-Description
+-BR-01
+-Long Stay shall be accessed through a dedicated Home page entry. “Long Stay”
+-BR-02
+-The booking flow shall reuse the standard Hotel booking journey.
+-BR-03
+-Stay duration shall be calculated automatically based on check-in and check-out dates.
+-BR-04
+-Long Stay discounts shall only apply when the booking meets the configured minimum stay duration.
+-BR-05
+-Discount tiers shall be configurable through the Admin Portal.
+-BR-06
+-The highest eligible discount tier shall be applied automatically.
+-BR-07
+-Long Stay discounts shall be reflected throughout Search Results, Hotel Detail, Checkout, and Booking Confirmation.
+-BR-08
+-Long Stay coupons shall follow the existing coupon eligibility and validation rules.
+-BR-09
+-Hotels without configured Long Stay Deals shall continue displaying standard pricing.
+-BR-10
+-Long Stay discounts and coupons may be stackable or mutually exclusive based on campaign configuration defined in the Promotion module.
++Claim available Long Stay coupons.
++View available Long Stay coupons.
++Apply eligible Long Stay coupons during Checkout.
++Coupon eligibility and validation shall follow the existing Promotion & Coupon module rules.
++2.1.10. Checkout
++The Checkout process shall remain identical to the standard Hotel Booking Workflow, with the addition of Long Stay discount information in the pricing summary.
++For eligible bookings, the pricing summary shall display:
++Original Price.
++Long Stay Discount.
++Coupon Discount (if applicable).
++Final Payable Amount.
++All applicable discounts must be calculated before payment, following the existing Promotion & Coupon calculation and validation rules.
++2.1.11. Business Rules
++No.
++Business Rules
++1
++Long Stay eligibility starts from a minimum stay of 7 nights.
++2
++The system must calculate the stay duration using Check-in and Check-out dates.
++3
++The "Stay Longer, Save More" section must be displayed in an unhighlighted state initially and highlighted when the selected stay duration is at least 7 nights.
++4
++The "Long Stay" label must appear above the Search Input Box only when the selected stay duration is at least 7 nights.
++5
++Home Page discount percentages must be dynamically extracted from active hotel Long Stay discount configurations.
++6
++The system must display the highest eligible discount percentage for each duration tier across participating hotels.
++7
++Admin does not need to configure the Hotel Home Page’s Long Stay promotional discount percentages separately.
++8
++Each hotel's actual Long Stay discount must follow its own configured discount rules.
++9
++The Home Page's highest advertised discount must not be applied automatically to every hotel.
++10
++Hotels without eligible Long Stay discounts must not receive Long Stay discounts but may still appear in search results.
++11
++Long Stay-exclusive coupons must follow the existing Promotion & Coupon validation rules.
++12
++The existing hotel booking and payment workflow remains unchanged except for the addition of Long Stay discount application and pricing display.
++
+ Module 3: Hotel Listing, Filter & SortingHotel FilterThe Hotel Filter feature allows users to quickly refine hotel search results based on their preferences and requirements. Users can apply multiple filters at once, including:
+ Price Range
+@@ -616,19 +683,14 @@
+ Star Rating (if available)
+ Users may tap a hotel card to open the hotel detail page.
+-Delete Saved Hotel
+-The system shall support swipe-to-delete.
+-Swipe Action
+-The user swipes a hotel card to the left.
+-A Delete icon appears.
+-The user taps the Delete icon.
+-The hotel is removed from the saved list.
+-A toast message is displayed:
++Remove Saved Hotel
++Users can click the save button again to remove the saved hotel from the list. 
+ Removed from Saved Hotels
+ The hotel card disappears from the list.
+ Business Rules
+ Users may save an unlimited number of hotels.
+-Deleted hotels can be saved again from the hotel detail page.
++Removed hotels can be saved again from the hotel detail page.
+ Removing a hotel from Saved Hotels does not affect any bookings or booking history.
+ Saved Hotels are synchronized with the user's account across supported devices.
++If saved hotels is not available/inactive, it will show with gray color and unavailable. 
+ 
+ Module 8: Payment (Settlement) Overview
+@@ -1625,5 +1687,4 @@
+ App Store and Play Store icons can require a new application release when changed; all other theme assets update dynamically through the configured theme.
+ —-----------—-----------—-----------—-----------—-----------—-----------—-----------—-----------—-----------—-----
+-
+ Module 16 – User Guidance & Tutorials 
+ Module Objective
+@@ -2476,4 +2537,58 @@
+ The feature must support both Email and Phone verification methods.
+ The updated password must be available for login immediately after the reset is completed.
++19.4.6 Password Policy & Validation Rules
++Password Requirements
++The Consumer App must enforce the following password requirements for all newly created or updated passwords.
++ID
++Requirement
++Business Rules
++PW-01
++Minimum Password Length
++Password must contain at least 8 characters.
++PW-02
++Maximum Password Length
++Password must not exceed 32 characters.
++PW-03
++Uppercase Requirement
++Password must contain at least 1 uppercase letter (A–Z).
++PW-04
++Lowercase Requirement
++Password must contain at least 1 lowercase letter (a–z).
++PW-05
++Special Character Requirement
++Password must contain at least 1 special character (e.g. @, #, $, !).
++PW-06
++Number Requirement
++Numbers are optional.
++PW-07
++Registration Validation
++Apply all password requirements during Guest Registration.
++PW-08
++Change Password Validation
++Apply all password requirements when users change their passwords.
++PW-09
++Reset Password Validation
++Apply all password requirements when users reset their passwords.
++PW-10
++Sign In Validation
++Existing users with passwords created under the previous 6–32 character policy must be allowed to sign in normally.
++PW-11
++Backward Compatibility
++Existing users with 6–7 character passwords must not be forced to reset their passwords.
++PW-12
++Sign In Button Validation
++Enable the Sign In button when all required fields are completed and the password contains at least 6 characters.
++Important Notes:
++The new password length requirement is 8–32 characters (not exactly 8 characters) and applies to:
++Guest Registration.
++Change Password (New Password field).
++Forgot/Reset Password.
++Existing users with valid 6–7 character passwords can continue signing in using their current passwords. The Sign-in screen must not enforce the new 8-character minimum for existing passwords.
++When an existing user with a 6–7 character password changes or resets their password, the new password must comply with the updated 8–32 character requirement.
++During Change Password, the Current Password field must accept the user's existing valid password, including passwords shorter than 8 characters. The 8-character minimum applies only to the New Password field.
++No mandatory password reset or immediate reset prompt is required for existing users with 6–7 character passwords. They can continue using their existing passwords until they voluntarily change or reset them.
++Password validation must be enforced on both frontend and backend.
++Passwords must be securely stored using an appropriate password hashing mechanism.
++
+ 19.5 Manage Payment Cards
+ The Manage Payment Cards feature allows users to securely save, view, and remove payment cards for use with supported mTrip transactions.
+@@ -2922,4 +3037,8 @@
+ Nov 25, 2026
+ 8.9. Pay at Hotel Settlement Scenarios (for Pay at Hotel Bookings Only)
++1.0.11
++Dec 9, 2026
++- 19.4.6 Password Policy & Validation Rules (Min 8 Characters)
++- Module 2.1 – Long-Stay Deals
+ 
+ 

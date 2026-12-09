@@ -1,0 +1,513 @@
+{
+  "version": "1.0.11",
+  "source_revision": "2026-12-09",
+  "updated_on": "2026-12-09",
+  "previous_version": "1.0.10",
+  "previous_manifest": "导入清单-v1.0.10-2026-12-01.json",
+  "source_directory": "F:\\tesa\\translate",
+  "source_input": "mTrip_ Consumer App PRD_v1.0.11.zh.md",
+  "source_file": "mTrip_ Consumer App PRD_v1.0.11_中文版.md",
+  "source_sha256": "a93d820c753255bcbf6b91885fed3ca12d816496fa06cb2cd033ab835b115bd6",
+  "source_lines": 3357,
+  "docx_input": "mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx",
+  "docx_file": "mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx",
+  "docx_sha256": "4dfd42f1b226ae403f2029c1252669427482a25a94b01dda70c9c80133271c9a",
+  "sections": [
+    {
+      "path": "01-产品与范围/PRD 文档信息.md",
+      "start": 1,
+      "end": 18
+    },
+    {
+      "path": "01-产品与范围/产品定位、目标与约束.md",
+      "start": 23,
+      "end": 42
+    },
+    {
+      "path": "01-产品与范围/用户画像.md",
+      "start": 43,
+      "end": 52
+    },
+    {
+      "path": "02-业务流程/使用旅程与平台工作流.md",
+      "start": 53,
+      "end": 66
+    },
+    {
+      "path": "03-功能模块/M01-整体酒店预订旅程与预订生命周期.md",
+      "start": 67,
+      "end": 99
+    },
+    {
+      "path": "03-功能模块/M01.1-多酒店预订、添加住宿与模式限制.md",
+      "start": 100,
+      "end": 216
+    },
+    {
+      "path": "03-功能模块/M02-酒店搜索与发现.md",
+      "start": 217,
+      "end": 248
+    },
+    {
+      "path": "03-功能模块/M02.1-长住优惠.md",
+      "start": 249,
+      "end": 447
+    },
+    {
+      "path": "03-功能模块/M03-酒店列表、筛选与排序.md",
+      "start": 448,
+      "end": 491
+    },
+    {
+      "path": "03-功能模块/M04-酒店详情与房型选择.md",
+      "start": 492,
+      "end": 533
+    },
+    {
+      "path": "03-功能模块/M04.1-与物业或酒店聊天.md",
+      "start": 534,
+      "end": 548
+    },
+    {
+      "path": "03-功能模块/M05-住客信息.md",
+      "start": 549,
+      "end": 562
+    },
+    {
+      "path": "03-功能模块/M06-定价、促销与保险.md",
+      "start": 563,
+      "end": 576
+    },
+    {
+      "path": "03-功能模块/M06.1-促销中心与我的优惠券.md",
+      "start": 577,
+      "end": 618
+    },
+    {
+      "path": "03-功能模块/M07-预订偏好与常旅客信息.md",
+      "start": 619,
+      "end": 715
+    },
+    {
+      "path": "03-功能模块/M07.3-轻量模式.md",
+      "start": 716,
+      "end": 733
+    },
+    {
+      "path": "03-功能模块/M07.2-收藏的酒店.md",
+      "start": 734,
+      "end": 776
+    },
+    {
+      "path": "03-功能模块/M08-支付、活动出资与结算.md",
+      "start": 777,
+      "end": 1039
+    },
+    {
+      "path": "03-功能模块/M09-预订确认、管理与异常取消.md",
+      "start": 1040,
+      "end": 1155
+    },
+    {
+      "path": "03-功能模块/M10-通知中心.md",
+      "start": 1156,
+      "end": 1198
+    },
+    {
+      "path": "03-功能模块/M10.1-预订风险管理与申诉.md",
+      "start": 1199,
+      "end": 1257
+    },
+    {
+      "path": "02-业务流程/取消退款与平台费政策.md",
+      "start": 1258,
+      "end": 1295
+    },
+    {
+      "path": "03-功能模块/M11-评价、评分与 AI 评价摘要.md",
+      "start": 1296,
+      "end": 1410
+    },
+    {
+      "path": "03-功能模块/M12-AI 酒店助手（阶段2）.md",
+      "start": 1411,
+      "end": 1424
+    },
+    {
+      "path": "03-功能模块/M13-在线客服与客户支持.md",
+      "start": 1425,
+      "end": 1481
+    },
+    {
+      "path": "03-功能模块/M14-联盟与推荐计划.md",
+      "start": 1482,
+      "end": 1547
+    },
+    {
+      "path": "03-功能模块/M15-动态 App 主题管理.md",
+      "start": 1548,
+      "end": 1618
+    },
+    {
+      "path": "03-功能模块/M16-用户引导与教程.md",
+      "start": 1619,
+      "end": 1751
+    },
+    {
+      "path": "03-功能模块/M17-酒店预订 UI、UX 与功能更新.md",
+      "start": 1752,
+      "end": 1781
+    },
+    {
+      "path": "03-功能模块/M17.1-预订取消入口.md",
+      "start": 1782,
+      "end": 1794
+    },
+    {
+      "path": "03-功能模块/M17.2-轻量模式与完整模式.md",
+      "start": 1795,
+      "end": 1807
+    },
+    {
+      "path": "03-功能模块/M17.3-设置个人资料.md",
+      "start": 1808,
+      "end": 1825
+    },
+    {
+      "path": "03-功能模块/M17.4-多客房选择与数量同步.md",
+      "start": 1826,
+      "end": 1857
+    },
+    {
+      "path": "03-功能模块/M17.5-优惠券资格与后台配置.md",
+      "start": 1858,
+      "end": 1899
+    },
+    {
+      "path": "03-功能模块/M17.6-优惠券分配与折扣分摊.md",
+      "start": 1900,
+      "end": 1948
+    },
+    {
+      "path": "03-功能模块/M18-mTrip 钱包.md",
+      "start": 1949,
+      "end": 2182
+    },
+    {
+      "path": "03-功能模块/M19-账户删除与余额没收.md",
+      "start": 2183,
+      "end": 2285
+    },
+    {
+      "path": "03-功能模块/M19.1-App 更新与强制更新.md",
+      "start": 2286,
+      "end": 2299
+    },
+    {
+      "path": "03-功能模块/M19.2-关联邮箱与关联手机号.md",
+      "start": 2300,
+      "end": 2345
+    },
+    {
+      "path": "03-功能模块/M19.3-联系我们.md",
+      "start": 2346,
+      "end": 2366
+    },
+    {
+      "path": "03-功能模块/M19.4-忘记密码.md",
+      "start": 2367,
+      "end": 2442
+    },
+    {
+      "path": "03-功能模块/M19.5-管理支付卡.md",
+      "start": 2443,
+      "end": 2547
+    },
+    {
+      "path": "03-功能模块/M19.6-重置密码与设置新密码.md",
+      "start": 2548,
+      "end": 2645
+    },
+    {
+      "path": "03-功能模块/M20-到店支付.md",
+      "start": 2646,
+      "end": 2753
+    },
+    {
+      "path": "04-验收标准/验收汇总说明.md",
+      "start": 2754,
+      "end": 2757
+    },
+    {
+      "path": "04-验收标准/P1-01-入驻与 KYC.md",
+      "start": 2758,
+      "end": 2764
+    },
+    {
+      "path": "04-验收标准/P1-02-酒店预订.md",
+      "start": 2765,
+      "end": 2772
+    },
+    {
+      "path": "04-验收标准/P1-03-餐饮服务.md",
+      "start": 2773,
+      "end": 2779
+    },
+    {
+      "path": "04-验收标准/P1-05-统一搜索及汇总附注.md",
+      "start": 2780,
+      "end": 2786
+    },
+    {
+      "path": "05-设计与集成/设计与原型说明.md",
+      "start": 2787,
+      "end": 2792
+    },
+    {
+      "path": "05-设计与集成/技术考量.md",
+      "start": 2793,
+      "end": 2796
+    },
+    {
+      "path": "06-规划与治理/成功指标.md",
+      "start": 2797,
+      "end": 2802
+    },
+    {
+      "path": "06-规划与治理/原文待解决问题.md",
+      "start": 2803,
+      "end": 2806
+    },
+    {
+      "path": "06-规划与治理/原文问答.md",
+      "start": 2807,
+      "end": 2816
+    },
+    {
+      "path": "06-规划与治理/功能时间线与阶段规划.md",
+      "start": 2817,
+      "end": 2840
+    },
+    {
+      "path": "06-规划与治理/PRD 检查清单.md",
+      "start": 2841,
+      "end": 2864
+    },
+    {
+      "path": "06-规划与治理/版本变更历史.md",
+      "start": 2865,
+      "end": 2881
+    },
+    {
+      "path": "03-功能模块/联盟推广-M01-账户与激活.md",
+      "start": 2882,
+      "end": 2945
+    },
+    {
+      "path": "03-功能模块/联盟推广-M02-推荐链接与归因.md",
+      "start": 2946,
+      "end": 3032
+    },
+    {
+      "path": "03-功能模块/联盟推广-M03-佣金管理.md",
+      "start": 3033,
+      "end": 3138
+    },
+    {
+      "path": "03-功能模块/联盟推广-M04-工作台.md",
+      "start": 3139,
+      "end": 3173
+    },
+    {
+      "path": "03-功能模块/联盟推广-M05-收款账户.md",
+      "start": 3174,
+      "end": 3206
+    },
+    {
+      "path": "03-功能模块/联盟推广-M06-提现与结算.md",
+      "start": 3207,
+      "end": 3272
+    },
+    {
+      "path": "03-功能模块/联盟推广-M07-提现记录.md",
+      "start": 3273,
+      "end": 3299
+    },
+    {
+      "path": "03-功能模块/联盟推广-M08-后台报表与审计.md",
+      "start": 3300,
+      "end": 3335
+    },
+    {
+      "path": "03-功能模块/联盟推广-M09-通用业务规则.md",
+      "start": 3336,
+      "end": 3357
+    }
+  ],
+  "images": [
+    {
+      "path": "08-原始资料/images_consumer_v111/img_001.png",
+      "sha256": "3ff4765c3fed4fc611f660e1156ec3ce28fe041a91b3ce4fc2d51449d27fe9f0"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_002.png",
+      "sha256": "ce42e86c4ace87bcd0ab3a123ffa9f69d0b302c40d0800c828ec26d70ae159a8"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_003.png",
+      "sha256": "55e269c71c74c597e4d3d9fb1cf19349ca5cb77dae0baa168c4d5773b7155b04"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_004.png",
+      "sha256": "c15fd83f27851055b4926d85bdec40a2cb908704214ec90144f7ab63360c0cee"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_005.png",
+      "sha256": "e4c15752539a1f7c998f8d5991c240cbe50545ee93ce6b8b05de427ca3784dc0"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_006.png",
+      "sha256": "8c95ee36239f6fc7ef7faf0055079d126590b38351523bf0ad8e2dafb4601fc5"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_007.png",
+      "sha256": "5f65db092f8883d3d1db96c592f744bbc5f0e7a9c8ec5ef5702e4515d20add28"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_008.png",
+      "sha256": "a5eab9c8346e4c43e56a517272dbfc2787b5a072b4bcc219d05862a99218b5c7"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_009.png",
+      "sha256": "47f55f907e85f2c19dd1ce1c4e0dffaf6771978fe5de2576ec8f1cbcc377a763"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_010.png",
+      "sha256": "8f4bc814f7d8c5752ba9649dd9904cc1b52aba85ca501366e585efca0bac56e6"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_011.png",
+      "sha256": "cd1d6b39ba96ea1ae7e4c00ca4d7e12f8fdc86e4bafd87dc8fe905d682ebdf91"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_012.png",
+      "sha256": "e064550bc8bcf9326a85c7fbac31733be7b77101cab5ae4b2edb95722d371a9e"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_013.png",
+      "sha256": "c15647c7801e59b1396131bdc0fc0544b72dd9c63579141dcc12a48941295f10"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_014.png",
+      "sha256": "00bb5a5411fa0f5f55879670b3bef591b2a2424275d0bee2df8e499ee5c898ae"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_015.png",
+      "sha256": "71cc3306cebd19194106165da923555a2f506cc30568278d1b25a7b3fa502ef5"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_016.png",
+      "sha256": "3b814b2b164fb6ca375ff263bb98ba707479e1879e64c9e825887f6557f1eedd"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_017.png",
+      "sha256": "d9d2dd4a32388e2bdb6e113dcda93795be75addfc61c0e7f9bc83adb1e803e46"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_018.png",
+      "sha256": "7460a71700b354e4b93ae73684ffe271c9d3797a5ee470d0e6d4dbdbad24c3cb"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_019.png",
+      "sha256": "df0ad4c75f7dc4742f8ce13e627687f2ce68f1892a3c8cb274ca4873b93f9576"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_020.png",
+      "sha256": "2727d2b44481977a7d09ae84ed29bffface4ff62252ef333c7b496cc9d992bae"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_021.png",
+      "sha256": "8c9bf841050a74a72752916c7479214ae49963611ed7f8dce7228ebddf05caf5"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_022.png",
+      "sha256": "145352faef59e41b6f91e0fb06a4dfc1ca4227d36160937d45e4e6efa3fb2eab"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_023.png",
+      "sha256": "be940578740dad521cf34b187779f9a31658e154e97b05b3c9f7bfa68ce019e1"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_024.png",
+      "sha256": "d310f9bbe5fbed4fb8e2a0750d76c9acc8a8aea87482424dd7a998fc0c35e75b"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_025.png",
+      "sha256": "b43d27f516b10f1efc1dd7229573dabdda9358e396df6f1d401437aa61a58d20"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_026.png",
+      "sha256": "6727762fe35f58e1be33c6f26902e4156fed098af52c58f031573d98a01e2abf"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_027.png",
+      "sha256": "ef6e06be63b7b65f1505c414157863cbe4ec2a0ab3e1f75f28e47cd8211adc8d"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_028.png",
+      "sha256": "8c5caea3ff722aceddf918f0fd3504ba5a6c37450fdb13bbfe019f392e5755c0"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_029.png",
+      "sha256": "78945b979ef056a85236b169faf009c364d5ea6c9c65d2720d2db915be1fc70b"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_030.png",
+      "sha256": "5bef010bda49782b6c8267b84ba39f79621ef45a8c045f3c8c92f2ea586f4fd2"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_031.png",
+      "sha256": "3bc8ac1ef908ad4bcaeaf2bc4a3c39d8721dd0f9be5e53d56565742c7c99de2f"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_032.png",
+      "sha256": "28357cb80fa9bd06bf2ac665c769926cc6939d71f2d8f55f8cadb0de35c57a77"
+    },
+    {
+      "path": "08-原始资料/images_consumer_v111/img_033.png",
+      "sha256": "d70e85463ce9303d2fe3d7da3d1a13341981c292551b5382ef3e80f5f6778223"
+    }
+  ],
+  "omitted_lines": [
+    19,
+    20,
+    21,
+    22
+  ],
+  "changed_sections": [
+    "01-产品与范围/PRD 文档信息.md",
+    "03-功能模块/M01-整体酒店预订旅程与预订生命周期.md",
+    "03-功能模块/M01.1-多酒店预订、添加住宿与模式限制.md",
+    "03-功能模块/M02-酒店搜索与发现.md",
+    "03-功能模块/M02.1-长住优惠.md",
+    "03-功能模块/M06-定价、促销与保险.md",
+    "03-功能模块/M07-预订偏好与常旅客信息.md",
+    "03-功能模块/M07.2-收藏的酒店.md",
+    "03-功能模块/M08-支付、活动出资与结算.md",
+    "03-功能模块/M09-预订确认、管理与异常取消.md",
+    "02-业务流程/取消退款与平台费政策.md",
+    "03-功能模块/M11-评价、评分与 AI 评价摘要.md",
+    "03-功能模块/M12-AI 酒店助手（阶段2）.md",
+    "03-功能模块/M13-在线客服与客户支持.md",
+    "03-功能模块/M14-联盟与推荐计划.md",
+    "03-功能模块/M16-用户引导与教程.md",
+    "03-功能模块/M19-账户删除与余额没收.md",
+    "03-功能模块/M19.2-关联邮箱与关联手机号.md",
+    "03-功能模块/M19.4-忘记密码.md",
+    "03-功能模块/M19.6-重置密码与设置新密码.md",
+    "03-功能模块/M20-到店支付.md",
+    "06-规划与治理/版本变更历史.md",
+    "03-功能模块/联盟推广-M01-账户与激活.md",
+    "03-功能模块/联盟推广-M06-提现与结算.md"
+  ]
+}

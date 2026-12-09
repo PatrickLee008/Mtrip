@@ -1,23 +1,23 @@
 ---
 type: "prd-extract"
 product: "mTrip Consumer App"
-prd_version: "1.0.10"
+prd_version: "1.0.11"
 imported_on: "2026-10-25"
-updated_on: "2026-12-01"
-source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.10_2026-12-01_中文版|完整 PRD 原文]]"
-tags: ["mtrip/consumer", "prd/v1-0-10"]
-source_lines: "1505-1575"
-source_sha256: "525bc1b6d1a6c3e4cdcf3ed02a22bffe12ff85974ac14d33f5e9365c01af9a16"
-source_revision: "2026-12-01"
+updated_on: "2026-12-09"
+source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|完整 PRD 原文]]"
+tags: ["mtrip/consumer", "prd/v1-0-11"]
+source_lines: "1548-1618"
+source_sha256: "a93d820c753255bcbf6b91885fed3ca12d816496fa06cb2cd033ab835b115bd6"
+source_revision: "2026-12-09"
 ---
 
 # M15-动态 App 主题管理
 
 > [!info] 原文摘录
-> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.10_2026-12-01_中文版|mTrip_ Consumer App PRD_v1.0.10_2026-12-01_中文版]]，第 1505–1575 行（按导入快照计）。
+> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|mTrip_ Consumer App PRD_v1.0.11_中文版]]，第 1548–1618 行（按导入快照计）。
 > 下方保留原文措辞、表格、状态与重复条款，仅调整图片路径；整理标题与关联阅读置于摘录区外。
 
-<!-- PRD_SOURCE_START:1505-1575 -->
+<!-- PRD_SOURCE_START:1548-1618 -->
 ## 模块 15：动态 App 主题管理
 
 ### 概述
