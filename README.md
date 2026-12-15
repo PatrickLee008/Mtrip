@@ -475,6 +475,7 @@ cd ../admin-web && npm install && npm run dev    # http://localhost:5173,接口�
 
 ## 核心开发约定(速览,详细定义见上表)
 
+- **消费者多端兼容**。Android、iOS 持续使用，微信小程序接入同一后端。修改后端组件、共享服务、接口或数据结构时，保持已发布 App 的路由、鉴权签名、请求与响应字段、错误码及业务状态含义兼容。新增入参可省略且默认行为不变，微信专属能力独立接入，无法兼容时并行保留旧版本。先验证旧客户端可直接使用新后端，再按端启用新能力。详见[三阶段执行计划与回归清单](docs/plans/26-微信小程序执行计划.md)。
 - **统一响应** `{code, message, data}`,成功 `code=0`;分页 `data={list,total,page,pageSize}`;错误码 40101/40102 未登录、40301/40302 无权限(全码表:`backend/shared/src/Constants/ErrorCode.php`)。
 - **字段命名**:请求入参驼峰,列表行 snake_case 直出(例外见 HANDOFF 第 4 节)。
 - **路由前缀**:管理端 `/api/v1/admin/{模块}/*`,移动端 `/api/v1/app/{模块}/*`,由网关按二级模块分发到对应服务。
