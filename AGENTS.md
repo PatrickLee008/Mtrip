@@ -6,7 +6,7 @@
 
 | 需要什么 | 去哪里 |
 |---|---|
-| 新会话接手全部上下文(第一入口) | [docs/plans/HANDOFF.md](docs/plans/HANDOFF.md) |
+| 接手已有任务 | 在 [HANDOFF](docs/plans/HANDOFF.md) 按模块、任务号或标题定位相关段落，先核对当前状态 |
 | 规范和约定的完整索引 | [README.md「文档索引」一节](README.md) |
 | 项目进度 / 各模块状态 | [docs/plans/README.md](docs/plans/README.md) |
 | 任务需求依据 / 项目知识库(缺失不阻塞) | [docs/guides/standards/知识库关联开发规范.md](docs/guides/standards/知识库关联开发规范.md) |
@@ -23,4 +23,4 @@
 
 ## 工作方式
 
-每完成一项任务,同步更新 `docs/plans/` 对应模块文件、README 进度表和 HANDOFF.md(约定出处:README「质量基线」)。
+按任务读取上表相关章节。文档更新和验收范围见 [README「质量基线」](README.md#质量基线)。历史任务的指令和授权仅适用于当次任务。

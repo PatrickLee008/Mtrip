@@ -4825,8 +4825,8 @@ merchant-web 房型管理已按 PRD 与在线原型补齐，新增房型采用�
 
 S6已实现并通过核心验证，见[m12/07-s6-delivery.md](./m12/07-s6-delivery.md)。规则独立版本快照、即时/未来生效、下线归档和显式例外；仅超管发布，站点只读适用政策。原始违规/警告不改写，处置及撤销追加compliance_history；暂停/复核恢复走S1状态服务、额外状态权限和明确确认，不能绕过黑名单或恢复其他暂停。站内通知/状态/审计同库事务；外部渠道仍延期。四页面、商户档案入口、警告事件活动来源及导出已接通。32迁移须在08-compliance之后（compose99d1），本地已执行两次成功、商户服务已重启；新权限platform:violation:record未自动授予角色。S1—S6累计470项（S6新增75）、313 PHP、58单测858断言/admin构建/client类型检查通过。空页面、弹窗、中英切换已核验，有数据完整UI、生产及此前扫码/移动端未验项留S7。当前HEAD=da15250，S5已提交，本次S6未暂存/提交/推送；原5个无关文件SHA-256不变。后续先审阅交付报告，再按用户安排进入S7，不自动提交或推送。
 
-> 用途:当 AI 会话上下文超限需要新开会话时,新会话**第一步读取本文件**即可接手全部工作。
-> 维护约定:每完成一个模块或阶段性节点,同步更新本文件的「当前进度」与「下一步」两节。
+> 接手续作时，按模块、任务号或标题查找相关段落，并核对当前工作区。历史任务的执行范围仅供追溯。
+> 「当前进度」和「下一步」的更新条件见 [README「质量基线」](../../README.md#质量基线)。
 
 ## ★ 2026-08-28：S5本地提交授权（最新Git安排）
 
@@ -5577,14 +5577,14 @@ client-app 订房线下一步(2026-09-01,承接本文件顶部「订房向导接
    - **08-6 启动验证 ✅ 2026-07-30 完成**:Docker 29.6.2/Compose v5.3.1 就绪,按 deploy/README.md 第 4 节四步验证全部通过(11 容器全 Up、八服务 healthz ok、网关 **8081** 无签名 POST 返 401 符合预期、MTRIP_SUBMIT_* 注入生效),实际输出记录在 08 计划文件完成记录;**08-7 全链路联调待执行**(登录/CRUD/大屏 → 移动端冒烟 → ClientSignMiddleware 签名链路),完成后模块08 升 100%。启动指南:`docs/guides/setup/启动开发指南.md`。
    - **开发期热更新**:`deploy/docker-compose.override.yml`(compose 自动合并)已把本地 app/、config/、shared/src/ 挂载进容器,各服务日志挂出到 `deploy/logs/<服务名>/`(宿主机直查,已 gitignore);Hyperf 常驻内存,改代码后 `docker compose restart xxx-service`(约 2 秒)生效,仅新增 composer 依赖/改 Dockerfile 才需 `--build`;生产用 `-f docker-compose.yml` 显式指定跳过 override。详见启动指南 2.2 节;Windows 装 Docker Desktop/配 WSL2 见启动指南 2.0 节。
    - ~~shared 包单测~~ ✅ 08-8 完成:`backend/shared/tests/`(bootstrap 自加载+Hyperf 桩,无 vendor 可跑),`D:\BtSoft\php\81\php.exe backend/shared/tests/run.php` 26 用例/96 断言全过;顺带修复 CryptoHelper 空串解密边界(29→28)与 OrderNoGenerator 同毫秒碰撞(随机改自增序列)2 个 bug。
-3. 每完成一阶段:更新 08 计划文件 checkbox、README 进度表、本文件。
+3. 模块 08 的进度记录按 [README「质量基线」](../../README.md#质量基线) 更新。
 
 ## 7. 新会话接手提示词(用户复制粘贴用)
 
+以下仅为模块 08 联调示例，适用于明确要求执行该联调的任务。
+
 ```
-请先读取 docs/plans/HANDOFF.md 和 docs/plans/README.md 了解项目全部进度与约定,
-然后读取 docs/plans/08-部署与网关.md。Docker 环境已就绪,请按其中「恢复联调清单」
-执行 08-6 启动验证与 08-7 全链路联调,修复发现的问题。
-工作方式不变:每完成一项任务同步更新 docs/plans/ 对应模块文件、README 进度表和 HANDOFF.md。
-后端约定见 HANDOFF.md 第4节,前端模式见第5节,模块08 关键事项见第6节。
+请核对 docs/plans/08-部署与网关.md 的恢复联调清单和 HANDOFF 第 6 节的相关记录，
+先确认当前 Docker 环境和已完成项，再按本次授权范围开展 08-6 启动验证或 08-7 全链路联调。
+说明验证结果、未完成项和阻塞原因。
 ```

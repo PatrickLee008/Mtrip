@@ -1,11 +1,10 @@
 # AGENTS.md — admin-web/src 作用域(路由,不承载正文)
 
-在本目录下新建/修改页面前,**必须先读** [docs/plans/HANDOFF.md 第 5 节「前端页面代码模式」](../../docs/plans/HANDOFF.md):useTable、页面结构、弹窗表单、权限指令、动态路由、多语言的权威定义都在那里,本文件不复制。
+页面开发查 [HANDOFF 第 5 节「前端页面代码模式」](../../docs/plans/HANDOFF.md) 中与变更相关的条目。
 
 ## 硬约束
 
-- **新增页面目录必须与菜单 component 字段完全一致**(动态路由 `router/dynamic.ts` 按此解析;菜单种子:`database/seed/02-menu.sql`)。
-- 按钮权限用 `v-perm`,键与后端 `#[Permission]` 注解及菜单种子 perm_key 同键(根 AGENTS.md 硬约定 2)。
+- 页面目录、菜单 component 和按钮权限键遵循[根目录约定 2、3](../../AGENTS.md)。
 - 模板中禁用 `as` 断言与 TS 类型标注(定义见 HANDOFF 第 5 节)。
 
 ## 相关路由

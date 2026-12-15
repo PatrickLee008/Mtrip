@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 文档优先级(本仓库的硬规矩)
 
-本仓库刻意采用「路由而非复制」的文档结构:各级 `AGENTS.md` 只做路由和硬约束,**规范正文的唯一事实源是 `docs/plans/HANDOFF.md`**。因此:
+开发约定查 `docs/plans/HANDOFF.md`，工作方式和验收查 [README「质量基线」](README.md#质量基线)。
 
-1. 动手前先读 **`docs/plans/HANDOFF.md`**(新会话第一入口,含后端约定第 4 节 / 前端模式第 5 节 / 模块 08 关键结论第 6 节)。
+1. 按任务定位 HANDOFF 相关段落。后端见第 4 节，前端见第 5 节，模块 08 历史结论见第 6 节。
 2. 找规范/约定的完整索引看 **`README.md`「文档索引」一节**;找进度看 `docs/plans/README.md`。
 3. 在子目录开发前读该目录的 `AGENTS.md`(`backend/services/AGENTS.md`、`admin-web/src/AGENTS.md`)。
-4. **不要把规范正文复制进 CLAUDE.md 或 AGENTS.md** —— 需要更新约定时改 HANDOFF.md,其余文件只留指针。
+4. 更新约定时修改对应来源，其他文件只留指针。
 
 ## ⚠️ 数据库发布闸门(多次因此发布失败)
 
@@ -18,11 +18,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 常用命令
 
 ```powershell
-# 质量基线统一入口(交付前必跑,任一步失败即非零退出)
+# Windows 代码交付检查，macOS 等价命令见 README「质量基线」
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 #   1) backend 全量 php -l  2) shared 单测  3) admin-web build  4) client-app typecheck
 
-# 单独跑后端纯逻辑单测(无需 vendor/Swoole,47 用例)
+# 单独跑后端纯逻辑单测(无需 vendor/Swoole)
 php backend/shared/tests/run.php
 
 # 单个 PHP 文件语法检查(服务实际跑 Docker,本机 PHP 仅用于 lint)
@@ -53,7 +53,7 @@ bash scripts/db-migrate.sh --validate; bash scripts/db-migrate.sh --status
 # 彻底清库重来(会删数据):cd deploy; ./mtrip.sh clean; ./mtrip.sh build
 ```
 
-后端**没有单测框架/单测命令**;`backend/shared/tests/run.php` 是手写的纯逻辑测试跑器(`tests/bootstrap.php` 自带 Hyperf 桩,无需 composer install)。要单跑某类逻辑,直接编辑该 run.php 的用例列表。
+后端 shared 测试使用 `php backend/shared/tests/run.php`，由 `tests/bootstrap.php` 提供 Hyperf 桩，无需 composer install。
 
 ## 环境约束(win32 / PowerShell)
 
@@ -81,4 +81,4 @@ bash scripts/db-migrate.sh --validate; bash scripts/db-migrate.sh --status
 
 ## 工作方式
 
-每完成一项任务,同步更新三处:`docs/plans/` 对应模块文件、`README.md` 进度表、`docs/plans/HANDOFF.md`(「当前进度」与「下一步」两节)。交付前本地跑一次 `scripts/check.ps1` 作为验收入口。
+文档更新、验收范围和平台命令见 [README「质量基线」](README.md#质量基线)。

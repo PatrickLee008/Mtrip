@@ -461,7 +461,7 @@ cd ../admin-web && npm install && npm run dev    # http://localhost:5173,接口�
 | 想了解 | 看哪里 |
 |---|---|
 | **项目当前进度 / 各模块状态** | [docs/plans/README.md](docs/plans/README.md)(进度总览表 + 变更记录) |
-| **新会话/新人接手全部上下文** | [docs/plans/HANDOFF.md](docs/plans/HANDOFF.md)(交接文档,第一入口) |
+| **接手已有任务** | [docs/plans/HANDOFF.md](docs/plans/HANDOFF.md) 按任务或模块查找相关交接记录 |
 | **需求依据与项目知识库** | [知识库关联开发规范](docs/guides/standards/知识库关联开发规范.md) · [知识库使用说明](obsidian/README.md) · [更新知识库步骤](obsidian/更新知识库步骤.md)(随项目共享,Obsidian 可选,无库按原来源继续) |
 | **后端开发约定**(响应格式/错误码/字段命名/路由前缀/代码范本) | HANDOFF.md 第 4 节;工程范本以 `backend/services/system-service` 为准 |
 | **前端页面代码模式**(useTable/弹窗表单/权限指令/动态路由) | HANDOFF.md 第 5 节 |
@@ -485,14 +485,42 @@ cd ../admin-web && npm install && npm run dev    # http://localhost:5173,接口�
 
 ## 质量基线
 
-统一执行入口:`powershell -ExecutionPolicy Bypass -File scripts/check.ps1`(按序执行下列四步,任一失败即非零退出):
+### 任务记录与验收范围
 
-1. 后端全量 `php -l` 语法检查(backend/,排除 vendor/runtime);
-2. shared 纯逻辑单测 `php backend/shared/tests/run.php`(95 用例,无需 vendor/Swoole);
+- 只读查询不写进度。文档或规则调整只改相关内容，核对引用、约定和差异。
+- 功能或缺陷变更在对应模块计划或现有任务记录中写一次，注明依据、变更、验证结果及未验项。仅在模块或阶段进度变化时更新相关总览和 README，交接状态、阻塞或下一步变化时更新 HANDOFF。其他位置链接原记录。
+- 开发中按影响范围验证。代码正式交付前运行下列完整基线及适用的专项检查。检查受阻时说明原因和未验项。
+
+### 代码交付检查
+
+Windows 使用 `powershell -ExecutionPolicy Bypass -File scripts/check.ps1`，任一步失败即停止。
+
+1. 后端全量 `php -l` 语法检查(backend/,排除 vendor/runtime/node_modules);
+2. shared 纯逻辑单测 `php backend/shared/tests/run.php`(无需 vendor/Swoole)；
 3. admin-web `npm run build`(vue-tsc 零 TS 报错);
 4. client-app `npm run typecheck`。
 
-**本机没装 php 时怎么跑前两步**（`check.ps1` 会停在第 1 步，历史上多条记录都卡在这里）：微服务镜像里有 PHP 8.1.27，先 `cd deploy; ./mtrip.sh start` 备好镜像，然后借容器跑——注意镜像有 ENTRYPOINT，必须 `--entrypoint` 覆盖：
+macOS 在仓库根目录用 Bash 执行同样四项检查。需安装 npm 和项目依赖。若没有本机 PHP，可用已有的 mtrip-system-service 镜像完成前两项。
+
+```bash
+(
+  set -eo pipefail
+  if command -v php >/dev/null; then
+    find backend -type d \( -name vendor -o -name runtime -o -name node_modules \) -prune -o -type f -name '*.php' -print0 |
+      xargs -0 -n 1 php -l
+    php backend/shared/tests/run.php
+  else
+    docker run --rm --pull=never --entrypoint sh -v "$PWD/backend:/lint:ro" -w /lint mtrip-system-service -ec '
+      find . -type d \( -name vendor -o -name runtime -o -name node_modules \) -prune -o -type f -name "*.php" -print0 > /tmp/lint-files
+      xargs -0 -n 1 php -l < /tmp/lint-files
+      php shared/tests/run.php'
+  fi
+  (cd admin-web && npm run build)
+  (cd client-app && npm run typecheck)
+)
+```
+
+**Windows 本机没装 php 时怎么跑前两步**（`check.ps1` 会停在第 1 步，历史上多条记录都卡在这里）：微服务镜像里有 PHP 8.1.27，先 `cd deploy; ./mtrip.sh start` 备好镜像，然后借容器跑——注意镜像有 ENTRYPOINT，必须 `--entrypoint` 覆盖：
 
 ```bash
 # 1) 全量 php -l
@@ -509,8 +537,6 @@ MSYS_NO_PATHCONV=1 docker run --rm --entrypoint php \
 `merchant-app` 有改动时追加执行 `npm run typecheck --prefix merchant-app`；需要验证 H5 构建时执行 `npm run build:web --prefix merchant-app`。
 
 2026-10-02 商户入驻激活/2FA 整改：Merchant App 的首次激活走邮箱 OTP → Authenticator 绑定验证 → 可选本机生物识别；Access Code、邮箱 OTP 登录及 Web 的联系渠道 OTP 均须再过 TOTP 才能获得业务会话。App 支持扫 Merchant Web 一次性配对码；原生 JWT 存 SecureStore。App 只开放邮箱 OTP，非生产固定 `000000` 测试模式保留且不跳过 TOTP；后端既有短信能力未改。代码检查及隔离 E2E 通过，真机相机/生物识别和生产签名网关仍待验收，详见 `docs/plans/17-商户移动端merchant-app.md`。
-
-- 工作方式:每完成一项任务,同步更新 `docs/plans/` 对应模块文件、README 进度表和 HANDOFF.md;交付前本地跑一次 `scripts/check.ps1` 作为验收入口。
 
 ## 当前状态(2026-07)
 
