@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mtrip 一键同步"
+  short_description: "拉取当前分支的远端更新，保留本地改动并执行本次新增的本机数据库迁移"
+  default_prompt: "用 $mtrip-sync 同步当前分支，并立即在本地开发库执行这次更新新增的待执行迁移。"

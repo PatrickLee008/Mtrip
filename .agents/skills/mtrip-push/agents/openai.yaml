@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mtrip 同步、提交并推送"
+  short_description: "先同步远端和本机增量，检查并提交本地改动，再推送到当前上游分支"
+  default_prompt: "用 $mtrip-push 同步远端和本机增量，检查并提交本地改动，推送当前上游分支并核对结果。"
