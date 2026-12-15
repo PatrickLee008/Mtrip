@@ -45,10 +45,10 @@ abstract class AbstractController
     }
 
     /** 必填字符串参数 */
-    protected function requireStr(string $key): string
+    protected function requireStr(string $key, bool $trim = true): string
     {
-        $value = $this->strInput($key);
-        if ($value === '') {
+        $value = $trim ? $this->strInput($key) : $this->input($key);
+        if (! is_string($value) || $value === '') {
             throw new BusinessException(ErrorCode::PARAM_ERROR, "参数 {$key} 不能为空");
         }
         return $value;

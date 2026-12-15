@@ -34,7 +34,7 @@ class AuthController extends AbstractController
     {
         $siteId = $this->requireSiteId();
         $mobile = $this->requireStr('mobile');
-        $password = $this->requireStr('password');
+        $password = $this->requireStr('password', trim: false);
         $this->authService->assertRegistrationMobile($siteId, $mobile);
         $realName = $this->strInput('realName');
         if (mb_strlen($realName) > 20) {

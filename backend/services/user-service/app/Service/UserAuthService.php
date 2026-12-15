@@ -21,13 +21,13 @@ use Mtrip\Shared\Support\RedisLock;
  */
 class UserAuthService
 {
-    /** 设密码规则(注册 / 重置 / 修改共用,与 client-app utils/validate.ts isPassword 同步):8-32 位,至少 1 个大写字母和 1 个数字 */
-    public const PASSWORD_PATTERN = '/^(?=.*[A-Z])(?=.*\d)\S{8,32}\z/u';
+    /** 设密码规则(注册 / 重置 / 修改共用,与 client-app utils/validate.ts isPassword 同步):8-32 位,含大写字母、小写字母和特殊字符，数字可选 */
+    public const PASSWORD_PATTERN = '/^(?=.*[A-Z])(?=.*[a-z])(?=.*[\p{P}\p{S}])\S{8,32}\z/u';
 
     public static function assertPassword(string $password): void
     {
         if (! preg_match(self::PASSWORD_PATTERN, $password)) {
-            throw new BusinessException(ErrorCode::PARAM_ERROR, '密码须为8-32位,不能含空格,且至少包含1个大写字母和1个数字');
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '密码须为8-32位,不能含空格,且须包含大写字母、小写字母和特殊字符');
         }
     }
 
