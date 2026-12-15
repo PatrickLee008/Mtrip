@@ -138,6 +138,11 @@ web_build_script() {
         *)                       echo "build" ;;
     esac
 }
+# 与 deploy/mtrip.sh 的业务服务清单保持一致
+BUSINESS_SERVICES=(
+    system-service user-service goods-service order-service
+    merchant-service finance-service marketing-service payment-service
+)
 # 同时服务管理端与 APP 端的共享服务(有 -app 孪生)
 APP_SERVING="system-service user-service goods-service order-service marketing-service merchant-service"
 
@@ -310,6 +315,13 @@ svc_touches_app() {
     done <<< "$CHANGED"
     return 1
 }
+is_business_service() {
+    local service
+    for service in "${BUSINESS_SERVICES[@]}"; do
+        [ "$service" = "$1" ] && return 0
+    done
+    return 1
+}
 is_app_serving() { case " $APP_SERVING " in *" $1 "*) return 0 ;; esac; return 1; }
 
 if [ -n "$FORCE_TARGETS" ]; then
@@ -376,37 +388,31 @@ else
 
             backend/shared/*)
                 # 影响所有业务服务 + 所有孪生
-                for s in system-service user-service goods-service order-service \
-                         merchant-service finance-service marketing-service payment-service; do
+                for s in "${BUSINESS_SERVICES[@]}"; do
                     add "$s" "$MAIN_RESTART" MAIN_RESTART
                 done
                 for s in $APP_SERVING; do add "${s}-app" "$APP_RESTART" APP_RESTART; done
                 case "$f" in backend/shared/composer.*) REBUILD="$MAIN_RESTART $APP_RESTART";; esac
                 ;;
 
-            backend/services/*/Dockerfile|backend/services/*/composer.json|backend/services/*/composer.lock)
-                s="$(echo "$f" | awk -F/ '{print $3}')"
-                add "$s" "$REBUILD" REBUILD
-                is_app_serving "$s" && add "${s}-app" "$REBUILD" REBUILD
-                ;;
-
-            backend/services/*)
-                # 开发栈只挂载 app/、config/;bin/、test/ 等其余文件烘焙在镜像里,restart 不会生效
-                s="$(echo "$f" | awk -F/ '{print $3}')"
+            backend/services/*/*)
+                # 只处理已登记服务下的文件，跳过 services 根目录文档及非服务目录。
+                s="${f#backend/services/}"
+                s="${s%%/*}"
+                is_business_service "$s" || continue
+                # 开发栈只挂载 app/、config/。镜像和依赖文件始终需要重建。
                 case "$f" in
-                    backend/services/"$s"/app/*|backend/services/"$s"/config/*) ;;
-                    *)
-                        add "$s" "$REBUILD" REBUILD
-                        is_app_serving "$s" && add "${s}-app" "$REBUILD" REBUILD
+                    */Dockerfile|*/composer.json|*/composer.lock) ;;
+                    backend/services/"$s"/app/*|backend/services/"$s"/config/*)
+                        add "$s" "$MAIN_RESTART" MAIN_RESTART
+                        if is_app_serving "$s" && svc_touches_app "$s"; then
+                            add "${s}-app" "$APP_RESTART" APP_RESTART
+                        fi
                         continue
                         ;;
                 esac
-                add "$s" "$MAIN_RESTART" MAIN_RESTART
-                if is_app_serving "$s"; then
-                    if svc_touches_app "$s"; then
-                        add "${s}-app" "$APP_RESTART" APP_RESTART
-                    fi
-                fi
+                add "$s" "$REBUILD" REBUILD
+                is_app_serving "$s" && add "${s}-app" "$REBUILD" REBUILD
                 ;;
 
             deploy/openresty/*)   GATEWAY_ACTION="restart" ;;

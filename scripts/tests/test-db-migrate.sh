@@ -278,6 +278,11 @@ git clone -q "$BARE_REPO" "$DEPLOY_REPO"
 
 cp "$TEST_ROOT/original-migration.sql" "$SOURCE_REPO/database/migrations/V20260909000002__deploy-recovery.sql"
 echo "# test" > "$SOURCE_REPO/deploy/openresty/recovery.conf"
+# 重放发布时，服务目录旁的文档和示例不能混入镜像重建清单。
+mkdir -p "$SOURCE_REPO/backend/services/"{user-service/app,examples}
+echo "# instructions" > "$SOURCE_REPO/backend/services/AGENTS.md"
+echo '{}' > "$SOURCE_REPO/backend/services/examples/composer.json"
+echo '<?php' > "$SOURCE_REPO/backend/services/user-service/app/User.php"
 git -C "$SOURCE_REPO" add .
 git -C "$SOURCE_REPO" commit -qm release
 git -C "$SOURCE_REPO" push -q
@@ -301,6 +306,7 @@ rm "$FAKE_DIR/fail-apply"
     > "$TEST_ROOT/second-deploy.out" 2>&1
 [ "$(cat "$DEPLOY_REPO/.git/mtrip-last-successful-deploy")" = "$RELEASE_COMMIT" ]
 grep -q "restart gateway --prod" "$TEST_ROOT/mtrip.log"
+grep -Fxq "build user-service user-service-app --prod" "$TEST_ROOT/mtrip.log"
 
 # Historical initialization snapshots must never be renamed into production migrations.
 git -C "$SOURCE_REPO" mv database/merchant/01-snapshot.sql \
