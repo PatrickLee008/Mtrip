@@ -182,6 +182,7 @@
       "dates": "ရက်စွဲများ",
       "travelers": "ခရီးသွားများ",
       "travelersValue": "ခရီးသွား {{people, myDigits}} ဦး၊ အခန်း {{rooms, myDigits}} ခန်း",
+      "review": "သုံးသပ်ရန်",
       "viewDetails": "အသေးစိတ်ကြည့်ရန်",
       "empty": "ဤအပိုင်းတွင် ကြိုတင်မှာယူမှု မရှိသေးပါ",
       "sample": {
@@ -2019,6 +2020,8 @@
         "soldOut": "Sold Out"
       },
       "amenityGroups": {
+        "reception": "ဧည့်ကြိုဝန်ဆောင်မှု",
+        "tags": "ဟိုတယ် အမှတ်အသားများ",
         "essentials": "မရှိမဖြစ်",
         "recreation": "အပန်းဖြေ",
         "dining": "စားသောက်"

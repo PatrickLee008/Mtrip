@@ -18,6 +18,9 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
 import { TEMP_POLICIES_HEADER } from '@/assets/tempImages';
+import type { GoodsDetail } from '@/types/models';
+import { resolveMediaUri } from '@/utils/media';
+import { hotelInfoIcon } from './hotelInfoIcons';
 import HomeIcon from '@/components/home/HomeIcon';
 import { DETAIL_DIVIDER, detailShared } from '@/components/hotel/detailShared';
 import { colors, radius, shadows } from '@/config/theme';
@@ -34,55 +37,109 @@ import { formatMoney } from '@/utils/format';
 /** 设计稿这一页的小标题用的是这一版深蓝 */
 const HEADING_BLUE = '#204DDA';
 
-export default function HotelPoliciesTab() {
+export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
   const { t } = useTranslation();
   const currency = useSiteStore((s) => s.currency);
 
+  const policy = detail?.hotelPolicies;
+  const cover = resolveMediaUri(detail?.cover_image || detail?.images?.[0]);
+  const booking = detail ? policy?.booking : {
+    cancellation: t('hotels.detail.policies.booking.cancellation.body'),
+    prepayment: t('hotels.detail.policies.booking.prepayment.body'),
+    taxesFees: t('hotels.detail.policies.taxes.body'),
+  };
+  const refundRules = booking?.cancellation ? [] : detail?.refundRules ?? [];
+  const documents = detail ? policy?.checkIn?.documents ?? []
+    : DETAIL_REQUIRED_DOCS.map(key => t('hotels.detail.policies.docs.' + key));
+  const times = DETAIL_CHECK_TIMES.map(item => ({
+    ...item,
+    time: detail
+      ? policy?.[item.key]?.time || (item.key === 'checkIn' ? detail.open_time : detail.close_time)
+      : item.time,
+    description: detail ? policy?.[item.key]?.description : t(`hotels.detail.policies.${item.key}.body`),
+  })).filter(item => item.time || item.description || (item.key === 'checkIn' && documents.length));
+  const pet = detail ? policy?.pet?.description : t('hotels.detail.policies.pet.body');
+  const beds = detail ? (policy?.children ?? []).map(row => {
+    const amount = row.amount?.replace(/[,\s]/g, '') ?? '';
+    const price = /^\d+(\.\d+)?$/.test(amount) ? [row.currency, row.amount].filter(Boolean).join(' ') : row.amount;
+    return { ...row, complimentary: Number(amount) === 0, price: [price, row.unit].filter(Boolean).join(' / ') };
+  }) : DETAIL_EXTRA_BEDS.map(bed => ({
+    name: t(`hotels.detail.policies.extraBeds.${bed.key}.label`),
+    description: t(`hotels.detail.policies.extraBeds.${bed.key}.body`),
+    complimentary: bed.complimentary,
+    price: formatMoney(bed.price ?? 0, currency) + ' ' + t('hotels.detail.rooms.perNight'),
+  }));
+  const rules = detail ? (policy?.rules ?? []).map(rule => ({
+    ...rule, icon: rule.icon === 'pool' ? 'poolHours' as const : hotelInfoIcon(rule.name, rule.icon, 'propertyRules'),
+  })) : DETAIL_PROPERTY_RULES.map(rule => ({
+    name: t(`hotels.detail.policies.rules.${rule.key}.title`),
+    description: t(`hotels.detail.policies.rules.${rule.key}.body`),
+    icon: rule.icon,
+  }));
+  const hasBooking = !!(booking?.cancellation || booking?.prepayment || booking?.taxesFees || refundRules.length);
+  if (!hasBooking && !times.length && !beds.length && !pet && !rules.length) {
+    return <View style={detailShared.panel}><Text style={detailShared.body}>{t('common.empty')}</Text></View>;
+  }
+
   return (
     <View style={styles.root}>
-      {/* 01 页头大图 */}
-      <View style={styles.header}>
-        <Image source={TEMP_POLICIES_HEADER} style={StyleSheet.absoluteFill} resizeMode="cover" />
-        <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="policiesHeaderShade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#000000" stopOpacity={0} />
-              <Stop offset="1" stopColor="#000000" stopOpacity={0.6} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#policiesHeaderShade)" />
-        </Svg>
-        <Text style={styles.headerTitle}>{t('hotels.detail.policies.title')}</Text>
-      </View>
+      {cover || !detail ? (
+        <View style={styles.header}>
+          <Image source={cover ? { uri: cover } : TEMP_POLICIES_HEADER} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="policiesHeaderShade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#000000" stopOpacity={0} />
+                <Stop offset="1" stopColor="#000000" stopOpacity={0.6} />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#policiesHeaderShade)" />
+          </Svg>
+          <Text style={styles.headerTitle}>{t('hotels.detail.policies.title')}</Text>
+        </View>
+      ) : <Text style={detailShared.sectionTitle}>{t('hotels.detail.policies.title')}</Text>}
 
       {/* 02 预订政策 */}
-      <View style={styles.bookingCard}>
-        <View style={detailShared.panelHeadRow}>
-          <HomeIcon name="bookingPolicy" width={18} height={20} color={HEADING_BLUE} />
-          <Text style={[detailShared.panelTitle, styles.headingBlue]}>
-            {t('hotels.detail.policies.booking.title')}
-          </Text>
-        </View>
-
-        {(['cancellation', 'prepayment'] as const).map((key) => (
-          <View key={key} style={styles.clause}>
-            <Text style={styles.clauseTitle}>
-              {t(`hotels.detail.policies.booking.${key}.title`)}
-            </Text>
-            <Text style={detailShared.body}>
-              {t(`hotels.detail.policies.booking.${key}.body`)}
+      {hasBooking && (
+        <View style={styles.bookingCard}>
+          <View style={detailShared.panelHeadRow}>
+            <HomeIcon name="bookingPolicy" width={18} height={20} color={HEADING_BLUE} />
+            <Text style={[detailShared.panelTitle, styles.headingBlue]}>
+              {t('hotels.detail.policies.booking.title')}
             </Text>
           </View>
-        ))}
 
-        <View style={styles.notice}>
-          <Text style={styles.noticeTitle}>{t('hotels.detail.policies.taxes.title')}</Text>
-          <Text style={detailShared.body}>{t('hotels.detail.policies.taxes.body')}</Text>
+          {(['cancellation', 'prepayment'] as const).map((key) => booking?.[key] ? (
+            <View key={key} style={styles.clause}>
+              <Text style={styles.clauseTitle}>
+                {t(`hotels.detail.policies.booking.${key}.title`)}
+              </Text>
+              <Text style={detailShared.body}>
+                {booking[key]}
+              </Text>
+            </View>
+          ) : null)}
+          {refundRules.map((rule, index) => {
+            const room = detail?.skus.find(sku => sku.id === rule.sku_id);
+            const kind = rule.rule_type === 3 ? 'nonRefundable' : rule.rule_type === 1 ? 'freeCancel' : 'tieredRefund';
+            return (
+              <View key={index} style={styles.clause}>
+                <Text style={styles.clauseTitle}>{room?.room_name || t('hotels.detail.policies.booking.cancellation.title')}</Text>
+                <Text style={detailShared.body}>{[t('hotels.lite.policy.' + kind), rule.remark].filter(Boolean).join('\n')}</Text>
+              </View>
+            );
+          })}
+          {!!booking?.taxesFees && (
+            <View style={styles.notice}>
+              <Text style={styles.noticeTitle}>{t('hotels.detail.policies.taxes.title')}</Text>
+              <Text style={detailShared.body}>{booking.taxesFees}</Text>
+            </View>
+          )}
         </View>
-      </View>
+      )}
 
       {/* 03/04 入住 / 退房 */}
-      {DETAIL_CHECK_TIMES.map((item) => (
+      {times.map((item) => (
         <View key={item.key} style={detailShared.panelPlain}>
           <View style={styles.checkBlock}>
             <View style={detailShared.panelHeadRow}>
@@ -91,17 +148,17 @@ export default function HotelPoliciesTab() {
                 {t(`hotels.detail.policies.${item.key}.title`)}
               </Text>
             </View>
-            <Text style={styles.checkTime}>{item.time}</Text>
-            <Text style={detailShared.body}>{t(`hotels.detail.policies.${item.key}.body`)}</Text>
+            {!!item.time && <Text style={styles.checkTime}>{item.time}</Text>}
+            {!!item.description && <Text style={detailShared.body}>{item.description}</Text>}
           </View>
 
           {/* Required Documents 只有入住卡有 */}
-          {item.key === 'checkIn' ? (
+          {item.key === 'checkIn' && documents.length > 0 ? (
             <View style={styles.docsBlock}>
               <Text style={styles.docsTitle}>{t('hotels.detail.policies.requiredDocs')}</Text>
-              {DETAIL_REQUIRED_DOCS.map((doc) => (
-                <Text key={doc} style={styles.docItem}>
-                  {t(`hotels.detail.policies.docs.${doc}`)}
+              {documents.map((doc, index) => (
+                <Text key={index} style={styles.docItem}>
+                  {doc}
                 </Text>
               ))}
             </View>
@@ -110,82 +167,83 @@ export default function HotelPoliciesTab() {
       ))}
 
       {/* 05 加床政策 */}
-      <View style={[detailShared.panel, styles.gap24]}>
-        <View style={detailShared.panelHeadRow}>
-          <HomeIcon name="children" width={20.5} height={20} color={colors.primary} />
-          <Text style={detailShared.panelTitle}>{t('hotels.detail.policies.extraBeds.title')}</Text>
-        </View>
+      {beds.length > 0 && (
+        <View style={[detailShared.panel, styles.gap24]}>
+          <View style={detailShared.panelHeadRow}>
+            <HomeIcon name="children" width={20.5} height={20} color={colors.primary} />
+            <Text style={detailShared.panelTitle}>{t('hotels.detail.policies.extraBeds.title')}</Text>
+          </View>
 
-        <View style={styles.bedList}>
-          {DETAIL_EXTRA_BEDS.map((bed, i) => (
-            <View
-              key={bed.key}
-              style={[styles.bedRow, i < DETAIL_EXTRA_BEDS.length - 1 && styles.bedRowBordered]}
-            >
-              <View style={styles.bedText}>
-                <Text style={styles.bedLabel}>
-                  {t(`hotels.detail.policies.extraBeds.${bed.key}.label`)}
-                </Text>
-                <Text style={detailShared.body}>
-                  {t(`hotels.detail.policies.extraBeds.${bed.key}.body`)}
-                </Text>
-              </View>
-
-              {bed.complimentary ? (
-                <View style={styles.complimentary}>
-                  <Text style={styles.complimentaryText}>
-                    {t('hotels.detail.policies.extraBeds.complimentary')}
+          <View style={styles.bedList}>
+            {beds.map((bed, i) => (
+              <View
+                key={i}
+                style={[styles.bedRow, i < beds.length - 1 && styles.bedRowBordered]}
+              >
+                <View style={styles.bedText}>
+                  <Text style={styles.bedLabel}>
+                    {bed.name}
+                  </Text>
+                  <Text style={detailShared.body}>
+                    {bed.description}
                   </Text>
                 </View>
-              ) : (
-                <Text style={styles.bedPrice}>
-                  {formatMoney(bed.price ?? 0, currency)}
-                  {'\n'}
-                  {t('hotels.detail.rooms.perNight')}
-                </Text>
-              )}
-            </View>
-          ))}
+
+                {bed.complimentary ? (
+                  <View style={styles.complimentary}>
+                    <Text style={styles.complimentaryText}>
+                      {t('hotels.detail.policies.extraBeds.complimentary')}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.bedPrice}>{bed.price}</Text>
+                )}
+              </View>
+            ))}
+          </View>
         </View>
-      </View>
+      )}
 
       {/* 06 宠物政策 */}
-      <View style={[detailShared.panel, styles.petCard]}>
-        <View style={styles.petIcon}>
-          <HomeIcon name="paw" width={30} height={28.5} color={colors.primary} />
+      {!!pet && (
+        <View style={[detailShared.panel, styles.petCard]}>
+          <View style={styles.petIcon}>
+            <HomeIcon name="paw" width={30} height={28.5} color={colors.primary} />
+          </View>
+          <View style={styles.petText}>
+            <Text style={detailShared.panelTitleDark}>{t('hotels.detail.policies.pet.title')}</Text>
+            <Text style={detailShared.body}>{pet}</Text>
+          </View>
         </View>
-        <View style={styles.petText}>
-          <Text style={detailShared.panelTitleDark}>{t('hotels.detail.policies.pet.title')}</Text>
-          <Text style={detailShared.body}>{t('hotels.detail.policies.pet.body')}</Text>
-        </View>
-      </View>
+      )}
 
       {/* 07 住店规则 */}
-      <View style={[detailShared.panel, styles.gap24]}>
-        <View style={detailShared.panelHeadRow}>
-          <HomeIcon name="propertyRules" width={18} height={19} color={colors.primary} />
-          <Text style={detailShared.panelTitle}>{t('hotels.detail.policies.rules.title')}</Text>
-        </View>
+      {rules.length > 0 && (
+        <View style={[detailShared.panel, styles.gap24]}>
+          <View style={detailShared.panelHeadRow}>
+            <HomeIcon name="propertyRules" width={18} height={19} color={colors.primary} />
+            <Text style={detailShared.panelTitle}>{t('hotels.detail.policies.rules.title')}</Text>
+          </View>
 
-        <View style={styles.gap24}>
-          {DETAIL_PROPERTY_RULES.map((rule) => (
-            <View key={rule.key} style={styles.ruleCard}>
-              <HomeIcon
-                name={rule.icon}
-                width={rule.width}
-                height={rule.height}
-                color={colors.primary}
-              />
-              <Text style={styles.ruleTitle}>
-                {t(`hotels.detail.policies.rules.${rule.key}.title`)}
-              </Text>
-              <Text style={styles.ruleBody}>
-                {t(`hotels.detail.policies.rules.${rule.key}.body`)}
-              </Text>
-            </View>
-          ))}
+          <View style={styles.gap24}>
+            {rules.map((rule, index) => (
+              <View key={index} style={styles.ruleCard}>
+                <HomeIcon
+                  name={rule.icon}
+                  size={20}
+                  color={colors.primary}
+                />
+                <Text style={styles.ruleTitle}>
+                  {rule.name}
+                </Text>
+                <Text style={styles.ruleBody}>
+                  {rule.description}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
-      </View>
+      )}
     </View>
   );
 }
@@ -284,6 +342,7 @@ const styles = StyleSheet.create({
     color: colors.heading,
   },
   bedPrice: {
+    maxWidth: '45%',
     fontFamily: fonts.interMedium,
     fontSize: 14,
     lineHeight: 20,

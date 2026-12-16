@@ -29,6 +29,7 @@ import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import { DETAIL_ROOMS, ROOM_FACILITY_ICONS } from '@/screens/hotel/detailDemo';
 import { useSiteStore } from '@/store/siteStore';
+import { hotelInfoIcon } from './hotelInfoIcons';
 import type { GoodsSku } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { resolveMediaUri } from '@/utils/media';
@@ -103,16 +104,6 @@ export function realRoomCartEntry(room: GoodsSku, index: number, t: TFunction) {
   };
 }
 
-function facilityIcon(label: string) {
-  const key = label.toLowerCase();
-  if (key.includes('breakfast') || key.includes('餐')) return ROOM_FACILITY_ICONS.breakfast;
-  if (key.includes('pool') || key.includes('泳')) return ROOM_FACILITY_ICONS.pool;
-  if (key.includes('parking') || key.includes('停')) return ROOM_FACILITY_ICONS.parking;
-  if (key.includes('wifi') || key.includes('wi-fi') || key.includes('网')) return ROOM_FACILITY_ICONS.wifi;
-  return { icon: 'checkmarkCircle' as const, size: 20 };
-}
-
-
 /** 余量不超过这个数才在卡片上提示「仅剩 N 间」 */
 const FEW_ROOMS_LEFT = 5;
 export default function HotelRoomsTab({
@@ -171,16 +162,17 @@ export default function HotelRoomsTab({
                 }
                 seeDetailsLabel={t('hotels.detail.rooms.seeDetails')}
                 guestsLabel={t('hotels.detail.rooms.guests', { guests: room.max_guests ?? 2 })}
-                bedLabel={room.bed_type || '–'}
-                bedCount={Math.min(room.bed_count ?? 0, 3)}
+                bedLabel={(room.bed_count ?? 0) > 1
+                  ? t('hotels.detail.rooms.bedsMultiple', { beds: room.bed_count, bed: room.bed_type || '–' })
+                  : room.bed_type || '–'}
+                bedCount={Math.min(room.bed_count || 1, 3)}
                 areaLabel={t('hotels.detail.rooms.area', {
                   area: area > 0 ? Number(displayedArea.toFixed(2)) : '–',
                   unit: t('hotels.detail.rooms.units.' + unit),
                 })}
-                facilities={facilities.map((label) => {
-                  const meta = facilityIcon(label);
-                  return { key: label, icon: meta.icon, size: meta.size, label };
-                })}
+                facilities={facilities.map((label, i) => ({
+                  key: String(i), icon: hotelInfoIcon(label), size: 20, label,
+                }))}
                 strike={null}
                 promo={null}
                 price={formatMoney(room.stay_nightly_price ?? room.base_price, currency)}

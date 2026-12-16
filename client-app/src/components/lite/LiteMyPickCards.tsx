@@ -23,7 +23,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 
+import { StayPrice } from '@/components/home/StayCard';
+import type { GoodsItem } from '@/types/models';
 import CoverImage from '@/components/home/CoverImage';
+import BookingReviewButton from '@/components/mypick/BookingReviewButton';
+import type { MyPickBooking } from '@/screens/mypick/useMyPickData';
 import HomeIcon from '@/components/home/HomeIcon';
 import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -79,6 +83,7 @@ interface BookingProps {
   travelersLabel: string;
   travelers: string;
   detailLabel: string;
+  review?: MyPickBooking['review'];
   onPressDetail: () => void;
 }
 
@@ -95,16 +100,19 @@ export function LiteBookingCard({
   travelersLabel,
   travelers,
   detailLabel,
+  review,
   onPressDetail,
 }: BookingProps) {
   return (
     <View style={[styles.bookingCard, { width }]}>
       <View style={styles.bookingCover}>
         <CoverImage uri={coverUri} fallback={coverSource} width={width - 2} height={176} label={title} />
-        <View style={[styles.status, { backgroundColor: statusColor }]}>
-          <HomeIcon name="checkmarkCircle" size={12} color="#FFFFFF" />
-          <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
-        </View>
+        {!review && (
+          <View style={[styles.status, { backgroundColor: statusColor }]}>
+            <HomeIcon name="checkmarkCircle" size={12} color="#FFFFFF" />
+            <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.bookingBody}>
@@ -126,15 +134,18 @@ export function LiteBookingCard({
           <LiteMetaRow icon="people" label={travelersLabel} value={travelers} />
         </View>
 
-        <Pressable
-          style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
-          accessibilityRole="button"
-          onPress={onPressDetail}
-        >
-          <Text style={styles.ctaText} numberOfLines={1}>
-            {detailLabel}
-          </Text>
-        </Pressable>
+        <View style={styles.actions}>
+          <Pressable
+            style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
+            accessibilityRole="button"
+            onPress={onPressDetail}
+          >
+            <Text style={styles.ctaText}>
+              {detailLabel}
+            </Text>
+          </Pressable>
+          {review && <BookingReviewButton review={review} lite />}
+        </View>
       </View>
     </View>
   );
@@ -167,6 +178,7 @@ function LiteMetaRow({
 /* --------------------------------------------------------- 收藏酒店卡 */
 
 interface SavedHotelProps {
+  goods?: GoodsItem;
   unavailableLabel?: string;
   name: string;
   coverUri?: string | null;
@@ -178,6 +190,7 @@ interface SavedHotelProps {
 }
 
 export function LiteSavedHotelCard({
+  goods,
   unavailableLabel,
   name,
   coverUri,
@@ -213,6 +226,18 @@ export function LiteSavedHotelCard({
         <Text style={styles.savedName} numberOfLines={2}>
           {name}
         </Text>
+        {goods && !unavailableLabel && (
+          <>
+            {!!goods.address && <Text style={styles.metaLabel}>{goods.address}</Text>}
+            {Number(goods.rating) > 0 && (
+              <View style={styles.ratingRow}>
+                <HomeIcon name="star" size={16} color={colors.primary} />
+                <Text style={styles.metaValue}>{Number(goods.rating).toFixed(1)}</Text>
+              </View>
+            )}
+            <StayPrice goods={goods} />
+          </>
+        )}
       </View>
     </Pressable>
   );
@@ -378,7 +403,9 @@ const styles = StyleSheet.create({
   },
   metaValue: { fontFamily: fonts.interBold, fontSize: 16, lineHeight: 24, color: colors.heading },
 
+  actions: { flexDirection: 'row', gap: 12 },
   cta: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
@@ -395,6 +422,7 @@ const styles = StyleSheet.create({
   },
 
   savedCard: { ...cardShell, width: LITE_HOTEL_CARD_WIDTH },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   savedBody: { paddingHorizontal: 24, paddingVertical: 16 },
   /* 设计稿酒店卡名用 #061C34,与 --text 不是同一个值 */
   savedName: { fontFamily: fonts.outfitSemi, fontSize: 24, lineHeight: 32, color: colors.cardTitle },

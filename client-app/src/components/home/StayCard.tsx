@@ -40,6 +40,8 @@ export default function StayCard({
   const { t } = useTranslation();
   // 首页 Hotel Promotion 的行来自酒店排行/可搜索酒店(MarketplaceReader),只有 property_name
   const name = goods.goods_name || goods.property_name || '';
+  const hasRating = favorite && Number(goods.rating) > 0;
+  const rating = Number(hasRating ? goods.rating : goods.star_level);
   const heartIcon = (
     <HomeIcon name={favorite ? 'heartFilled' : 'heart'} size={14} color="#FFFFFF" />
   );
@@ -73,10 +75,10 @@ export default function StayCard({
           <Text style={[text.cardTitle, styles.name]} numberOfLines={1}>
             {name}
           </Text>
-          {goods.star_level > 0 ? (
+          {rating > 0 ? (
             <View style={styles.rating}>
-              <HomeIcon name="diamond" size={12} color={colors.primary} />
-              <Text style={styles.ratingText}>{goods.star_level.toFixed(1)}</Text>
+              <HomeIcon name={hasRating ? 'star' : 'diamond'} size={12} color={colors.primary} />
+              <Text style={styles.ratingText}>{rating.toFixed(1)}</Text>
             </View>
           ) : null}
         </View>
@@ -89,28 +91,36 @@ export default function StayCard({
             </Text>
           </View>
         ) : null}
-        <View style={styles.row}>
-          {/* 收藏列表接口不返回起价(minPrice=0),此时整行只留右侧徽章 */}
-          {goods.minPrice > 0 ? (
-            <View style={styles.priceRow}>
-              <PriceText amount={goods.minPrice} />
-              <Text style={styles.perNight}>{t('home.stays.perNight')}</Text>
-            </View>
-          ) : (
-            <View />
-          )}
-          {goods.is_recommend === 1 ? (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{t('home.stays.preferred')}</Text>
-            </View>
-          ) : null}
-        </View>
+        {goods.available !== false && <StayPrice goods={goods} />}
       </View>
     </Pressable>
   );
 }
 
+export function StayPrice({ goods }: { goods: GoodsItem }) {
+  const { t } = useTranslation();
+  if (!(goods.minPrice > 0) && goods.is_recommend !== 1) return null;
+  return (
+    <View style={[styles.row, styles.priceWrap]}>
+      {goods.minPrice > 0 ? (
+        <View style={styles.priceRow}>
+          <PriceText amount={goods.minPrice} currency={goods.currency} />
+          <Text style={styles.perNight}>{t('home.stays.perNight')}</Text>
+        </View>
+      ) : (
+        <View />
+      )}
+      {goods.is_recommend === 1 ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{t('home.stays.preferred')}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  priceWrap: { flexWrap: 'wrap', gap: 4 },
   card: {
     width: STAY_CARD_WIDTH,
     borderRadius: radius.card,

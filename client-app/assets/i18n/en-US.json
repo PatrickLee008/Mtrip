@@ -182,6 +182,7 @@
       "dates": "DATES",
       "travelers": "TRAVELERS",
       "travelersValue": "{{people}} travellers, {{rooms}} room",
+      "review": "Review",
       "viewDetails": "View Details",
       "empty": "No bookings in this tab yet",
       "sample": {
@@ -2019,6 +2020,8 @@
         "soldOut": "Sold Out"
       },
       "amenityGroups": {
+        "reception": "Reception",
+        "tags": "Hotel tags",
         "essentials": "Essentials",
         "recreation": "Recreation",
         "dining": "Dining"

@@ -72,6 +72,7 @@ export interface LongStayQuote {
 }
 
 export interface GoodsItem {
+  currency?: string;
   available?: boolean;
   longStay?: LongStayQuote | null;
   id: number;
@@ -106,8 +107,7 @@ export interface GoodsItem {
 }
 
 /**
- * 收藏列表行(user-service /user/favorite/list,join goods_info 直出)
- * 注意:后端未返回起价与评分,故收藏卡片不展示价格
+ * 收藏列表行。不可售物业及旧版响应可能缺少报价和评分。
  */
 export interface FavoriteItem {
   minPrice?: number | null;
@@ -214,6 +214,7 @@ export interface HotelAddon {
 
 /** 商品详情 */
 export interface HotelAmenity {
+  icon?: string;
   name: string;
   category?: string;
   description?: string;
@@ -222,6 +223,7 @@ export interface HotelAmenity {
 }
 
 interface AttractionStop {
+  icon?: string;
   name?: string;
   distance?: string;
   travelTime?: string;
@@ -229,6 +231,7 @@ interface AttractionStop {
 }
 
 interface HotelPolicyRow {
+  icon?: string;
   name: string;
   description?: string;
   status?: boolean;
@@ -281,6 +284,7 @@ export interface CalendarDay {
 
 /** 订单列表行(order-service) */
 export interface OrderItemData {
+  reviewed?: boolean;
   id: number;
   order_no: string;
   order_type: number;

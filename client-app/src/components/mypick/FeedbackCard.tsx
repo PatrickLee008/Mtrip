@@ -15,14 +15,20 @@ import { useTranslation } from 'react-i18next';
 import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
 
-export default function FeedbackCard({ onPress }: { onPress: () => void }) {
+export default function FeedbackCard({ onPress, disabled = false }: { onPress: () => void; disabled?: boolean }) {
   const { t } = useTranslation();
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{t('myPick.feedback.title')}</Text>
       <Text style={styles.desc}>{t('myPick.feedback.desc')}</Text>
       <View style={styles.actionRow}>
-        <Pressable style={({ pressed }) => [styles.btn, pressed && styles.pressed]} onPress={onPress}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          style={({ pressed }) => [styles.btn, pressed && styles.pressed, disabled && styles.disabled]}
+          onPress={onPress}
+        >
           <Text style={styles.btnText}>{t('myPick.feedback.action')}</Text>
         </Pressable>
       </View>
@@ -62,5 +68,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   pressed: { opacity: 0.85 },
+  disabled: { opacity: 0.45 },
   btnText: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: '#FFFFFF' },
 });

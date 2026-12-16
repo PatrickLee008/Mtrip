@@ -13,8 +13,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import PublishedHotelInfo from './PublishedHotelInfo';
-import type { GoodsDetail } from '@/types/models';
+import { hotelInfoIcon } from './hotelInfoIcons';
+import type { GoodsDetail, HotelAmenity } from '@/types/models';
 import HomeIcon from '@/components/home/HomeIcon';
 import { detailShared } from '@/components/hotel/detailShared';
 import { colors } from '@/config/theme';
@@ -32,40 +32,46 @@ export default function HotelAmenitiesTab({ detail, tiers = [], activeRate }: {
 }) {
   const { t } = useTranslation();
 
+  const groups = new Map<string, HotelAmenity[]>();
+  const amenities: HotelAmenity[] = detail
+    ? detail.amenities ?? (detail.facilities ?? []).map(name => ({ name }))
+    : DETAIL_AMENITY_GROUPS.flatMap(group => group.items.map(item => ({
+        name: t(`hotels.detail.amenityList.${item.key}`), category: group.key, icon: item.icon,
+      })));
+  for (const item of amenities) {
+    if (!item.name || item.enabled === false) continue;
+    const key = item.category === 'essential' || !item.category ? 'essentials' : item.category;
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+
   return (
     <View style={styles.root}>
-      {/* 01 设施分组 */}
-      {detail ? <PublishedHotelInfo detail={detail} section="amenities" /> : (
-        <View style={[detailShared.panel, styles.amenityPanel]}>
-          <Text style={[detailShared.panelTitleDark, styles.amenityTitle]}>
-            {t('hotels.detail.tabs.amenities')}
-          </Text>
-          <View style={styles.groups}>
-            {DETAIL_AMENITY_GROUPS.map((group) => (
-              <View key={group.key} style={styles.group}>
-                <Text style={styles.groupTitle}>
-                  {t(`hotels.detail.amenityGroups.${group.key}`)}
-                </Text>
-                <View style={styles.groupList}>
-                  {group.items.map((item) => (
-                    <View key={item.key} style={styles.item}>
-                      <HomeIcon
-                        name={item.icon}
-                        width={item.width}
-                        height={item.height}
-                        color={colors.primary}
-                      />
-                      <Text style={styles.itemText}>
-                        {t(`hotels.detail.amenityList.${item.key}`)}
-                      </Text>
-                    </View>
-                  ))}
+      <View style={[detailShared.panel, styles.amenityPanel]}>
+        <Text style={[detailShared.panelTitleDark, styles.amenityTitle]}>
+          {t('hotels.detail.tabs.amenities')}
+        </Text>
+        {groups.size === 0 && <Text style={detailShared.body}>{t('common.empty')}</Text>}
+        {Array.from(groups, ([key, items]) => (
+          <View key={key} style={styles.group}>
+            <Text style={styles.groupTitle}>
+              {t('hotels.detail.amenityGroups.' + key, { defaultValue: key })}
+            </Text>
+            <View style={styles.groupList}>
+              {items.map((item, index) => (
+                <View key={index} style={styles.item}>
+                  <HomeIcon name={hotelInfoIcon(item.name, item.icon)} size={22} color={colors.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemText}>{item.name}</Text>
+                    {!!item.description && <Text style={detailShared.body}>{item.description}</Text>}
+                  </View>
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
-        </View>
-      )}
+        ))}
+      </View>
 
       {tiers.length > 0 ? (
         <View style={[detailShared.panel, styles.listPanel]}>
@@ -87,7 +93,6 @@ const styles = StyleSheet.create({
 
   amenityPanel: { gap: 32 },
   amenityTitle: { width: '100%' },
-  groups: { gap: 24 },
   group: { gap: 24 },
   groupTitle: {
     fontFamily: fonts.interBold,

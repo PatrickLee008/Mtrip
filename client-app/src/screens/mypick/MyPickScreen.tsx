@@ -13,7 +13,6 @@
  *   - **登录后只显示真实收藏**,一条都没有时给空态文案 —— 不能拿设计稿示例卡冒充,
  *     否则看起来像「没对接后端」(设计稿示例只在**未登录**时展示,与上面的预订卡一致)。
  *   - 卡上的心形在这里是**实心且可点**,点一下调 `/user/favorite/remove` 取消收藏并就地移除。
- *   - 列表接口不返回起价(minPrice=0),StayCard 会自动隐藏价格行。
  *   - 本页是常驻的 Tab,**必须用 useFocusEffect 而不是 useEffect** —— 否则在酒店页收藏完
  *     切回来还是旧数据(挂载不会重来)。
  *
@@ -72,7 +71,7 @@ export default function MyPickScreen() {
   const showToast = useCommonStore((s) => s.showToast);
 
   /* 取数与改数在 useMyPickData,两种模式共用同一份口径(含获焦重拉) */
-  const { isLogin, favorites, tabBookings, tab, setTab, refreshing, refresh, unfavorite, latestStayOrderId } =
+  const { isLogin, favorites, tabBookings, tab, setTab, refreshing, refresh, unfavorite, latestStay } =
     useMyPickData();
 
   const comingSoon = () => showToast(t('home.comingSoon'));
@@ -80,7 +79,7 @@ export default function MyPickScreen() {
   /* 入住反馈卡:登录后去评价最近一次入住,没有可评的入住就提示 */
   const openReview = () => {
     if (!isLogin) return navigation.navigate('Login');
-    if (latestStayOrderId > 0) return navigation.navigate('WriteReview', { orderId: latestStayOrderId });
+    if (latestStay) return navigation.navigate('WriteReview', { orderId: latestStay.id });
     showToast(t('myPick.feedback.noStay'));
   };
 
@@ -137,6 +136,7 @@ export default function MyPickScreen() {
                 skuName={
                   b.roomCount > 1 ? t('myPick.booking.roomsValue', { rooms: b.roomCount }) : b.skuName
                 }
+                review={b.review}
                 statusLabel={t(ORDER_STATUS_I18N[b.status] ?? 'common.empty')}
                 statusColor={orderStatusColor(b.status)}
                 dates={
@@ -181,7 +181,7 @@ export default function MyPickScreen() {
         </View>
 
         {/* 03 入住反馈 */}
-        <FeedbackCard onPress={openReview} />
+        <FeedbackCard onPress={openReview} disabled={latestStay?.reviewed} />
 
         {/* 04 收藏酒店 */}
         <View>

@@ -423,6 +423,19 @@ class OrderController extends AbstractController
                 'room_type_id', 'sku_id', 'sku_name', 'quantity', 'pay_amount', 'pay_at_hotel', 'hotel_balance', 'order_status', 'refund_status',
                 'use_date', 'end_date', 'created_at'])
             ->map(static fn ($row) => (array) $row)->all();
+        // 与酒店评价提交接口一致，已提交的订单不可重复评价。按页批量查询。
+        $hotelOrders = array_filter($list, static fn (array $item): bool =>
+            (int) $item['order_type'] === 1 && (int) $item['property_id'] > 0
+            && in_array((int) $item['order_status'], [2, 3], true));
+        if ($hotelOrders) {
+            $reviewed = Db::table('goods_review')->where('site_id', UserContext::siteId())
+                ->where('user_id', UserContext::userId())
+                ->whereIn('order_id', array_column($hotelOrders, 'id'))->pluck('order_id')->all();
+            $reviewed = array_fill_keys($reviewed, true);
+            foreach ($hotelOrders as $index => $item) {
+                $list[$index]['reviewed'] = isset($reviewed[$item['id']]);
+            }
+        }
         return Result::page($list, $total, $page, $pageSize);
     }
 

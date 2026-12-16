@@ -109,6 +109,7 @@ export default function MyPickLiteScreen() {
                 skuName={
                   b.roomCount > 1 ? t('myPick.booking.roomsValue', { rooms: b.roomCount }) : b.skuName
                 }
+                review={b.review}
                 statusLabel={t(ORDER_STATUS_I18N[b.status] ?? 'common.empty')}
                 statusColor={orderStatusColor(b.status)}
                 datesLabel={t('myPick.booking.dates')}
@@ -180,6 +181,8 @@ export default function MyPickLiteScreen() {
                   : g.goods_name;
                 return (
                   <LiteSavedHotelCard
+                    goods={sampleKey ? undefined : g}
+                    coverUri={g.cover_image}
                     unavailableLabel={g.available === false ? t('myPick.savedHotels.unavailable') : undefined}
                     key={g.id}
                     name={name}

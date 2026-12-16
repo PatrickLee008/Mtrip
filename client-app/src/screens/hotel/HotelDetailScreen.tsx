@@ -276,7 +276,7 @@ export default function HotelDetailScreen() {
   const reviewTotal = typeof reviewCount === 'number' ? reviewCount : DETAIL_REVIEW_SUMMARY.total;
 
   const renderTab = () => {
-    if (detail && (tab === 'overview' || tab === 'nearby' || tab === 'policies')) {
+    if (detail && tab === 'overview') {
       return <PublishedHotelInfo detail={detail} section={tab} />;
     }
     switch (tab) {
@@ -305,7 +305,7 @@ export default function HotelDetailScreen() {
       case 'amenities':
         return <HotelAmenitiesTab detail={detail ?? undefined} tiers={detail?.longStayTiers} activeRate={detail?.longStay?.rate} />;
       case 'nearby':
-        return <HotelNearbyTab onComingSoon={comingSoon} />;
+        return <HotelNearbyTab detail={detail ?? undefined} onComingSoon={comingSoon} />;
       case 'reviews':
         return (
           <HotelReviewsTab
@@ -318,7 +318,7 @@ export default function HotelDetailScreen() {
           />
         );
       case 'policies':
-        return <HotelPoliciesTab />;
+        return <HotelPoliciesTab detail={detail ?? undefined} />;
       default:
         return <HotelOverviewTab onComingSoon={comingSoon} />;
     }

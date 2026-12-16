@@ -8,7 +8,6 @@
  *   - 本页是常驻 Tab,**必须用 useFocusEffect 而不是 useEffect** ——
  *     否则在酒店页收藏 / 下单后切回来还是旧数据(挂载不会重来)。
  *   - 登录后一律显示真实数据(可能为空);未登录时清空,由页面决定是否拿设计稿示例卡占位。
- *   - 收藏接口返回物业摘要、不含起价,补齐成 StayCard 需要的 GoodsItem 形状(minPrice=0)。
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -56,6 +55,11 @@ const STATUS_PRIORITY: number[] = [
   ORDER_STATUS.EXPIRED,
 ];
 
+function isCompletedStay(order: OrderItemData): boolean {
+  return Number(order.order_type) === GOODS_TYPE.HOTEL && order.property_id > 0
+    && TAB_STATUS.completed.includes(order.order_status);
+}
+
 function statusRank(status: number): number {
   const i = STATUS_PRIORITY.indexOf(status);
   /* 没登记的状态排最后,不要让它抢走整组的显示状态 */
@@ -73,6 +77,7 @@ export interface MyPickBooking {
   key: string;
   /** 点「View Details」进的那一单:取组内状态最靠前的(与卡上显示的状态一致) */
   orderId: number;
+  review?: { orderId: number; reviewed: boolean };
   /** 0 = 独立单 */
   tripId: number;
   /** 组内预订数(Trip 下有几个 Booking) */
@@ -113,6 +118,9 @@ export function groupOrdersByTrip(orders: OrderItemData[]): MyPickBooking[] {
     /* 展示用的「首段」按 id 升序取,即下单时的第一项(Trip 建单顺序),不受状态排序影响 */
     const ordered = [...rows].sort((a, b) => a.id - b.id);
     const first = ordered[0];
+    // 合并行程先评第一笔未评的住宿，全部评完后保留禁用入口。
+    const staysToReview = ordered.filter(isCompletedStay);
+    const review = staysToReview.find(o => !o.reviewed) ?? staysToReview[0];
     /* 段数 = 物业 + 入离日期 的组合数(同一家酒店订两组日期也算两段),与行程详情同一口径 */
     const stays = new Set(ordered.map(stayKeyOf));
     const second = ordered.find((o) => stayKeyOf(o) !== stayKeyOf(first));
@@ -122,6 +130,9 @@ export function groupOrdersByTrip(orders: OrderItemData[]): MyPickBooking[] {
     return {
       key,
       orderId: lead.id,
+      review: review && TAB_STATUS.completed.includes(lead.order_status)
+        ? { orderId: review.id, reviewed: review.reviewed === true }
+        : undefined,
       tripId: first.trip_id,
       bookingCount: rows.length,
       roomCount: ordered.reduce((sum, o) => sum + (Number(o.quantity) || 0), 0),
@@ -143,8 +154,8 @@ export function groupOrdersByTrip(orders: OrderItemData[]): MyPickBooking[] {
 export interface MyPickData {
   isLogin: boolean;
   orders: OrderItemData[];
-  /** 最近一张已入住 / 已完成的酒店订单 id(0 = 没有),入住反馈卡「去评价」用 */
-  latestStayOrderId: number;
+  /** 入住反馈卡指向最近的已入住或已完成酒店订单 */
+  latestStay?: OrderItemData;
   favorites: GoodsItem[];
   /**
    * 当前页签下的**列表行**(同 Trip 已归并成一条,按归并后的状态过滤)。
@@ -198,10 +209,13 @@ export function useMyPickData(): MyPickData {
             longitude: null,
             latitude: null,
             star_level: f.star_level,
-            is_recommend: 0,
+            rating: f.rating ?? undefined,
+            reviewCount: f.reviewCount,
+            currency: f.currency ?? undefined,
+            is_recommend: f.available === false ? 0 : Number(f.is_recommend ?? 0),
             is_hot: 0,
             sales_count: 0,
-            minPrice: 0,
+            minPrice: f.available === false ? 0 : Number(f.minPrice ?? 0),
           })),
         );
       } catch (e) {
@@ -240,18 +254,13 @@ export function useMyPickData(): MyPickData {
     [orders, tab],
   );
 
-  /** 最近一张已入住 / 已完成的酒店订单:「入住反馈」卡的「去评价」落到它(已评过的进去是只读回看) */
-  const latestStayOrderId = useMemo(() => {
-    const stays = orders.filter(
-      (o) => o.property_id > 0 && (o.order_status === ORDER_STATUS.USED || o.order_status === ORDER_STATUS.FINISHED),
-    );
-    return stays.length > 0 ? Math.max(...stays.map((o) => o.id)) : 0;
-  }, [orders]);
+  // 订单列表按 id 倒序，反馈卡始终对应最近一次住宿。
+  const latestStay = orders.find(isCompletedStay);
 
   return {
     isLogin,
     orders,
-    latestStayOrderId,
+    latestStay,
     favorites,
     tabBookings,
     tab,

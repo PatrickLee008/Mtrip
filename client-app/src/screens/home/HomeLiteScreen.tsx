@@ -1,7 +1,7 @@
 /** Lite 首页服务卡使用原型页面 2312:6182。 */
 
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
@@ -123,6 +123,9 @@ function PageBackdrop() {
 function ServiceCard({ item, onPress }: { item: LiteService; onPress: () => void }) {
   const { t } = useTranslation();
 
+  const { width } = useWindowDimensions();
+  const compact = width < 375;
+
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -139,15 +142,15 @@ function ServiceCard({ item, onPress }: { item: LiteService; onPress: () => void
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#liteCard-${item.key})`} />
       </Svg>
 
-      <View style={styles.cardText}>
-        <Text style={styles.cardTitle}>
+      <View style={[styles.cardText, compact && { paddingLeft: 20 }]}>
+        <Text style={[styles.cardTitle, compact && { fontSize: 34 }]} adjustsFontSizeToFit numberOfLines={1}>
           {t(item.key === 'cars' ? 'home.lite.carTitle' : `home.quickAction.${item.key}`)}
         </Text>
         <Text style={styles.cardSubtitle}>{t(`home.lite.${item.key}`)}</Text>
       </View>
       <Image
         source={item.image}
-        style={[styles.icon, { maxWidth: item.imageWidth }]}
+        style={[styles.icon, { maxWidth: item.imageWidth }, compact && { width: '36%' }]}
         resizeMode="contain"
         accessible={false}
       />

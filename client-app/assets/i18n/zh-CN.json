@@ -182,6 +182,7 @@
       "dates": "入离日期",
       "travelers": "出行人",
       "travelersValue": "{{people}} 人 · {{rooms}} 间",
+      "review": "评价",
       "viewDetails": "查看详情",
       "empty": "该分类下暂无订单",
       "sample": {
@@ -2019,6 +2020,8 @@
         "soldOut": "已售罄"
       },
       "amenityGroups": {
+        "reception": "前台服务",
+        "tags": "酒店标签",
         "essentials": "基础设施",
         "recreation": "休闲娱乐",
         "dining": "餐饮"

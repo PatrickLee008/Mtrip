@@ -234,18 +234,20 @@ export default function HotelRoomCard({
         </View>
 
         {/* 设施行(上下各一条分隔线) */}
-        <View style={styles.facilityBlock}>
-          <View style={styles.divider} />
-          <View style={styles.facilityRow}>
-            {facilities.map((f) => (
-              <View key={f.key} style={styles.facility}>
-                <HomeIcon name={f.icon} size={f.size} color={colors.body} />
-                <Text style={styles.facilityText}>{f.label}</Text>
-              </View>
-            ))}
+        {facilities.length > 0 && (
+          <View style={styles.facilityBlock}>
+            <View style={styles.divider} />
+            <View style={styles.facilityRow}>
+              {facilities.map((f) => (
+                <View key={f.key} style={styles.facility}>
+                  <HomeIcon name={f.icon} size={f.size} color={colors.body} />
+                  <Text style={styles.facilityText}>{f.label}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={styles.divider} />
           </View>
-          <View style={styles.divider} />
-        </View>
+        )}
 
         {/* 价格行 */}
         <View style={styles.row}>
@@ -373,7 +375,7 @@ const styles = StyleSheet.create({
    * 否则封面一旦有东西漏出来,底部的划线价/「/ night」这种浅色字直接压在图上就看不清了。
    */
   body: { padding: 16, gap: 12, backgroundColor: colors.surface },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
 
   titleGroup: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   name: {
@@ -400,8 +402,9 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
 
-  spec: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  spec: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 4 },
   specText: {
+    flexShrink: 1,
     fontFamily: fonts.interMedium,
     fontSize: 12,
     lineHeight: 20,
@@ -412,9 +415,10 @@ const styles = StyleSheet.create({
   facilityBlock: { gap: 8 },
   /* 设施行上下两条线取导出资产 Line 3 的实际描边 #D9E1FB(= --secondary),不是通用的浅灰分隔线 */
   divider: { height: 1, backgroundColor: colors.softBlue },
-  facilityRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  facilityRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   facility: { flex: 1, alignItems: 'center' },
   facilityText: {
+    maxWidth: '100%',
     fontFamily: fonts.inter,
     fontSize: 10,
     lineHeight: 15,

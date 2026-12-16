@@ -30,6 +30,8 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import CoverImage from '@/components/home/CoverImage';
+import BookingReviewButton from '@/components/mypick/BookingReviewButton';
+import type { MyPickBooking } from '@/screens/mypick/useMyPickData';
 import HomeIcon from '@/components/home/HomeIcon';
 import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -74,6 +76,7 @@ interface Props {
   travelersLabel?: string;
   /** 覆盖主按钮文案(待支付卡稿面是 Continue Payment);缺省 View Details */
   detailLabel?: string;
+  review?: MyPickBooking['review'];
   onPressDetail: () => void;
   /** 不传就不渲染地图按钮,主按钮整宽(稿面待支付卡把它设成了 hidden) */
   onPressMap?: () => void;
@@ -98,6 +101,7 @@ export default function BookingCard({
   travelers,
   travelersLabel,
   detailLabel,
+  review,
   onPressDetail,
   onPressMap,
 }: Props) {
@@ -118,10 +122,12 @@ export default function BookingCard({
           radius={stay ? 20 : 0}
           label={title}
         />
-        <View style={[styles.status, { backgroundColor: statusColor }]}>
-          <HomeIcon name="check" size={13} color="#FFFFFF" />
-          <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
-        </View>
+        {!review && (
+          <View style={[styles.status, { backgroundColor: statusColor }]}>
+            <HomeIcon name="check" size={13} color="#FFFFFF" />
+            <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
+          </View>
+        )}
       </View>
 
       {/**
@@ -211,7 +217,7 @@ export default function BookingCard({
               {detailLabel ?? t('myPick.booking.viewDetails')}
             </Text>
           </Pressable>
-          {onPressMap ? (
+          {review ? <BookingReviewButton review={review} /> : onPressMap ? (
             <Pressable
               style={({ pressed }) => [styles.mapBtn, pressed && styles.pressed]}
               onPress={onPressMap}
