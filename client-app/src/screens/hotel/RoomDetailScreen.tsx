@@ -26,7 +26,7 @@
  *   底栏   与酒店详情页底栏同规格(Total Price / 金额 / -15% TODAY + Reserve now)
  *
  * **与稿面的偏差(无数据,不编造)**
- *   - 设施网格:`hotel_room_type.facilities` 是自由文本数组,接口给了就按关键词配图标平铺;
+ *   - 设施网格:`hotel_room_type.facilities` 支持标准设施代码和历史自定义名称;
  *     没有设施时显示空态。稿面图标底宽度 27~40 不等(是稿面按字形收缩的),统一为 40 见方。
  *   - 早餐卡只在房型确实含早时出现;有入离日期时价格卡多一行晚数,合计 = 单价 × 晚数(与购物车同口径)。
  *   - 圆点按实际图片数渲染,只有一张时不画;backdrop-blur RN 无原生支持,只保留底色。
@@ -43,7 +43,8 @@ import { useTranslation } from 'react-i18next';
 import { cancellationPolicyText } from '@/components/hotel/booking/bookingFormat';
 import { fetchHotelDetail } from '@/api/goods';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
-import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
+import HomeIcon from '@/components/home/HomeIcon';
+import { roomFacility } from '@/components/hotel/hotelInfoIcons';
 import { realRoomCartEntry, realRoomCover } from '@/components/hotel/HotelRoomsTab';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -59,31 +60,6 @@ import { resolveMediaUri } from '@/utils/media';
 const HERO_HEIGHT = 300;
 /** 底部价格栏:pt17 + 内容 55(12/16 + 16/24 + 10/15)+ pb16,与酒店详情页同值 */
 const BOTTOM_BAR_HEIGHT = 88;
-
-interface Amenity {
-  key: string;
-  icon: HomeIconName;
-  width: number;
-  height: number;
-  label: string;
-}
-
-/** 真实设施是自由文本,按关键词配图标(配不上用对勾),尺寸同上 */
-function amenityIcon(label: string): Pick<Amenity, 'icon' | 'width' | 'height'> {
-  const key = label.toLowerCase();
-  if (key.includes('wifi') || key.includes('网')) return { icon: 'wifiFilled', width: 24, height: 17 };
-  if (key.includes('air') || key.includes('climate') || key.includes('空调'))
-    return { icon: 'airConditioning', width: 20, height: 20 };
-  if (key.includes('bar') || key.includes('酒')) return { icon: 'miniBar', width: 19, height: 20 };
-  if (key.includes('tv') || key.includes('电视')) return { icon: 'smartTv', width: 20, height: 16 };
-  if (key.includes('bath') || key.includes('浴') || key.includes('卫'))
-    return { icon: 'bathroom', width: 20, height: 20 };
-  if (key.includes('coffee') || key.includes('咖啡')) return { icon: 'coffeeMachine', width: 16, height: 20 };
-  if (key.includes('breakfast') || key.includes('早')) return { icon: 'breakfast', width: 15, height: 20 };
-  if (key.includes('pool') || key.includes('泳')) return { icon: 'outdoorPool', width: 20, height: 18 };
-  if (key.includes('parking') || key.includes('停')) return { icon: 'parking', width: 20, height: 20 };
-  return { icon: 'checkmarkCircle', width: 20, height: 20 };
-}
 
 export default function RoomDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -141,7 +117,7 @@ export default function RoomDetailScreen() {
     .map((uri) => resolveMediaUri(uri))
     .filter((uri): uri is string => uri !== null);
 
-  const amenities: Amenity[] = (sku.facilities ?? []).map(label => ({ key: label, label, ...amenityIcon(label) }));
+  const amenities = (sku.facilities ?? []).map(value => roomFacility(value, t));
 
   /**
    * Book This Room / Reserve now:本房型放进车(已在车里就不动间数)后进订房向导。
@@ -249,7 +225,7 @@ export default function RoomDetailScreen() {
               {amenities.map((item) => (
                 <View key={item.key} style={styles.amenityItem}>
                   <View style={styles.amenityIcon}>
-                    <HomeIcon name={item.icon} width={item.width} height={item.height} color={colors.primary} />
+                    <HomeIcon name={item.icon} size={20} color={colors.primary} />
                   </View>
                   <Text style={styles.amenityText}>{item.label}</Text>
                 </View>
@@ -466,18 +442,19 @@ const styles = StyleSheet.create({
 
   sectionTitle: { fontFamily: fonts.interSemi, fontSize: 24, lineHeight: 32, color: colors.heading },
   amenitiesCard: { gap: 24 },
-  amenityGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 24, columnGap: 24 },
-  /* 两列:basis 40% + grow 撑满,每格 = (容器宽 − 列间距 24) / 2 */
+  amenityGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 24, columnGap: 12 },
+  /* 窄屏改用单列，避免英文设施名称被拆成单个字母。 */
   amenityItem: {
     flexGrow: 1,
     flexBasis: '40%',
+    minWidth: 148,
     minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   amenityIcon: {
-    width: 40,
+    width: 36,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',

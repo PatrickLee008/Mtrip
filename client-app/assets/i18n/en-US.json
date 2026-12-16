@@ -2005,6 +2005,20 @@
         },
         "bedsMultiple": "{{beds}} {{bed}}",
         "area": "{{area}} {{unit}}",
+        "amenities": {
+          "wifi": "Wi-Fi",
+          "air_conditioning": "Air Conditioning",
+          "tv": "TV",
+          "mini_bar": "Mini Bar",
+          "safe": "Safe",
+          "balcony": "Balcony",
+          "bathtub": "Bathtub",
+          "kitchenette": "Kitchenette",
+          "pool_access": "Pool Access",
+          "coffee_machine": "Coffee Machine",
+          "hair_dryer": "Hair Dryer",
+          "blackout_curtains": "Blackout Curtains"
+        },
         "facilities": {
           "wifi": "High Speed Wifi",
           "parking": "Parking",

@@ -239,7 +239,7 @@ export default function HotelRoomCard({
             <View style={styles.divider} />
             <View style={styles.facilityRow}>
               {facilities.map((f) => (
-                <View key={f.key} style={styles.facility}>
+                <View key={f.key} style={[styles.facility, f.icon === 'airConditioning' && styles.wideFacility]}>
                   <HomeIcon name={f.icon} size={f.size} color={colors.body} />
                   <Text style={styles.facilityText}>{f.label}</Text>
                 </View>
@@ -417,6 +417,7 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.softBlue },
   facilityRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   facility: { flex: 1, alignItems: 'center' },
+  wideFacility: { minWidth: 66 },
   facilityText: {
     maxWidth: '100%',
     fontFamily: fonts.inter,

@@ -2005,6 +2005,20 @@
         },
         "bedsMultiple": "{{beds}} 张{{bed}}",
         "area": "{{area}} {{unit}}",
+        "amenities": {
+          "wifi": "无线网络",
+          "air_conditioning": "空调",
+          "tv": "电视",
+          "mini_bar": "迷你吧",
+          "safe": "保险箱",
+          "balcony": "阳台",
+          "bathtub": "浴缸",
+          "kitchenette": "小厨房",
+          "pool_access": "泳池使用权",
+          "coffee_machine": "咖啡机",
+          "hair_dryer": "吹风机",
+          "blackout_curtains": "遮光窗帘"
+        },
         "facilities": {
           "wifi": "高速无线网",
           "parking": "停车场",

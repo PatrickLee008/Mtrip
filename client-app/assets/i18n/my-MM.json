@@ -2005,6 +2005,20 @@
         },
         "bedsMultiple": "{{beds, myDigits}} {{bed}}",
         "area": "{{area, myDigits}} {{unit}}",
+        "amenities": {
+          "wifi": "Wi-Fi",
+          "air_conditioning": "လေအေးပေးစက်",
+          "tv": "တီဗီ",
+          "mini_bar": "မီနီဘား",
+          "safe": "မီးခံသေတ္တာ",
+          "balcony": "လသာဆောင်",
+          "bathtub": "ရေချိုးကန်",
+          "kitchenette": "မီးဖိုချောင်ငယ်",
+          "pool_access": "ရေကူးကန် အသုံးပြုခွင့်",
+          "coffee_machine": "ကော်ဖီဖျော်စက်",
+          "hair_dryer": "ဆံပင်ခြောက်စက်",
+          "blackout_curtains": "အလင်းကာ လိုက်ကာ"
+        },
         "facilities": {
           "wifi": "မြန်နှုန်းမြင့် ဝိုင်ဖိုင်",
           "parking": "ကားပါကင်",

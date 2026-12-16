@@ -62,6 +62,7 @@ import { TEMP_HOTEL_COVERS } from '@/assets/tempImages';
 import EdgeGradient from '@/components/common/EdgeGradient';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import HomeIcon from '@/components/home/HomeIcon';
+import { roomFacility } from '@/components/hotel/hotelInfoIcons';
 import { nightsBetween } from '@/components/hotel/booking/bookingFormat';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -124,6 +125,7 @@ export default function RoomDetailLiteScreen() {
   const cancellation = roomRules.length === 0 && propertyCancellation
     ? propertyCancellation
     : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
+  const amenities = (sku.facilities ?? []).map(value => roomFacility(value, t));
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
   const total = nights > 0 ? price * nights : price;
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
@@ -227,18 +229,18 @@ export default function RoomDetailLiteScreen() {
 
               {/**
                * 房内设施。设计稿分 ESSENTIALS / RECREATION / DINING 三组,但
-               * `hotel_room_type.facilities` 是**一维自由文本数组、没有分类字段** ——
+               * `hotel_room_type.facilities` 是标准设施代码或自定义名称组成的数组，没有分类字段 ——
                * 按发布内容显示设施。
                * 稿面这张卡的 gap 是 24(信息卡是 16),故本页单独覆盖。
                */}
               <View style={[styles.card, styles.amenitiesCard]}>
                 <Text style={styles.sectionTitle}>{t('hotels.lite.room.amenities')}</Text>
-                {sku.facilities?.length ? (
+                {amenities.length > 0 ? (
                   <View style={styles.amenityList}>
-                    {sku.facilities.map((item) => (
-                      <View key={item} style={styles.amenityItem}>
-                        <HomeIcon name="checkmarkCircle" size={20} color={colors.primary} />
-                        <Text style={styles.amenityText}>{item}</Text>
+                    {amenities.map(item => (
+                      <View key={item.key} style={styles.amenityItem}>
+                        <HomeIcon name={item.icon} size={20} color={colors.primary} />
+                        <Text style={styles.amenityText}>{item.label}</Text>
                       </View>
                     ))}
                   </View>

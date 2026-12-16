@@ -29,7 +29,7 @@ import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import { DETAIL_ROOMS, ROOM_FACILITY_ICONS } from '@/screens/hotel/detailDemo';
 import { useSiteStore } from '@/store/siteStore';
-import { hotelInfoIcon } from './hotelInfoIcons';
+import { roomFacility } from './hotelInfoIcons';
 import type { GoodsSku } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { resolveMediaUri } from '@/utils/media';
@@ -170,9 +170,7 @@ export default function HotelRoomsTab({
                   area: area > 0 ? Number(displayedArea.toFixed(2)) : '–',
                   unit: t('hotels.detail.rooms.units.' + unit),
                 })}
-                facilities={facilities.map((label, i) => ({
-                  key: String(i), icon: hotelInfoIcon(label), size: 20, label,
-                }))}
+                facilities={facilities.map(value => ({ ...roomFacility(value, t), size: 20 }))}
                 strike={null}
                 promo={null}
                 price={formatMoney(room.stay_nightly_price ?? room.base_price, currency)}

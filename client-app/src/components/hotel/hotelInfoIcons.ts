@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { HomeIconName } from '@/components/home/HomeIcon';
 
 const icons: Record<string, HomeIconName> = {
@@ -17,7 +18,14 @@ const names: [RegExp, HomeIconName][] = [
   [/pool|泳池/i, 'swimmingPool'],
   [/parking|停车/i, 'parking'],
   [/air[ -]?con|^a\/?c$|空调/i, 'airConditioning'],
+  [/coffee machine|咖啡机/i, 'coffeeMachine'],
   [/coffee|咖啡/i, 'coffee'],
+  [/mini[ -]?bar|迷你吧/i, 'miniBar'],
+  [/balcony|阳台/i, 'balcony'],
+  [/kitchenette|小厨房/i, 'kitchenette'],
+  [/hair[ -]?dryer|吹风机/i, 'hairDryer'],
+  [/curtains|窗帘/i, 'curtains'],
+  [/climate/i, 'airConditioning'],
   [/restaurant|餐厅/i, 'restaurant'],
   [/gym|fitness|健身/i, 'gym'],
   [/housekeeping|清洁/i, 'housekeeping'],
@@ -31,4 +39,28 @@ const names: [RegExp, HomeIconName][] = [
 export function hotelInfoIcon(name: string, key?: string, fallback: HomeIconName = 'checkmarkCircle'): HomeIconName {
   if (key && Object.prototype.hasOwnProperty.call(icons, key)) return icons[key];
   return names.find(([pattern]) => pattern.test(name))?.[1] ?? fallback;
+}
+
+// 商户房型编辑器的标准设施代码。旧版自定义名称保留原文。
+const roomIcons: Record<string, HomeIconName> = {
+  wifi: 'wifiFilled',
+  air_conditioning: 'airConditioning',
+  tv: 'smartTv',
+  mini_bar: 'miniBar',
+  safe: 'lockSmall',
+  balcony: 'balcony',
+  bathtub: 'bathroom',
+  kitchenette: 'kitchenette',
+  pool_access: 'swimmingPool',
+  coffee_machine: 'coffeeMachine',
+  hair_dryer: 'hairDryer',
+  blackout_curtains: 'curtains',
+};
+
+export function roomFacility(value: string, t: TFunction) {
+  const code = value.trim();
+  if (Object.prototype.hasOwnProperty.call(roomIcons, code)) {
+    return { key: value, label: t('hotels.detail.rooms.amenities.' + code), icon: roomIcons[code] };
+  }
+  return { key: value, label: value, icon: hotelInfoIcon(value) };
 }
