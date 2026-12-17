@@ -22,7 +22,7 @@
  */
 
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
@@ -110,7 +110,7 @@ export default function ResetPasswordScreen() {
         <View style={styles.field}>
           <HomeIcon name="lock" size={20} color={colors.primary} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, securePwd && styles.maskedInput]}
             value={password}
             onChangeText={setPassword}
             placeholder={t('user.reset.newPasswordPlaceholder')}
@@ -120,14 +120,14 @@ export default function ResetPasswordScreen() {
             autoCapitalize="none"
           />
           <Pressable onPress={() => setSecurePwd((v) => !v)} hitSlop={10}>
-            <HomeIcon name="eyeOff" size={16} color={colors.body} />
+            <HomeIcon name={securePwd ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
           </Pressable>
         </View>
 
         <View style={styles.field}>
           <HomeIcon name="lock" size={20} color={colors.primary} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, secureConfirm && styles.maskedInput]}
             value={confirm}
             onChangeText={setConfirm}
             placeholder={t('user.reset.confirmPlaceholder')}
@@ -137,7 +137,7 @@ export default function ResetPasswordScreen() {
             autoCapitalize="none"
           />
           <Pressable onPress={() => setSecureConfirm((v) => !v)} hitSlop={10}>
-            <HomeIcon name="eyeOff" size={16} color={colors.body} />
+            <HomeIcon name={secureConfirm ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
           </Pressable>
         </View>
 
@@ -193,6 +193,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.softBlue,
   },
   /* minWidth 0 同登录页:web 端 <input> 的 min-width:auto 会把右侧眼睛图标挤出去 */
+  maskedInput: Platform.select({
+    android: { fontFamily: 'monospace', includeFontPadding: false, textAlignVertical: 'center' },
+    default: {},
+  }),
   input: { flex: 1, minWidth: 0, fontFamily: fonts.inter, fontSize: 16, color: colors.heading },
 
   hint: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 26, color: colors.textSoft },

@@ -35,7 +35,7 @@ class PasswordController extends AbstractController
         $email = $this->strInput('email');
         $id = $this->passwords->recoveryAccount($site, $email, $email === '' ? $this->requireStr('mobile') : '');
         $this->passwords->save($id, $site, 'reset', $email === '' ? 'phone' : 'email',
-            $this->requireStr('verifyToken'), $this->requireStr('password', trim: false), $this->clientIp());
+            $this->requireStr('verifyToken'), $this->requireStr('password', trim: false), $this->clientIp(), $this->registerSource() !== 3);
         return Result::success(null);
     }
 
@@ -56,7 +56,7 @@ class PasswordController extends AbstractController
         $method = $this->strInput('method', 'password');
         $this->passwords->save(UserContext::userId(), UserContext::siteId(), 'change', $method,
             $this->strInput($method === 'password' ? 'oldPassword' : 'verifyToken'),
-            $this->requireStr('newPassword', trim: false), $this->clientIp());
+            $this->requireStr('newPassword', trim: false), $this->clientIp(), $this->registerSource() !== 3);
         return Result::success(null);
     }
 }

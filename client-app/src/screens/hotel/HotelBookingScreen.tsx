@@ -230,6 +230,15 @@ export default function HotelBookingScreen() {
               addonAmount={current.demo ? 0 : addonTotal}
               refundRules={refundRules}
               specialRequest={request}
+              addStaySlot={
+                <AddMoreStayCard
+                  title={t('hotels.booking.review.addMoreStay')}
+                  desc={t('hotels.booking.review.addMoreStayDesc')}
+                  action={t('hotels.booking.review.addHotel')}
+                  onPress={addSecondStay}
+                  compact
+                />
+              }
               onEditRooms={() => navigation.navigate('RoomCart')}
               onComingSoon={comingSoon}
               /**
@@ -272,14 +281,6 @@ export default function HotelBookingScreen() {
                   </View>
                 ) : null
               }
-            />
-            {/* 新稿把这张卡收成了一行小按钮(compact),不再占整块 */}
-            <AddMoreStayCard
-              title={t('hotels.booking.review.addMoreStay')}
-              desc={t('hotels.booking.review.addMoreStayDesc')}
-              action={t('hotels.booking.review.addHotel')}
-              onPress={addSecondStay}
-              compact
             />
           </View>
         );
@@ -383,6 +384,7 @@ export default function HotelBookingScreen() {
                     ? {
                         label: t('hotels.booking.payment.payWithin'),
                         value: checkoutTime,
+                        notice: !walletCovers ? t('hotels.booking.payment.roomNotice') : undefined,
                       }
                     : null
                 }
@@ -396,7 +398,7 @@ export default function HotelBookingScreen() {
             expanded={expanded}
             balance={walletBalance}
             insufficient={walletEmpty}
-            /* 多房间新稿:钱包挪到第 2 步,第 3 步只剩折叠的其他渠道(抵扣小卡仍显示,说明钱包已抵多少) */
+            /* 多房间新稿:钱包挪到第 2 步,第 3 步按组展示其他渠道(抵扣小卡仍显示,说明钱包已抵多少) */
             hideWallet={cartMode}
             walletToggle={cartMode ? undefined : { on: walletOn, onChange: setWalletOn }}
             walletNote={walletNote}

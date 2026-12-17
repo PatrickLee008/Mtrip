@@ -44,7 +44,7 @@ interface Props {
   /** 标题右侧的小角标,未开通渠道用来挂 Coming soon */
   badge?: string | null;
   brands?: BrandLogo[];
-  onPress: () => void;
+  onPress?: () => void;
   children?: React.ReactNode;
 }
 
@@ -68,6 +68,7 @@ export default function PaymentMethodRow({
     <View style={[bookingShared.panel, styles.card]}>
       <Pressable
         style={({ pressed }) => [styles.row, disabled && styles.rowDisabled, pressed && bookingShared.pressed]}
+        disabled={!onPress}
         onPress={onPress}
       >
         <View style={styles.left}>

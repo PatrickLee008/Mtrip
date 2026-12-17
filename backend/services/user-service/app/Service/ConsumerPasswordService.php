@@ -101,9 +101,9 @@ class ConsumerPasswordService
         });
     }
 
-    public function save(int $id, int $siteId, string $scene, string $method, string $proof, string $password, string $ip): void
+    public function save(int $id, int $siteId, string $scene, string $method, string $proof, string $password, string $ip, bool $native = false): void
     {
-        Db::transaction(function () use ($id, $siteId, $scene, $method, $proof, $password, $ip) {
+        Db::transaction(function () use ($id, $siteId, $scene, $method, $proof, $password, $ip, $native) {
             $user = $this->account($id, true);
             $session = UserContext::get();
             if ($scene === 'change') {
@@ -131,7 +131,7 @@ class ConsumerPasswordService
             if (password_verify($password, (string) $user->password)) {
                 throw new BusinessException(ErrorCode::PARAM_ERROR, 'Your new password must be different from your current password.');
             }
-            UserAuthService::assertPassword($password);
+            UserAuthService::assertPassword($password, $native);
             Db::table('user_info')->where('id', $id)->update([
                 'password' => password_hash($password, PASSWORD_BCRYPT),
                 'session_version' => (int) $user->session_version + 1,

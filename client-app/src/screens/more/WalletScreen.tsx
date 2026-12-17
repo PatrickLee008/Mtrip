@@ -178,7 +178,7 @@ export default function WalletScreen() {
           </View>
           <View style={styles.amountRow}>
             <Text style={styles.amountCurrency}>{currency}</Text>
-            <Text style={styles.amountValue}>{formatAmount(profile?.balance ?? 0, currency)}</Text>
+            <Text style={styles.amountValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{formatAmount(profile?.balance ?? 0, currency)}</Text>
           </View>
           <Text style={styles.balanceHint}>{t('more.wallet.balanceHint')}</Text>
         </View>
@@ -413,8 +413,8 @@ const styles = StyleSheet.create({
 
   balanceCard: {
     borderRadius: 24,
+    backgroundColor: DEEP_PRIMARY,
     overflow: 'hidden',
-    padding: 24,
     ...shadows.card,
   },
   /* 设计稿插画:卡片右侧,宽 ~44%、40% 透明度,超出部分被圆角裁掉 */
@@ -423,23 +423,24 @@ const styles = StyleSheet.create({
     right: -24,
     top: 12,
     width: '44%',
-    height: '120%',
+    height: '96%',
     opacity: 0.4,
   },
-  balanceBody: { gap: 8 },
+  // 让底层 SVG 使用整张卡的尺寸，Android 上父层 padding 会截短百分比宽高。
+  balanceBody: { padding: 24, gap: 8 },
   balanceTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4, opacity: 0.75 },
   balanceTitle: {
     fontFamily: fonts.interSemi,
     fontSize: 16,
-    lineHeight: 16,
+    lineHeight: 22,
     letterSpacing: 0.6,
     color: '#FFFFFF',
   },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   amountCurrency: { fontFamily: fonts.interMedium, fontSize: 16, lineHeight: 28, color: 'rgba(255,255,255,0.8)' },
-  amountValue: { fontFamily: fonts.interBold, fontSize: 28, lineHeight: 28, color: '#FFFFFF' },
+  amountValue: { flexShrink: 1, fontFamily: fonts.interBold, fontSize: 28, lineHeight: 36, color: '#FFFFFF' },
   balanceHint: {
-    maxWidth: 180,
+    maxWidth: '80%',
     opacity: 0.75,
     fontFamily: fonts.inter,
     fontSize: 10,

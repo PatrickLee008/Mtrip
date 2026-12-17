@@ -40,7 +40,7 @@ class AuthController extends AbstractController
         if (mb_strlen($realName) > 20) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, '姓名最多20个字符');
         }
-        UserAuthService::assertPassword($password);
+        UserAuthService::assertPassword($password, $this->registerSource() !== 3);
 
         /*
          * 是否要 verifyToken = 全局强制开关 OR 渠道可用(见 SmsVerifyService::registerRequiresSms):

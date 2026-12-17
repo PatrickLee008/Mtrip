@@ -98,6 +98,7 @@ export interface BookingStay {
   hotelName?: string;
   roomName?: string;
   address?: string;
+  hotelImage?: string;
   /** 房型床型(关怀模式 Step 1 的摘要行要画;接口没给就不画那一格) */
   bedType?: string;
   hotelKey: string;
@@ -124,6 +125,7 @@ export interface BookingStay {
 export interface LeadGuestForm {
   firstName: string;
   lastName: string;
+  noLastName?: boolean;
   phone: string;
   email: string;
   saveInfo: boolean;
@@ -203,12 +205,6 @@ export const TRUST_BADGES = [
   width: number;
   height: number;
 }[];
-
-/*
- * 新增旅客页原有的性别 / NRC 段码 / 国籍 / 出生日期年份四组常量已删除:
- * 那一页已接后端 `user_traveler`,只保留表里有的字段(见 screens/hotel/AddGuestScreen.tsx 的说明),
- * 证件类型改用 `config/global.ts` 的 `TRAVELER_ID_TYPES`。
- */
 
 /* ---------------------------------------------------------------- 旅行保险页 */
 

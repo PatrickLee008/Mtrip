@@ -58,7 +58,7 @@ interface Props {
   /** 合计上方的明细行(钱包部分抵扣:订单总额 / 钱包抵扣);`accent` 行用主色 */
   walletLines?: { key: string; label: string; value: string; accent?: boolean }[] | null;
   /** 「Pay Within 00:10:00」行(多房间新稿 2659:13318),前后各一条分隔线;不传不渲染 */
-  payWithin?: { label: string; value: string } | null;
+  payWithin?: { label: string; value: string; notice?: string } | null;
   /** 代付条(只有支付页有) */
   payByOtherLabel?: string | null;
   shareLabel?: string | null;
@@ -131,6 +131,7 @@ export default function StaySummaryCard({
             <Text style={styles.payWithinLabel}>{payWithin.label}</Text>
             <Text style={styles.payWithinValue}>{payWithin.value}</Text>
           </View>
+          {payWithin.notice ? <Text style={styles.paymentNotice}>{payWithin.notice}</Text> : null}
           <View style={styles.divider} />
         </>
       ) : null}
@@ -210,6 +211,7 @@ const styles = StyleSheet.create({
 
   divider: { height: 1, backgroundColor: colors.softBlue },
 
+  paymentNotice: { backgroundColor: '#FCE7E7', borderRadius: 12, padding: 10, textAlign: 'center', color: colors.hot, fontSize: 12, lineHeight: 16 },
   payWithinRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   payWithinLabel: { fontFamily: fonts.inter, fontSize: 16, color: colors.heading },
   /* 稿面 --tertiary #EC1317,主题里同值的是 hot */

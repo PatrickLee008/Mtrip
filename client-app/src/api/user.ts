@@ -358,6 +358,11 @@ export function fetchTravelerList(): Promise<TravelerItem[]> {
 }
 
 export interface TravelerPayload {
+  noLastName?: number;
+  birthDate?: string;
+  gender?: string;
+  nrcName?: string;
+  issueCountry?: string;
   nationality?: string;
   firstName: string;
   lastName: string;

@@ -105,11 +105,33 @@ class TravelerController extends AbstractController
         $data = [
             'nationality' => mb_substr($this->strInput('nationality'), 0, 50),
             'first_name' => mb_substr($this->requireStr('firstName'), 0, 50),
-            'last_name' => mb_substr($this->requireStr('lastName'), 0, 50),
+            'last_name' => $this->intInput('noLastName') === 1 ? '' : mb_substr($this->requireStr('lastName'), 0, 50),
             'id_type' => $idType,
             'id_expire_date' => ($d = $this->strInput('idExpireDate')) !== '' ? $d : null,
             'is_default' => $this->intInput('isDefault', 0) === 1 ? 1 : 0,
         ];
+        // 旧版 App 不传扩展字段，编辑时保留已经保存的资料。
+        if ($this->input('birthDate') !== null) {
+            $birth = $this->requireStr('birthDate');
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $birth);
+            if (! $date || $date->format('Y-m-d') !== $birth || $birth > date('Y-m-d') || $birth < '1900-01-01') {
+                throw new BusinessException(ErrorCode::PARAM_ERROR, '出生日期无效');
+            }
+            $data['birth_date'] = $birth;
+        }
+        if ($this->input('gender') !== null) {
+            $gender = $this->strInput('gender');
+            if (! in_array($gender, ['', 'male', 'female', 'other'], true)) {
+                throw new BusinessException(ErrorCode::PARAM_ERROR, '性别无效');
+            }
+            $data['gender'] = $gender === '' ? null : $gender;
+        }
+        if ($idType !== 1 || $this->input('nrcName') !== null) {
+            $data['nrc_name'] = $idType === 1 ? mb_substr($this->strInput('nrcName'), 0, 100) : null;
+        }
+        if ($idType !== 2 || $this->input('issueCountry') !== null) {
+            $data['issue_country'] = $idType === 2 ? mb_substr($this->strInput('issueCountry'), 0, 50) : null;
+        }
         $idNo = (string) preg_replace('/\s+/', '', $isUpdate ? $this->strInput('idNo') : $this->requireStr('idNo'));
         if ($idNo !== '') {
             if (! self::validIdNo($idType, $idNo)) {

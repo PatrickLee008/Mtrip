@@ -27,7 +27,7 @@ import { formatCalendarDate } from '@/utils/format';
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/common/LocalizedText';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -63,6 +63,7 @@ const MAIN_OVERLAP = HERO_HEIGHT - 120;
 const DEFAULT_NIGHTS = 2;
 
 export default function HotelsScreen() {
+  const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const longStay = useRoute<RouteProp<RootStackParamList, 'Hotels'>>().params?.longStay;
@@ -206,7 +207,7 @@ export default function HotelsScreen() {
         </ScrollView>
 
         {/* 顶部栏悬浮在大图上,不随内容滚动 */}
-        <View style={styles.topBar} pointerEvents="box-none">
+        <View style={[styles.topBar, { top: insets.top }]} pointerEvents="box-none">
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
             <Defs>
               <LinearGradient id="hotelTopBarGrad" x1="0" y1="0" x2="0" y2="1">

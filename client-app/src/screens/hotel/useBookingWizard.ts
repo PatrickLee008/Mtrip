@@ -343,7 +343,7 @@ export function useBookingWizard({
         setForm((prev) =>
           prev.firstName || prev.lastName
             ? prev
-            : { ...prev, firstName: preset.first_name, lastName: preset.last_name },
+            : { ...prev, firstName: preset.first_name, lastName: preset.last_name, noLastName: !preset.last_name },
         );
       })
       .catch(() => undefined);
@@ -364,7 +364,7 @@ export function useBookingWizard({
   const picked = params?.leadGuest;
   useEffect(() => {
     if (!picked) return;
-    setForm((prev) => ({ ...prev, firstName: picked.firstName, lastName: picked.lastName }));
+    setForm((prev) => ({ ...prev, firstName: picked.firstName, lastName: picked.lastName, noLastName: !picked.lastName }));
   }, [picked]);
 
   /**
@@ -410,6 +410,7 @@ export function useBookingWizard({
             hotelName: detail.goods_name,
             roomName: sku.room_name ?? '',
             address: detail.address ?? '',
+            hotelImage: detail.cover_image || detail.images?.[0],
             bedType: sku.bed_type ?? undefined,
             hotelKey: BOOKING_DEMO.hotelKey,
             roomKey: BOOKING_DEMO.roomKey,
@@ -1175,7 +1176,7 @@ export function useBookingWizard({
      * (多国号码),邮箱在关怀模式是选填,填了才校验格式。
      */
     if (step === 'guests' || step === 'details') {
-      if (!form.firstName.trim() || !form.lastName.trim()) {
+      if (!form.firstName.trim() || (!form.noLastName && !form.lastName.trim())) {
         showToast(t('hotels.booking.guests.nameRequired'));
         return;
       }

@@ -133,6 +133,10 @@ export interface FavoriteItem {
  * 编辑时留空即保持原值,不要把它当默认值提交回去。
  */
 export interface TravelerItem {
+  birth_date?: string | null;
+  gender?: string | null;
+  nrc_name?: string | null;
+  issue_country?: string | null;
   id: number;
   site_id: number;
   user_id: number;

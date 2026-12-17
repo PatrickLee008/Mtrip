@@ -161,32 +161,34 @@ export default function MineScreen() {
               <Rect x="0" y="0" width="100%" height="100%" fill="url(#walletGrad)" />
             </Svg>
 
-            <View style={styles.walletTitleRow}>
-              <View style={styles.walletTitleLeft}>
-                <HomeIcon name="wallet" width={15.833} height={15} color="#FFFFFF" />
-                <Text style={styles.walletTitle}>{t('more.wallet.title')}</Text>
-              </View>
-              <HomeIcon name="info" size={20} color="#FFFFFF" />
-            </View>
-
-            <View style={styles.walletBody}>
-              <View style={styles.walletAmountBox}>
-                <View style={styles.walletAmountRow}>
-                  <Text style={styles.walletCurrency}>{currency}</Text>
-                  <Text style={styles.walletAmount}>
-                    {formatAmount(isLogin && profile ? profile.balance : 0, currency)}
-                  </Text>
+            <View style={styles.walletContent}>
+              <View style={styles.walletTitleRow}>
+                <View style={styles.walletTitleLeft}>
+                  <HomeIcon name="wallet" width={15.833} height={15} color="#FFFFFF" />
+                  <Text style={styles.walletTitle}>{t('more.wallet.title')}</Text>
                 </View>
-                <Text style={styles.walletLabel}>{t('more.wallet.balanceLabel')}</Text>
+                <HomeIcon name="info" size={20} color="#FFFFFF" />
               </View>
 
-              <Pressable
-                style={({ pressed }) => [styles.topUpBtn, pressed && moreShared.pressed]}
-                onPress={comingSoon}
-              >
-                <HomeIcon name="plus" size={10.5} color={DEEP_PRIMARY} />
-                <Text style={styles.topUpText}>{t('more.wallet.topUp')}</Text>
-              </Pressable>
+              <View style={styles.walletBody}>
+                <View style={styles.walletAmountBox}>
+                  <View style={styles.walletAmountRow}>
+                    <Text style={styles.walletCurrency}>{currency}</Text>
+                    <Text style={styles.walletAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+                      {formatAmount(isLogin && profile ? profile.balance : 0, currency)}
+                    </Text>
+                  </View>
+                  <Text style={styles.walletLabel}>{t('more.wallet.balanceLabel')}</Text>
+                </View>
+
+                <Pressable
+                  style={({ pressed }) => [styles.topUpBtn, pressed && moreShared.pressed]}
+                  onPress={comingSoon}
+                >
+                  <HomeIcon name="plus" size={10.5} color={DEEP_PRIMARY} />
+                  <Text style={styles.topUpText}>{t('more.wallet.topUp')}</Text>
+                </Pressable>
+              </View>
             </View>
           </Pressable>
 
@@ -405,9 +407,8 @@ const styles = StyleSheet.create({
     color: colors.heading,
   },
 
+  walletContent: { padding: 24, gap: 8 },
   walletCard: {
-    padding: 24,
-    gap: 8,
     borderRadius: radius.card,
     overflow: 'hidden',
     backgroundColor: colors.primary,
@@ -428,8 +429,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: '#FFFFFF',
   },
-  walletBody: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  walletAmountBox: { flex: 1, minWidth: 0, gap: 8 },
+  walletBody: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  walletAmountBox: { flexGrow: 1, flexShrink: 1, flexBasis: 176, minWidth: 0, gap: 8 },
   walletAmountRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   walletCurrency: {
     opacity: 0.8,
@@ -442,7 +443,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontFamily: fonts.interBold,
     fontSize: 28,
-    lineHeight: 28,
+    lineHeight: 36,
     color: '#FFFFFF',
   },
   walletLabel: {
@@ -457,7 +458,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 24,
+    paddingHorizontal: 14,
     paddingVertical: 4,
     borderRadius: radius.round,
     backgroundColor: '#FFFFFF',

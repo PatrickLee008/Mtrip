@@ -1,12 +1,12 @@
 /**
  * 一段住宿的复核内容(设计稿 Step 3 `1675:6404` 与 Stay 明细页 `1675:9677` 的 Main,逐块相同)
  *
- * 房型卡 → 入离/人数 → Add On Service(有加购才渲染)→ Price Breakdown → 取消政策 → 条款勾选。
+ * 酒店 → 入离/人数 → 房型 → 加购与特殊要求 → 加订 → 金额 → 钱包 → 政策条款。
  * 两个屏只差外层壳与吸底按钮,所以把这一段抽出来共用。
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { colors, radius } from '@/config/theme';
@@ -69,6 +69,7 @@ interface Props {
   /** 钱包抵扣额(稿面「Wallet Credit Used」主色行 + 合计胶囊「Wallet applied」);0 不显示 */
   walletCredit?: number;
   /** 价格明细下方的钱包卡(多房间新稿);不传不渲染 */
+  addStaySlot?: React.ReactNode;
   walletSlot?: React.ReactNode;
   /**
    * 替换顶部商品区(酒店卡 + Selected Rooms / 单房型卡)。多酒店行程在这里放 Stay 1 / Stay 2 卡片
@@ -90,6 +91,7 @@ export default function ReviewBody({
   specialRequest = '',
   couponLine = null,
   walletCredit = 0,
+  addStaySlot = null,
   walletSlot = null,
   topSlot = null,
 }: Props) {
@@ -183,22 +185,14 @@ export default function ReviewBody({
 
   return (
     <View style={styles.root}>
-      {/**
-       * 新稿 2659:12508 把顶部那张**房型**卡换成了**酒店**卡,房型明细挪进下面的
-       * 「Selected Rooms」。所以购物车里有房型时走新版式;没有(Stay 明细页 / 关怀模式 /
-       * 演示模式)仍是原来的单房型卡,老页面不受影响。
-       */}
-      {topSlot ? (
-        topSlot
-      ) : hasCart ? (
-        <>
-          {hotelName ? (
-            <View style={styles.hotelCard}>
-              <Text style={styles.hotelName}>{hotelName}</Text>
-            </View>
-          ) : null}
-          <SelectedRoomsCard rooms={cartRooms ?? []} onEdit={onEditRooms ?? onComingSoon} />
-        </>
+      {topSlot ?? (hasCart ? (
+        <View style={styles.hotelCard}>
+          {stay.hotelImage ? <Image source={{ uri: stay.hotelImage }} style={styles.hotelImage} /> : null}
+          <View style={styles.hotelInfo}>
+            <Text style={styles.hotelName}>{hotelName || stay.hotelName}</Text>
+            {stay.address ? <Text style={styles.address}>{stay.address}</Text> : null}
+          </View>
+        </View>
       ) : (
         <RoomSummaryCard
           /* 真实房型没有封面图(接口 images 为空),沿用设计稿的临时房型图兜底 */
@@ -212,7 +206,7 @@ export default function ReviewBody({
             unit: t('hotels.detail.rooms.units.sqm'),
           })}
         />
-      )}
+      ))}
 
       <StayDetailsGrid
         rows={[
@@ -225,7 +219,7 @@ export default function ReviewBody({
             value: t('hotels.booking.review.checkInOutValue', {
               checkIn: formatWeekdayDate(stay.checkIn, i18n.language),
               checkOut: formatWeekdayDate(stay.checkOut, i18n.language),
-            }),
+            }) + ' (' + nightsText + ')',
           },
           {
             key: 'guests',
@@ -241,20 +235,12 @@ export default function ReviewBody({
                 : stay.rooms,
             }),
           },
-          ...(specialRequest.trim()
-            ? [
-                {
-                  key: 'request',
-                  icon: 'edit' as const,
-                  iconWidth: 18,
-                  iconHeight: 18,
-                  label: t('hotels.booking.dates.specialRequests'),
-                  value: specialRequest.trim(),
-                },
-              ]
-            : []),
         ]}
       />
+
+      {hasCart && !topSlot ? (
+        <SelectedRoomsCard rooms={cartRooms ?? []} onEdit={onEditRooms ?? onComingSoon} />
+      ) : null}
 
       {stay.addons.length ? (
         <AddOnServiceCard
@@ -262,6 +248,15 @@ export default function ReviewBody({
           chips={stay.addons.map((key) => t(`hotels.booking.addons.${key}.title`))}
         />
       ) : null}
+
+      {specialRequest.trim() ? (
+        <View style={styles.requestCard}>
+          <Text style={styles.hotelName}>{t('hotels.booking.dates.specialRequests')}</Text>
+          <Text style={styles.requestText}>{specialRequest.trim()}</Text>
+        </View>
+      ) : null}
+
+      {addStaySlot}
 
       <PriceBreakdownCard
         title={t('hotels.booking.review.priceBreakdown')}
@@ -305,8 +300,15 @@ const styles = StyleSheet.create({
   root: { gap: 24 },
   policies: { gap: 16 },
 
-  /* 顶部酒店卡(新稿把房型卡换成酒店):稿面还有封面与地址,接口这一层没下发,先只放名称 */
+  hotelImage: { width: 88, height: 88, borderRadius: 16 },
+  hotelInfo: { flex: 1, gap: 6 },
+  address: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 20, color: colors.textSoft },
+  requestCard: { padding: 20, gap: 12, borderRadius: 24, backgroundColor: colors.surface },
+  requestText: { padding: 8, borderRadius: 12, backgroundColor: colors.softBlue, color: colors.heading },
   hotelCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
     width: '100%',
     padding: 16,
     borderRadius: radius.btn,
@@ -316,8 +318,8 @@ const styles = StyleSheet.create({
   },
   hotelName: {
     fontFamily: fonts.interSemi,
-    fontSize: 20,
-    lineHeight: 28,
+    fontSize: 18,
+    lineHeight: 24,
     color: colors.heading,
   },
   /* 条款说明(2659:13281):Inter 400/12,弱化在取消政策下方 */

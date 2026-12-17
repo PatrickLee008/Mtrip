@@ -6,15 +6,6 @@
  * **已接后端**:`user-service` 的 `/api/v1/app/user/traveler/{add,update,delete}`
  * (`TravelerController`)。带 `id` 进来即编辑态,额外多一枚删除按钮。
  *
- * 与设计稿的差异(用户确认「先裁 UI,只做后端支持的字段」):
- *   - 去掉了**性别 / 出生日期 / 未满 13 岁 / NRC 姓名**四栏 —— `user_traveler` 表没有对应列,
- *     后端 `collect()` 也不收这几个入参。留着只会让用户白填一遍然后被静默丢弃。
- *   - 设计稿把证件号拆成 NRC 的「省份码 + 镇区码 + 编号」三段;后端是单列 `id_no`,
- *     且证件类型还支持护照 / 其他(那两种没有段码),故收敛成一个输入框。
- *   - 国籍设计稿是下拉,但后端是自由文本、也没有国家列表接口,一个只有 Myanmar 的下拉毫无意义,
- *     改成输入框(placeholder 用设计稿的 Myanmar)。
- *   - 「证件到期日」是后端有、设计稿没有的字段,复用设计稿的出生日期滚轮浮层(1675:7673)。
- *
  * 编辑态的证件号:列表接口返回的是**脱敏值**,回填不了原文,故编辑时该栏留空即保持原值
  * (后端 `collect(true)` 已配合放宽为选填)。但**改了证件类型就必须重填**,否则旧号码挂在新类型下。
  *
@@ -46,6 +37,15 @@ import { isTravelerIdNo } from '@/utils/validate';
 /** 证件类型 → 占位符示例 / 格式错误提示的 i18n 键后缀 */
 const ID_TYPE_KEY: Record<number, string> = { 1: 'Nrc', 2: 'Passport', 3: 'Other' };
 
+function GuestCheck({ checked, label, onPress }: { checked: boolean; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} style={styles.checkRow} onPress={onPress}>
+      <HomeIcon name={checked ? 'checkboxIndeterminate' : 'checkbox'} size={20} color={checked ? colors.primary : colors.softBlue} />
+      <Text style={styles.checkLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function AddGuestScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
@@ -59,8 +59,21 @@ export default function AddGuestScreen() {
 
   const [firstName, setFirstName] = useState(editing?.first_name ?? '');
   const [lastName, setLastName] = useState(editing?.last_name ?? '');
-  const [nationality, setNationality] = useState(editing?.nationality ?? '');
-  const [idType, setIdType] = useState<number>(editing?.id_type ?? 2);
+  const [noLastName, setNoLastName] = useState(Boolean(editing && !editing.last_name));
+  const [gender, setGender] = useState(editing?.gender ?? '');
+  const [birth, setBirth] = useState(editing?.birth_date ?? '');
+  const [nationality, setNationality] = useState(editing?.nationality || (editing?.id_type === 2 ? 'Foreigner' : 'Myanmar'));
+  const [idType, setIdType] = useState(editing?.id_type ?? 1);
+  const [nrcName, setNrcName] = useState(editing?.nrc_name ?? '');
+  const [country, setCountry] = useState(editing?.issue_country ?? '');
+  const [sheet, setSheet] = useState<'gender' | 'nationality' | 'birth' | null>(null);
+  const now = new Date();
+  const year = now.getFullYear();
+  const today = [year, String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const cutoff = String(year - 13) + today.slice(4);
+  // 用生日计算年龄，不能存一个每年都会过期的标记。
+  const [childPicker, setChildPicker] = useState(false);
+  const under13 = birth > cutoff;
   const [idNo, setIdNo] = useState('');
   const [expireDate, setExpireDate] = useState<string | null>(editing?.id_expire_date ?? null);
   const [isDefault, setIsDefault] = useState((editing?.is_default ?? 0) === 1);
@@ -72,6 +85,14 @@ export default function AddGuestScreen() {
   /** 新增必填;编辑时留空保持原值,但换了证件类型就得重填 */
   const idNoRequired = !id || idType !== editing?.id_type;
 
+  const changeType = (next: number) => {
+    if (next === idType) return;
+    setIdType(next);
+    setIdNo('');
+    setExpireDate(null);
+    setNationality(next === 1 ? 'Myanmar' : 'Foreigner');
+  };
+
   /* 这两个页面都要登录才有数据,未登录直接引导去登录 */
   useEffect(() => {
     if (!isLogin) {
@@ -81,8 +102,12 @@ export default function AddGuestScreen() {
   }, [isLogin, navigation, showToast, t]);
 
   const save = async () => {
-    if (!firstName.trim() || !lastName.trim()) {
+    if (!firstName.trim() || (!noLastName && !lastName.trim())) {
       showToast(t('more.travelers.nameRequired'));
+      return;
+    }
+    if (!birth || birth > today) {
+      showToast(t('more.travelers.dobRequired'));
       return;
     }
     if (idNoRequired && !idNo.trim()) {
@@ -95,7 +120,12 @@ export default function AddGuestScreen() {
     }
     const payload: TravelerPayload = {
       firstName: firstName.trim(),
-      lastName: lastName.trim(),
+      lastName: noLastName ? '' : lastName.trim(),
+      noLastName: noLastName ? 1 : 0,
+      gender,
+      birthDate: birth,
+      nrcName: idType === 1 ? nrcName.trim() : undefined,
+      issueCountry: idType === 2 ? country.trim() : undefined,
       nationality: nationality.trim(),
       idType,
       idExpireDate: expireDate ?? '',
@@ -169,20 +199,48 @@ export default function AddGuestScreen() {
         />
         <FormInput
           label={t('more.travelers.lastName')}
-          required
-          value={lastName}
+          required={!noLastName}
+          editable={!noLastName}
+          value={noLastName ? '' : lastName}
           onChangeText={setLastName}
           placeholder={t('hotels.booking.guests.lastNamePlaceholder')}
         />
-        <FormInput
-          label={t('more.travelers.nationality')}
-          value={nationality}
-          onChangeText={setNationality}
-          placeholder={t('more.travelers.nationalityPlaceholder')}
+        <GuestCheck checked={noLastName} label={t('more.travelers.noLastName')} onPress={() => setNoLastName(!noLastName)} />
+        <FormSelect
+          label={t('user.profileSetup.gender')}
+          placeholder={t('user.profileSetup.gender')}
+          value={gender ? t('user.profileSetup.genders.' + gender) : null}
+          onPress={() => setSheet('gender')}
+        />
+        <FormSelect
+          required action
+          label={t('user.profileSetup.dob')}
+          placeholder={t('user.profileSetup.dob')}
+          value={birth ? formatMonthDayYear(birth, i18n.language) : null}
+          onPress={() => { setChildPicker(false); setSheet('birth'); }}
+        />
+        <GuestCheck
+          checked={under13}
+          label={t('more.travelers.under13')}
+          onPress={() => {
+            setChildPicker(!under13);
+            setSheet('birth');
+          }}
         />
       </View>
 
       <View style={[bookingShared.panel, styles.card]}>
+        <FormSelect
+          label={t('more.travelers.nationality')}
+          value={nationality === 'Myanmar' ? t('more.travelers.myanmar') : nationality === 'Foreigner' ? t('more.travelers.foreigner') : nationality}
+          placeholder={t('more.travelers.nationalityPlaceholder')}
+          onPress={() => setSheet('nationality')}
+        />
+        {idType === 1 ? (
+          <FormInput label={t('more.travelers.nrcName')} value={nrcName} onChangeText={setNrcName} maxLength={100} />
+        ) : idType === 2 ? (
+          <FormInput label={t('more.travelers.issueCountry')} value={country} onChangeText={setCountry} maxLength={50} />
+        ) : null}
         <FormSelect
           label={t('more.travelers.idType')}
           value={t(TRAVELER_ID_TYPE_I18N[idType] ?? TRAVELER_ID_TYPE_I18N[2])}
@@ -191,7 +249,7 @@ export default function AddGuestScreen() {
         />
         <View style={styles.field}>
           <FormInput
-            label={t('more.travelers.idNo')}
+            label={t(idType === 1 ? 'more.travelers.nrcNo' : idType === 2 ? 'more.travelers.passportNo' : 'more.travelers.idNo')}
             required={idNoRequired}
             value={idNo}
             onChangeText={setIdNo}
@@ -243,6 +301,41 @@ export default function AddGuestScreen() {
       ) : null}
 
       <SelectSheet
+        visible={sheet === 'gender'}
+        title={t('user.profileSetup.gender')}
+        options={['male', 'female', 'other'].map((key) => ({ key, label: t('user.profileSetup.genders.' + key) }))}
+        value={gender}
+        onClose={() => setSheet(null)}
+        onSelect={setGender}
+      />
+      <SelectSheet
+        visible={sheet === 'nationality'}
+        title={t('more.travelers.nationality')}
+        options={[
+          { key: 'Myanmar', label: t('more.travelers.myanmar') },
+          { key: 'Foreigner', label: t('more.travelers.foreigner') },
+        ]}
+        value={nationality}
+        onClose={() => setSheet(null)}
+        onSelect={(key) => {
+          changeType(key === 'Myanmar' ? 1 : 2);
+          setNationality(key);
+        }}
+      />
+      <WheelPickerSheet
+        visible={sheet === 'birth'}
+        title={t('user.profileSetup.dob')}
+        confirmLabel={t('more.travelers.confirm')}
+        minYear={childPicker ? year - 13 : 1900}
+        maxYear={year}
+        value={childPicker ? String(year - 12) + '-01-01' : birth || String(year - 18) + '-01-01'}
+        onClose={() => setSheet(null)}
+        onConfirm={(value) => {
+          if (value > today || (childPicker && value <= cutoff)) showToast(t('more.travelers.dobRequired'));
+          else setBirth(value);
+        }}
+      />
+      <SelectSheet
         visible={typeOpen}
         title={t('more.travelers.idType')}
         options={TRAVELER_ID_TYPES.map((v) => ({
@@ -251,7 +344,7 @@ export default function AddGuestScreen() {
         }))}
         value={String(idType)}
         onClose={() => setTypeOpen(false)}
-        onSelect={(key) => setIdType(Number(key))}
+        onSelect={(key) => changeType(Number(key))}
       />
       <WheelPickerSheet
         visible={dateOpen}

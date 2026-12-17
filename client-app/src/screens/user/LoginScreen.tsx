@@ -26,7 +26,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
@@ -174,7 +174,7 @@ export default function LoginScreen() {
           <View style={styles.field}>
             <HomeIcon name="lock" size={20} color={colors.primary} />
             <TextInput
-              style={styles.input}
+              style={[styles.input, secure && styles.maskedInput]}
               value={password}
               onKeyPress={({ nativeEvent, preventDefault }) => { if (nativeEvent.key === ' ') preventDefault(); }}
               onChangeText={(value) => {
@@ -298,6 +298,10 @@ const styles = StyleSheet.create({
   /* 设计稿区号与号码之间的竖线:1x20,#191A25 50% */
   vDivider: { width: 1, height: 20, backgroundColor: colors.textSoft },
   /* minWidth 0 同酒店页搜索框:web 端 <input> 的 min-width:auto 会撑破字段,把右侧眼睛图标挤出去 */
+  maskedInput: Platform.select({
+    android: { fontFamily: 'monospace', includeFontPadding: false, textAlignVertical: 'center' },
+    default: {},
+  }),
   input: { flex: 1, minWidth: 0, fontFamily: fonts.inter, fontSize: 16, color: colors.heading },
 
   optionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

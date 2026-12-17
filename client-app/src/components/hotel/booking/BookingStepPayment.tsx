@@ -1,16 +1,7 @@
 /**
  * Step 4 · 支付(设计稿 1675:6537;多住宿态 1675:9158 —— 同一组件,只是没有进度条、汇总卡多一行眉头)
  *
- * 结构:汇总卡 → mTrip 钱包渐变卡 → Popular Payment Method ×3 → Other Payment Methods
- *      (钱包 / 到店 / 可展开的卡组织 / 可展开的手机银行)→ COUPONS 卡 → 返现横幅 →
- *      Payment Summary 折叠卡 → Secure Payment Guarantee → 三枚合规标。
- *
- * **本期只有 mTrip 钱包余额是真渠道**:余额那行可单选并真扣款,其余渠道(MMQR / KBZPay /
- * Wave Pay / 到店付 / 银行卡 / 手机银行)统一置灰挂 Coming soon 角标,点按只弹提示不选中。
- * 优惠券、Payment Summary 展开、新增卡片、Pay by other/Share 同样走 comingSoon。
- *
- * KBZPay MMQR(方案 22 §8):站点开通时(`mmqrEnabled`,来自 `getPayMethods`)MMQR 行移出折叠区、
- * 放在钱包行下方可单选(payMethod=5,下单后进扫码页);未开通/接口失败时维持在折叠区置灰。
+ * 多房间付款页按 2659:13293 展示 MMQR 和其他渠道。未开通渠道保持禁用。
  *
  * 钱包部分抵扣(Figma「Hotel Payment - mTrip Wallet」`3465:8719`,PRD 模块 25,2026-11-11):
  * 钱包不再是渠道列表里的一行单选,而是钱包卡底部的「Use wallet」开关(`walletToggle`,默认开,用户可关),
@@ -48,7 +39,6 @@ import {
   CARD_BRANDS,
   MOBILE_BANKING_BRANDS,
   PAYMENT_OTHER,
-  PAYMENT_POPULAR,
   SAVED_CARDS,
   TRUST_BADGES,
   type PaymentMethodKey,
@@ -111,12 +101,6 @@ export default function BookingStepPayment({
   walletCovers = false,
 }: Props) {
   const { t } = useTranslation();
-  /**
-   * 未开放渠道默认折叠(用户 2026-09-22 定的)。本期只有 mTrip 钱包能真扣款,
-   * 其余六个渠道全是 Coming soon —— 摊开来占一屏多,还容易让人以为能选。
-   * 纯展示态,不用提到页面上去。
-   */
-  const [moreOpen, setMoreOpen] = React.useState(false);
   const currency = useSiteStore((s) => s.currency);
   const comingSoonBadge = t('home.comingSoon');
 
@@ -148,49 +132,36 @@ export default function BookingStepPayment({
       {walletPod}
 
       <View style={styles.group}>
-        {/**
-         * 稿面(284:1145)是「Popular ×3 → Other ×4」全部摊开,这里**有意偏离**:
-         * 能真扣款的只有 mTrip 钱包,所以钱包常驻在上,其余六个未开放渠道收进下面那个折叠区。
-         * 折叠区展开后的内容与顺序仍按稿面(Popular ×3 → 到店付 → 银行卡 → 手机银行)。
-         */}
         {walletCovers ? (
           <Text style={styles.coveredHint}>{t('hotels.booking.wallet.coversAll')}</Text>
         ) : null}
         {/* 有钱包开关时钱包不再列成一行渠道;稿面 3465:8779「Popular Payment Method」下只有 MMQR */}
-        {hideWallet || walletToggle ? (
-          mmqrEnabled ? (
-            <Text style={styles.groupTitle}>
-              {!walletCovers && walletNote
-                ? t('hotels.booking.wallet.payRemainingWith')
-                : t('hotels.booking.payment.popular')}
-            </Text>
-          ) : null
-        ) : (
-          <>
-            <Text style={styles.groupTitle}>{t('hotels.booking.payment.other')}</Text>
-            <PaymentMethodRow
-              icon={TEMP_PAY_ICONS.wallet}
-              deepTile
-              title={t('hotels.booking.payment.methods.wallet.title')}
-              desc={t('hotels.booking.payment.methods.wallet.desc', {
-                amount: formatMoney(balance, currency),
-              })}
-              checked={method === 'wallet'}
-              onPress={() => onSelect('wallet')}
-            />
-          </>
-        )}
-
-        {mmqrEnabled ? (
+        {!hideWallet && !walletToggle ? (
           <PaymentMethodRow
-            icon={TEMP_PAY_ICONS.mmqr}
-            iconInset
-            title={t('hotels.booking.payment.methods.mmqr.title')}
-            desc={t('pay.mmqr.methodDesc')}
-            checked={method === 'mmqr'}
-            onPress={() => onSelect('mmqr')}
+            icon={TEMP_PAY_ICONS.wallet}
+            deepTile
+            title={t('hotels.booking.payment.methods.wallet.title')}
+            desc={t('hotels.booking.payment.methods.wallet.desc', { amount: formatMoney(balance, currency) })}
+            checked={method === 'wallet'}
+            onPress={() => onSelect('wallet')}
           />
         ) : null}
+
+        <Text style={styles.groupTitle}>
+          {!walletCovers && walletNote
+            ? t('hotels.booking.wallet.payRemainingWith')
+            : t('hotels.booking.payment.popular')}
+        </Text>
+        <PaymentMethodRow
+          icon={TEMP_PAY_ICONS.mmqr}
+          iconInset
+          title={t('hotels.booking.payment.methods.mmqr.title')}
+          desc={t('pay.mmqr.methodDesc')}
+          checked={mmqrEnabled && !walletCovers && method === 'mmqr'}
+          disabled={!mmqrEnabled || walletCovers}
+          badge={mmqrEnabled ? undefined : comingSoonBadge}
+          onPress={!mmqrEnabled ? onComingSoon : walletCovers ? undefined : () => onSelect('mmqr')}
+        />
 
         {method === 'hotel' ? (
           <View style={styles.hotelBalance}>
@@ -198,118 +169,84 @@ export default function BookingStepPayment({
           </View>
         ) : null}
 
-        {/* 未开放渠道的折叠头:点一下展开/收起,不参与选中 */}
-        <Pressable
-          style={({ pressed }) => [styles.moreHead, pressed && bookingShared.pressed]}
-          onPress={() => setMoreOpen((prev) => !prev)}
+        <Text style={styles.groupTitle}>{t('hotels.booking.payment.other')}</Text>
+        {PAYMENT_OTHER.filter((key) => key !== 'wallet').map((key) => (
+          <PaymentMethodRow
+            key={key}
+            icon={TEMP_PAY_ICONS[key]}
+            title={t('hotels.booking.payment.methods.hotel.title')}
+            desc={t('hotels.booking.payment.methods.hotel.desc')}
+            checked={method === 'hotel'}
+            disabled={!payAtHotel}
+            badge={payAtHotel ? undefined : comingSoonBadge}
+            onPress={payAtHotel ? () => onSelect('hotel') : onComingSoon}
+          />
+        ))}
+
+        <PaymentMethodRow
+          icon={TEMP_PAY_ICONS.card}
+          title={t('hotels.booking.payment.methods.card.title')}
+          brands={brands}
+          expandable
+          expanded={expanded === 'card'}
+          disabled
+          badge={comingSoonBadge}
+          onPress={() => onToggleExpand('card')}
         >
-          <View style={styles.moreHeadText}>
-            <Text style={styles.moreTitle}>{t('hotels.booking.payment.moreMethods')}</Text>
-            <Text style={styles.moreDesc}>{t('hotels.booking.payment.moreMethodsDesc')}</Text>
-          </View>
-          <View style={moreOpen ? styles.chevronUp : undefined}>
-            <HomeIcon name="chevronDown" width={12} height={7.4} color={colors.textSoft} />
-          </View>
-        </Pressable>
-
-        {moreOpen ? (
-          <>
-            <Text style={styles.groupTitle}>{t('hotels.booking.payment.popular')}</Text>
-            {PAYMENT_POPULAR.filter((key) => !(mmqrEnabled && key === 'mmqr')).map((key) => (
-              <PaymentMethodRow
-                key={key}
-                icon={TEMP_PAY_ICONS[key]}
-                iconInset={key === 'mmqr'}
-                title={t(`hotels.booking.payment.methods.${key}.title`)}
-                desc={t(`hotels.booking.payment.methods.${key}.desc`)}
-                disabled
-                badge={comingSoonBadge}
-                onPress={onComingSoon}
-              />
-            ))}
-
-            {/* 多房间新稿在到店付之前有「Other Payment Methods」小标题 */}
-            {hideWallet ? <Text style={styles.groupTitle}>{t('hotels.booking.payment.other')}</Text> : null}
-            {PAYMENT_OTHER.filter((key) => key !== 'wallet').map((key) => (
-              <PaymentMethodRow
-                key={key}
-                icon={TEMP_PAY_ICONS[key]}
-                title={t('hotels.booking.payment.methods.hotel.title')}
-                desc={t('hotels.booking.payment.methods.hotel.desc')}
-                checked={method === 'hotel'}
-                disabled={!payAtHotel}
-                badge={payAtHotel ? undefined : comingSoonBadge}
-                onPress={payAtHotel ? () => onSelect('hotel') : onComingSoon}
-              />
-            ))}
-
-            <PaymentMethodRow
-              icon={TEMP_PAY_ICONS.card}
-              title={t('hotels.booking.payment.methods.card.title')}
-              brands={brands}
-              expandable
-              expanded={expanded === 'card'}
-              disabled
-              badge={comingSoonBadge}
-              onPress={() => onToggleExpand('card')}
+          {SAVED_CARDS.map((card) => (
+            <Pressable
+              key={card.key}
+              style={({ pressed }) => [styles.savedCard, styles.disabled, pressed && bookingShared.pressed]}
+              onPress={onComingSoon}
             >
-              {SAVED_CARDS.map((card) => (
-                <Pressable
-                  key={card.key}
-                  style={({ pressed }) => [styles.savedCard, styles.disabled, pressed && bookingShared.pressed]}
-                  onPress={onComingSoon}
-                >
-                  <View style={styles.savedLeft}>
-                    <View style={styles.savedTile}>
-                      <HomeIcon name="wallet" width={15.833} height={15} color={DEEP_PRIMARY} />
-                    </View>
-                    <View>
-                      <Text style={styles.savedTitle}>
-                        {t('hotels.booking.payment.savedCard', { last4: card.last4 })}
-                      </Text>
-                      <Text style={styles.savedDesc}>
-                        {t('hotels.booking.payment.cardExpires', { date: card.expires })}
-                      </Text>
-                    </View>
-                  </View>
-                  <HomeIcon name="checkbox" size={24} color={colors.softBlue} />
-                </Pressable>
-              ))}
-              <Pressable
-                style={({ pressed }) => [styles.addCard, pressed && bookingShared.pressed]}
-                onPress={onComingSoon}
-              >
-                <Text style={styles.savedDesc}>{t('hotels.booking.payment.addCard')}</Text>
-                <Text style={styles.savedDesc}>+</Text>
-              </Pressable>
-            </PaymentMethodRow>
+              <View style={styles.savedLeft}>
+                <View style={styles.savedTile}>
+                  <HomeIcon name="wallet" width={15.833} height={15} color={DEEP_PRIMARY} />
+                </View>
+                <View>
+                  <Text style={styles.savedTitle}>
+                    {t('hotels.booking.payment.savedCard', { last4: card.last4 })}
+                  </Text>
+                  <Text style={styles.savedDesc}>
+                    {t('hotels.booking.payment.cardExpires', { date: card.expires })}
+                  </Text>
+                </View>
+              </View>
+              <HomeIcon name="checkbox" size={24} color={colors.softBlue} />
+            </Pressable>
+          ))}
+          <Pressable
+            style={({ pressed }) => [styles.addCard, pressed && bookingShared.pressed]}
+            onPress={onComingSoon}
+          >
+            <Text style={styles.savedDesc}>{t('hotels.booking.payment.addCard')}</Text>
+            <Text style={styles.savedDesc}>+</Text>
+          </Pressable>
+        </PaymentMethodRow>
 
-            <PaymentMethodRow
-              icon={TEMP_PAY_MOBILE_BANKING}
-              iconOverlay={TEMP_PAY_MOBILE_BANKING_LOGO}
-              title={t('hotels.booking.payment.methods.mobileBanking.title')}
-              brands={bankBrands}
-              expandable
-              expanded={expanded === 'mobileBanking'}
-              disabled
-              badge={comingSoonBadge}
-              onPress={() => onToggleExpand('mobileBanking')}
-            >
-              <Pressable
-                style={({ pressed }) => [styles.addCard, styles.disabled, pressed && bookingShared.pressed]}
-                onPress={onComingSoon}
-              >
-                <Text style={styles.savedDesc}>
-                  {t('hotels.booking.payment.methods.mobileBanking.title')}
-                </Text>
-                <HomeIcon name="checkbox" size={24} color={colors.softBlue} />
-              </Pressable>
-            </PaymentMethodRow>
-          </>
-        ) : null}
-
+        <PaymentMethodRow
+          icon={TEMP_PAY_MOBILE_BANKING}
+          iconOverlay={TEMP_PAY_MOBILE_BANKING_LOGO}
+          title={t('hotels.booking.payment.methods.mobileBanking.title')}
+          brands={bankBrands}
+          expandable
+          expanded={expanded === 'mobileBanking'}
+          disabled
+          badge={comingSoonBadge}
+          onPress={() => onToggleExpand('mobileBanking')}
+        >
+          <Pressable
+            style={({ pressed }) => [styles.addCard, styles.disabled, pressed && bookingShared.pressed]}
+            onPress={onComingSoon}
+          >
+            <Text style={styles.savedDesc}>
+              {t('hotels.booking.payment.methods.mobileBanking.title')}
+            </Text>
+            <HomeIcon name="checkbox" size={24} color={colors.softBlue} />
+          </Pressable>
+        </PaymentMethodRow>
         {/**
-         * COUPONS 卡(516:2381):券从第 3 步挪到这里(用户 2026-09-22 定的)——
+         * COUPONS
          * 选券会改实付金额,放在钱包余额旁边才看得出「够不够付」。
          * 副标题三态:已用券显示券名 / 有可用券显示「选一张」/ 没有可用券显示「暂无」且整卡不可点。
          * 不传 `coupon` 时维持原来的占位行为(演示 / 关怀 / 未登录)。
@@ -424,24 +361,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
 
-
-  /* ---- 未开放渠道的折叠头 ---- */
-  moreHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 17,
-    paddingVertical: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.softBlue,
-    backgroundColor: colors.surface,
-  },
-  moreHeadText: { gap: 2 },
-  moreTitle: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: CARD_HEADING },
-  moreDesc: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 16, color: colors.textSoft },
-  chevronUp: { transform: [{ rotate: '180deg' }] },
 
   /* ---- 返现 ---- */
   cashback: {

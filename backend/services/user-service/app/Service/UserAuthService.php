@@ -24,9 +24,14 @@ class UserAuthService
     /** 设密码规则(注册 / 重置 / 修改共用,与 client-app utils/validate.ts isPassword 同步):8-32 位,含大写字母、小写字母和特殊字符，数字可选 */
     public const PASSWORD_PATTERN = '/^(?=.*[A-Z])(?=.*[a-z])(?=.*[\p{P}\p{S}])\S{8,32}\z/u';
 
-    public static function assertPassword(string $password): void
+    public static function assertPassword(string $password, bool $native = false): void
     {
         if (! preg_match(self::PASSWORD_PATTERN, $password)) {
+            // 旧 App 本地还会检查数字，提示两版都能使用的组合，不放宽服务端校验。
+            if ($native) {
+                throw new BusinessException(ErrorCode::PARAM_ERROR,
+                    'Use 8–32 characters with uppercase and lowercase letters, a special character and no spaces. For compatibility with older apps, include a number too.');
+            }
             throw new BusinessException(ErrorCode::PARAM_ERROR, '密码须为8-32位,不能含空格,且须包含大写字母、小写字母和特殊字符');
         }
     }

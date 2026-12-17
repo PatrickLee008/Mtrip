@@ -64,9 +64,9 @@ export default function LeadGuestSection({ form, onChange, onSelectTraveler, onC
           />
           <FormInput
             label={t('hotels.booking.guests.lastName')}
-            required
+            required={!form.noLastName}
             value={form.lastName}
-            onChangeText={(v) => onChange({ lastName: v })}
+            onChangeText={(v) => onChange({ lastName: v, noLastName: false })}
             placeholder={t('hotels.booking.guests.lastNamePlaceholder')}
           />
 
