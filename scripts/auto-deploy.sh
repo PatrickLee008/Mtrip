@@ -3,23 +3,22 @@
 # Mtrip 自动化部署:拉取当前分支 → 按「哪个项目变了」精准重构建/重启。
 # ------------------------------------------------------------------
 # 设计目标(与 deploy/docker-compose.app-pool.yml 的双实例池配套):
-#   - 前端(admin/merchant/supplier)有变更 → npm run build → 原子替换 deploy/web/<web>/
-#   - 移动端 client-app 有变更 → npm run build:web(Expo web export)→ 原子替换 deploy/web/client/
-#   - 商户移动端 merchant-app 有变更 → npm run build:web → 原子替换 deploy/web/merchant-h5/
+#   - 前端先在候选目录构建，服务就绪后更新 deploy/web/ 下的对应站点
+#   - client-app 和 merchant-app 通过 npm run build:web 导出 H5
 #       * 两个移动端都只发 【H5 网页版】。iOS/Android 的 EAS build 与商店提审【刻意不做】:
 #         提审是不可回退的对外动作,不适合放进 cron 自动流程,仍走人工。
 #   - 后端服务有变更 → 经 deploy/mtrip.sh 精准重启
 #       * 改动【全部落在 Controller/{Admin,Merchant,Supplier}】→ 只重启主池,APP 池零打断
 #       * 触碰 Controller/App 或服务共享代码(Model/Service/Middleware/config)或 backend/shared
 #         → 视为波及 APP,【同步重启 <svc>-app 孪生】并高亮原因(正确性优先)
-#       * 开发栈只挂载 app/、config/、shared/src:服务目录下其余文件(bin/、test/ 等)变更 → 重建镜像
+#       * 开发栈挂载 app/、config/、shared/src。测试目录跳过，启动文件等变更重建镜像
 #       * --prod 栈不挂载源码:上述所有重启一律改为重建镜像(restart 只会重跑旧镜像)
 #   - 网关配置(deploy/openresty/**)有变更 → 重启网关
 #   - 生产模式每次拉取后对比 schema_migrations,先执行 database/migrations/ 的待执行版本
 #       * 新迁移必须命名 VYYYYMMDDHHMMSS__lower-kebab.sql,成功后记录 SHA-256/Git/执行节点/耗时
 #       * 历史版本被改写、删除、重号或上次执行失败时立即阻断发布
 #       * 旧目录快照 SQL(新增或修改)必须同批新增 database/migrations/ 版本,否则阻断(快照不进生产)
-#   - .env / docker-compose*.yml / Dockerfile / composer.* → 需重建镜像,改用 mtrip.sh build
+#   - Dockerfile / composer.* 变更自动重建镜像，.env / Compose 变更仍需人工核对
 #
 # 安全策略(ff-only):工作区必须干净;只允许快进合并;分叉或有本地改动即中止,绝不覆盖。
 #
@@ -201,7 +200,8 @@ else
     info "目标分支:$BRANCH  仓库:$REPO_ROOT  模式:${MODE_FLAG#--}(${MODE_SOURCE})  dry-run:$DRY_RUN"
 
     # 工作区必须干净(ff-only 前提,绝不覆盖本地改动;deploy/web 发布产物不算)
-    if [ -n "$(workspace_status)" ]; then
+    dirty="$(workspace_status)" || die "无法检查 Git 工作区"
+    if [ -n "$dirty" ]; then
         fail "工作区有未提交改动,按 ff-only 策略中止(避免覆盖本地)。清理后重试:"
         workspace_status >&2
         exit 1
@@ -225,15 +225,9 @@ else
         AFTER="$BEFORE"
         info "代码已是最新；检查上次成功发布点与数据库迁移账本"
     else
-        info "落后 $BEHIND 个提交,开始快进合并"
-        if [ "$DRY_RUN" -eq 1 ]; then
-            info "[dry-run] 跳过实际 merge,用 origin/$BRANCH 作为变更范围终点"
-            AFTER="$(git rev-parse "origin/$BRANCH")"
-        else
-            git merge --ff-only "origin/$BRANCH" || die "快进合并失败(可能已分叉)"
-            AFTER="$(git rev-parse HEAD)"
-            ok "已快进:$(git rev-parse --short "$BEFORE") -> $(git rev-parse --short "$AFTER")"
-        fi
+        AFTER="$(git rev-parse "origin/$BRANCH")" || die "读取目标版本失败"
+        git merge-base --is-ancestor "$BEFORE" "$AFTER" || die "目标版本无法快进"
+        info "落后 $BEHIND 个提交，预构建与迁移成功后再切换源码"
     fi
 
     # ---------- 变更文件清单 ----------
@@ -257,10 +251,12 @@ else
             || die "无法初始化发布成功点: $DEPLOY_STATE_FILE"
         ok "首次启用发布状态记录，基线: $(git rev-parse --short "$BEFORE")"
     fi
-    CHANGED="$(git diff --name-only "$DIFF_BASE" "$AFTER")"
+    CHANGED="$(git -c core.quotePath=false diff --no-renames --name-only "$DIFF_BASE" "$AFTER")" || die "读取变更失败"
     if [ -n "$CHANGED" ]; then
         info "待发布范围 $(git rev-parse --short "$DIFF_BASE")..$(git rev-parse --short "$AFTER")，共 $(echo "$CHANGED" | wc -l | tr -d ' ') 个文件"
-    elif [ "$APPLY_DB" -eq 0 ]; then
+        # 先过滤，避免同批测试让纯管理端改动误触发 APP 池。移动文件仍按删除和新增分别判断。
+        CHANGED="$(printf '%s\n' "$CHANGED" | awk '!/^backend\/(services\/[^/]+|shared)\/tests?\//')" || die "过滤测试路径失败"
+    elif [ "$APPLY_DB" -eq 0 ] && [ "$BEFORE" = "$AFTER" ]; then
         ok "代码与上次成功发布点一致，无需部署"
         exit 0
     fi
@@ -392,7 +388,13 @@ else
                     add "$s" "$MAIN_RESTART" MAIN_RESTART
                 done
                 for s in $APP_SERVING; do add "${s}-app" "$APP_RESTART" APP_RESTART; done
-                case "$f" in backend/shared/composer.*) REBUILD="$MAIN_RESTART $APP_RESTART";; esac
+                case "$f" in
+                    backend/shared/src/*) ;;
+                    *) for s in "${BUSINESS_SERVICES[@]}"; do
+                        add "$s" "$REBUILD" REBUILD
+                        is_app_serving "$s" && add "${s}-app" "$REBUILD" REBUILD
+                    done ;;
+                esac
                 ;;
 
             backend/services/*/*)
@@ -442,9 +444,14 @@ APP_RESTART="$(prune_rebuilt "$APP_RESTART")"
 
 # --no-app-sync:强制不动 APP 孪生,但打印风险
 SKIPPED_APP=""
-if [ "$NO_APP_SYNC" -eq 1 ] && [ -n "$(echo "$APP_RESTART$REBUILD" | grep -o -- '-app' || true)" ]; then
+if [ "$NO_APP_SYNC" -eq 1 ]; then
     SKIPPED_APP="$APP_RESTART"
     APP_RESTART=""
+    kept=""
+    for svc in $REBUILD; do
+        case "$svc" in *-app) SKIPPED_APP="$SKIPPED_APP $svc" ;; *) kept="$kept $svc" ;; esac
+    done
+    REBUILD="$kept"
 fi
 
 # ---------- 决策摘要 ----------
@@ -462,7 +469,7 @@ echo "  网关动作     :${GATEWAY_ACTION:- (无)}"
 [ -n "$DB_FILES" ] && echo "  DB 文件变更(含快照，仅 migrations 待执行版本会入库):$DB_FILES"
 [ "$NOTE_MOBILE" -eq 1 ] && echo "  移动端(client-app/merchant-app):本次只发 H5 网页版(见上方前端构建);iOS/Android 商店发版仍需人工 EAS build + 提审"
 if [ -n "$SKIPPED_APP" ]; then
-    warn "--no-app-sync:跳过 APP 孪生重启 [$SKIPPED_APP]"
+    warn "--no-app-sync:跳过 APP 孪生重启或重建 [$SKIPPED_APP]"
     warn "  风险:APP 池仍跑旧代码;若本次共享代码/接口不兼容,/api/v1/app/* 可能报错。请尽快手动同步。"
 fi
 echo
@@ -503,81 +510,213 @@ if [ "$DRY_RUN" -eq 1 ]; then
     exit 0
 fi
 
-FAILED=0
+# ---------- 准备：临时检出目标提交，保留在线目录和已有镜像 ----------
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/mtrip-release-XXXXXXXX")" || die "无法创建发布暂存目录"
+BUILD_ROOT="$REPO_ROOT"
+export MTRIP_IMAGE_STATE="$STAGE"
+SWITCHED=0
+SERVICES_TOUCHED=0
+IMAGES_TOUCHED=0
+WEB_TOUCHED=""
+COMPLETE=0
 
-# ---------- 执行:数据库迁移(必须早于任何代码发布) ----------
+run_mtrip() {
+    info "mtrip.sh $*"
+    DOCKER="$DOCKER" bash "$MTRIP" "$@" "$MODE_FLAG"
+}
+
+wait_health() {
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        run_mtrip health && return 0
+        [ "$attempt" = 5 ] || sleep 2
+    done
+    return 1
+}
+
+# 宝塔的 .user.ini 可能带 immutable。保留站点根目录本身，兼容面板和 Docker 目录挂载。
+sync_web() {
+    local src="$1" dst="$2" item name link
+    [ -d "$src" ] && [ ! -L "$src" ] && [ ! -L "$dst" ] && mkdir -p "$dst" || return 1
+    if command -v rsync >/dev/null 2>&1; then
+        rsync -ac --delay-updates --delete-delay --exclude='/.user.ini' --exclude='/.htaccess' "$src/" "$dst/"
+        return
+    fi
+    # 无 rsync 时先写资源，最后在同一目录换入口。旧资源在入口切换后清理。
+    link="$(find "$src" "$dst" -type l -print -quit)" || return 1
+    [ -z "$link" ] || { fail "站点含符号链接，请使用 rsync 发布"; return 1; }
+    for item in "$src"/* "$src"/.[!.]* "$src"/..?*; do
+        [ -e "$item" ] || continue
+        name="${item##*/}"
+        case "$name" in .user.ini|.htaccess|index.html) continue ;; esac
+        cp -a "$item" "$dst/" || return 1
+    done
+    if [ -f "$src/index.html" ]; then
+        cp -p "$src/index.html" "$dst/.index.$$" && mv -f "$dst/.index.$$" "$dst/index.html" || return 1
+    fi
+    find "$dst" -depth -mindepth 1 -print0 > "$STAGE/web-files" || return 1
+    while IFS= read -r -d '' item; do
+        name="${item#"$dst"/}"
+        case "$name" in .user.ini|.htaccess) continue ;; esac
+        if [ ! -e "$src/$name" ]; then
+            if [ -d "$item" ]; then rmdir -- "$item"; else rm -f -- "$item"; fi || return 1
+        fi
+    done < "$STAGE/web-files"
+}
+
+rollback() {
+    local web rc=0
+    warn "切换失败，恢复本次切换前的版本，保留迁移账本。已触及网页[${WEB_TOUCHED:-无}] 源码[$SWITCHED] 服务[$SERVICES_TOUCHED] 镜像[$IMAGES_TOUCHED]"
+    if [ "$SWITCHED" = 1 ]; then
+        [ "$(git rev-parse HEAD)" = "$BEFORE" ] && [ "$(git symbolic-ref --short HEAD)" = "$BRANCH" ] \
+            || { fail "切换期间分支已被其他操作改动，停止自动回退"; return 1; }
+    fi
+    for web in $WEB_TOUCHED; do
+        sync_web "$STAGE/previous/$web" "$REPO_ROOT/deploy/web/$(web_dist_dir "$web")" || rc=1
+    done
+    if [ "$SWITCHED" = 1 ]; then
+        # 双树切换只还原本轮写入的文件，遇到并发编辑由 Git 拒绝覆盖。
+        git read-tree -m -u "$AFTER" "$BEFORE" || return 1
+    fi
+    if [ "$IMAGES_TOUCHED" = 1 ]; then
+        run_mtrip rollback-images $REBUILD || rc=1
+    fi
+    if [ "$SERVICES_TOUCHED" = 1 ]; then
+        if [ -n "$MAIN_RESTART$APP_RESTART" ]; then
+            run_mtrip restart $MAIN_RESTART $APP_RESTART || rc=1
+        elif [ "$GATEWAY_ACTION" = restart ]; then
+            run_mtrip restart gateway || rc=1
+        fi
+    fi
+    if [ "$SERVICES_TOUCHED" = 1 ] || [ -n "$WEB_TOUCHED" ]; then wait_health || rc=1; fi
+    return "$rc"
+}
+
+finish_release() {
+    local rc=$? svc image
+    trap - EXIT
+    trap '' HUP INT TERM
+    if [ "$COMPLETE" = 0 ] && { [ -n "$WEB_TOUCHED" ] || [ "$SWITCHED" = 1 ] || [ "$SERVICES_TOUCHED" = 1 ]; }; then
+        if ! rollback; then
+            fail "回退未全部成功，保留恢复资料 $STAGE（含本机配置，请勿外传），请核对服务后再发布"
+            exit 1
+        fi
+        warn "已恢复切换前的版本"
+    fi
+    for svc in $REBUILD; do
+        [ -s "$STAGE/$svc" ] || continue
+        image="$(cat "$STAGE/$svc")"
+        docker image rm "$image:${STAGE##*/}-new" "$image:${STAGE##*/}-old" >/dev/null 2>&1 || true
+    done
+    if [ "$BUILD_ROOT" != "$REPO_ROOT" ] && [ -e "$BUILD_ROOT/.git" ]; then
+        git worktree remove --force "$BUILD_ROOT" || { warn "暂存目录清理失败: $STAGE"; exit "$rc"; }
+    fi
+    rm -rf -- "$STAGE"
+    exit "$rc"
+}
+trap finish_release EXIT
+trap 'exit 130' HUP INT TERM
+
+# Bash 等待 Git 子进程时收到 TERM 会在赋值前执行 trap。先记录信号，再按实际切换状态退出。
+interrupted=0
+
+if [ -z "$FORCE_TARGETS" ] && { [ "$BEFORE" != "$AFTER" ] || [ -n "$FE_BUILD$REBUILD" ]; }; then
+    BUILD_ROOT="$STAGE/source"
+    git worktree add --quiet --detach --no-checkout "$BUILD_ROOT" "$AFTER" || die "创建临时检出失败"
+    # 仅检出构建所需目录，避免复制历史文档及设计稿。
+    paths="$(git ls-tree --name-only "$AFTER" -- scripts database deploy backend $FE_BUILD)" || die "读取构建目录失败"
+    git -C "$BUILD_ROOT" checkout --quiet "$AFTER" -- $paths || die "读取候选版本失败"
+    for dir in deploy $FE_BUILD; do
+        for file in "$REPO_ROOT/$dir"/.env "$REPO_ROOT/$dir"/.env.* "$REPO_ROOT/$dir"/.npmrc; do
+            [ -f "$file" ] || continue
+            git ls-files --error-unmatch -- "${file#"$REPO_ROOT"/}" >/dev/null 2>&1 && continue
+            [ -e "$BUILD_ROOT/$dir/${file##*/}" ] || cp -p "$file" "$BUILD_ROOT/$dir/" || die "复制本机配置失败"
+        done
+    done
+fi
+
+prepare_web() {
+    local web="$1" script dst
+    script="$(web_build_script "$web")"
+    dst="$REPO_ROOT/deploy/web/$(web_dist_dir "$web")"
+    info "预构建 $web ($NPM run $script)"
+    ( cd "$BUILD_ROOT/$web" || exit 1
+      if [ ! -d node_modules ] || grep -qE "^$web/(package-lock\.json|package\.json)$" <<< "$CHANGED"; then
+          $NPM ci || exit 1
+      fi
+      rm -rf dist && $NPM run "$script" && [ -s dist/index.html ] ) || return 1
+    mkdir -p "$STAGE/previous/$web" || return 1
+    if [ -d "$dst" ]; then
+        sync_web "$dst" "$STAGE/previous/$web" || return 1
+    fi
+}
+
+for web in $FE_BUILD; do
+    prepare_web "$web" || die "$web 预构建或备份失败，已停止发布"
+done
+if [ -n "$REBUILD" ]; then
+    info "预构建镜像 $REBUILD"
+    DOCKER="$DOCKER" bash "$BUILD_ROOT/deploy/mtrip.sh" prepare-images $REBUILD "$MODE_FLAG" || die "镜像预构建失败，已停止发布"
+fi
+
+# ---------- 迁移：使用候选版本的工具、SQL 和 Git 提交号 ----------
 if [ "$APPLY_DB" -eq 1 ]; then
     info "对比并执行 MySQL 待执行迁移 ..."
-    DOCKER="$DOCKER" bash "$REPO_ROOT/scripts/db-migrate.sh" || die "数据库迁移失败；为避免代码/结构不一致，已中止本次发布"
+    DOCKER="$DOCKER" bash "$BUILD_ROOT/scripts/db-migrate.sh" || die "数据库迁移失败，已停止发布"
 elif [ "$DB_REQUESTED" -eq 1 ] || [ -n "$DB_FILES" ]; then
     warn "检测到数据库文件变更但未执行生产迁移；开发环境可加 --apply-db，生产请使用 --prod"
 fi
 
-# ---------- 执行:前端构建 + 原子发布 ----------
-publish_web() {
-    local web="$1" src="$REPO_ROOT/$1/dist"
-    local dst="$REPO_ROOT/deploy/web/$(web_dist_dir "$web")"
-    local script="$(web_build_script "$web")"
-    info "构建前端 $web($NPM run $script) ..."
-    ( cd "$REPO_ROOT/$web" || exit 1
-      # 没装依赖(首次部署 / 新机器)也要装,否则构建必失败
-      if [ ! -d node_modules ]; then
-          info "  node_modules 不存在,$NPM ci"; $NPM ci || exit 2
-      elif echo "$CHANGED" | grep -qE "^$web/(package-lock\.json|package\.json)$"; then
-          info "  依赖清单变更,$NPM ci"; $NPM ci || exit 2
-      fi
-      # 先清输出目录:Expo export 对已存在的 dist 行为不一致
-      # (client-app 的 build:web 还带 --clear 清 Metro 缓存 —— Metro 按【源文件内容】缓存
-      #  transform,只改 .env 而源码没动时会复用旧缓存,把过期的 EXPO_PUBLIC_* 值编进包里。
-      #  实测踩过:改了 .env.production 但产物仍是旧地址。别去掉那个 --clear。)
-      rm -rf dist
-      $NPM run "$script" ) || { fail "$web 构建失败,保留旧产物不发布"; FAILED=1; return 1; }
-    [ -f "$src/index.html" ] || { fail "$web 构建产物缺 index.html,跳过发布"; FAILED=1; return 1; }
-    mkdir -p "$dst"
-    # 【宝塔面板保护】站点根目录下的 .user.ini / .htaccess 是面板生成的跨站隔离配置,
-    # 不属于构建产物。.user.ini 被面板加了 immutable(chattr +i),删它会直接报
-    # "Operation not permitted" 让整次发布失败;.htaccess 删了会破坏站点配置。
-    # 故 rsync 必须 --exclude 掉:被 exclude 的文件在接收端【不会】被 --delete 清理。
-    # (cp 分支的 rm 用 * 通配,bash 默认不含 dotglob,本就删不到隐藏文件,这里保持一致语义。)
-    if command -v rsync >/dev/null 2>&1; then
-        rsync -a --delete --exclude='.user.ini' --exclude='.htaccess' "$src/" "$dst/" \
-            || { fail "$web 发布(rsync)失败"; FAILED=1; return 1; }
-    else
-        rm -rf "${dst:?}/"* && cp -r "$src/." "$dst/" || { fail "$web 发布(cp)失败"; FAILED=1; return 1; }
+# ---------- 切换：先使后端就绪，再开放新网页 ----------
+if [ -z "$FORCE_TARGETS" ]; then
+    dirty="$(workspace_status)" || die "无法复核 Git 工作区"
+    [ "$(git rev-parse HEAD)" = "$BEFORE" ] && [ "$(git symbolic-ref --short HEAD)" = "$BRANCH" ] && [ -z "$dirty" ] || die "预构建期间工作区发生变化，已停止发布"
+    if [ "$BEFORE" != "$AFTER" ]; then
+        # 等价于快进的两步：先更新索引和挂载源码，通过探活后再移动分支。
+        trap 'interrupted=1' HUP INT TERM
+        git read-tree -m -u "$BEFORE" "$AFTER" || die "切换源码失败"
+        SWITCHED=1
+        trap 'exit 130' HUP INT TERM
+        [ "$interrupted" = 0 ] || exit 130
     fi
-    ok "$web 已发布 -> deploy/web/$(web_dist_dir "$web")/"
-}
-for web in $FE_BUILD; do publish_web "$web"; done
-
-# ---------- 执行:后端 build / restart ----------
-run_mtrip() {
-    info "mtrip.sh $*"
-    DOCKER="$DOCKER" bash "$MTRIP" "$@" ${MODE_FLAG:+$MODE_FLAG} || { fail "mtrip.sh $* 失败"; FAILED=1; }
-}
-[ -n "$REBUILD" ]      && run_mtrip build $REBUILD
-[ -n "$MAIN_RESTART" ] && run_mtrip restart $MAIN_RESTART
-[ -n "$APP_RESTART" ]  && run_mtrip restart $APP_RESTART
-
-# ---------- 执行:网关 ----------
-if [ "$GATEWAY_ACTION" = "restart" ]; then
-    run_mtrip restart gateway
+fi
+if [ -n "$REBUILD$MAIN_RESTART$APP_RESTART$GATEWAY_ACTION" ]; then
+    SERVICES_TOUCHED=1
+    if [ -n "$REBUILD" ]; then
+        IMAGES_TOUCHED=1
+        run_mtrip activate-images $REBUILD || die "镜像切换失败"
+    fi
+    if [ -n "$MAIN_RESTART$APP_RESTART" ]; then
+        run_mtrip restart $MAIN_RESTART $APP_RESTART || die "服务重启失败"
+    elif [ "$GATEWAY_ACTION" = restart ] && [ -z "$REBUILD" ]; then
+        run_mtrip restart gateway || die "网关重启失败"
+    fi
+    wait_health || die "后端或网关未通过探活"
+fi
+for web in $FE_BUILD; do
+    dst="$REPO_ROOT/deploy/web/$(web_dist_dir "$web")"
+    WEB_TOUCHED="$web $WEB_TOUCHED"
+    sync_web "$BUILD_ROOT/$web/dist" "$dst" && cmp -s "$BUILD_ROOT/$web/dist/index.html" "$dst/index.html" || die "$web 发布或入口校验失败"
+    ok "$web 已更新 -> $dst"
+done
+if [ -n "$FE_BUILD" ]; then
+    wait_health || die "网页切换后探活失败"
 fi
 
-# ---------- 结尾摘要 ----------
-echo
-if [ "$FAILED" -eq 0 ]; then
-    if [ -z "$FORCE_TARGETS" ]; then
-        state_dir="$(dirname "$DEPLOY_STATE_FILE")"
-        state_tmp="${DEPLOY_STATE_FILE}.tmp.$$"
-        mkdir -p "$state_dir" || die "无法创建发布状态目录: $state_dir"
-        printf '%s\n' "$AFTER" > "$state_tmp" \
-            && mv -f "$state_tmp" "$DEPLOY_STATE_FILE" \
-            || die "无法更新上次成功发布点: $DEPLOY_STATE_FILE"
-        ok "已记录完整发布成功点: $(git rev-parse --short "$AFTER")"
+if [ -z "$FORCE_TARGETS" ]; then
+    state_tmp="${DEPLOY_STATE_FILE}.tmp.$$"
+    [ "$(git symbolic-ref --short HEAD)" = "$BRANCH" ] && [ "$(git rev-parse HEAD)" = "$BEFORE" ] \
+        && git diff --cached --quiet "$AFTER" -- . ':!deploy/web' && git diff --quiet -- . ':!deploy/web' \
+        || die "切换期间 Git 分支或源码被其他操作改动"
+    printf '%s\n' "$AFTER" > "$state_tmp" || die "暂存发布记录失败"
+    # 已通过所有探活，完成分支和成功点的短写入，避免在两次写入之间触发回退。
+    trap '' HUP INT TERM
+    if [ "$SWITCHED" = 1 ]; then
+        git update-ref -m "auto-deploy: fast-forward" "refs/heads/$BRANCH" "$AFTER" "$BEFORE" || die "快进分支失败"
     fi
-    ok "自动部署完成:数据库[$([ "$APPLY_DB" -eq 1 ] && echo 已核对 || echo 未执行)] 前端[${FE_BUILD:-无}] 主池[${MAIN_RESTART:-无}] APP孪生[${APP_RESTART:-无}] 重建[${REBUILD:-无}] 网关[${GATEWAY_ACTION:-无}]"
-    exit 0
-else
-    fail "自动部署存在失败项,请查看上方日志"
-    exit 1
+    COMPLETE=1
+    mv -f "$state_tmp" "$DEPLOY_STATE_FILE" || die "服务已就绪，更新成功点失败，下次会重放发布"
+    ok "已记录完整发布成功点: $(git rev-parse --short "$AFTER")"
 fi
+COMPLETE=1
+ok "自动部署完成:数据库[$([ "$APPLY_DB" -eq 1 ] && echo 已核对 || echo 未执行)] 前端[${FE_BUILD:-无}] 主池[${MAIN_RESTART:-无}] APP孪生[${APP_RESTART:-无}] 重建[${REBUILD:-无}] 网关[${GATEWAY_ACTION:-无}]"

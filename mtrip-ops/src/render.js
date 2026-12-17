@@ -268,17 +268,17 @@ export function renderActions({ config, result, services, selectedService, selec
     <section class="deploy-grid">
       <article class="panel deploy-card primary">
         <div class="deploy-head"><h2>自动部署</h2><span class="badge warn">高风险</span></div>
-        <p>执行 <code>scripts/auto-deploy.sh --apply-db</code>:<strong>拉取当前分支 → 数据库迁移 → 比对变更 → 只构建/重启受影响的项目</strong>。</p>
+        <p><strong>比对变更 → 预构建网页和镜像 → 迁移数据库 → 切换服务和网页 → 探活并记录成功点</strong></p>
         <ul class="deploy-notes">
-          <li>ff-only 策略:工作区必须干净,分叉或落后为 0 时直接早退,绝不覆盖本地。</li>
-          <li><code>database/migrations/</code> 待执行版本会在任何代码发布前自动执行并记账;迁移失败直接中止,不会继续发布。</li>
-          <li>前端有变更才 build,后端按「是否波及 <code>Controller/App</code> 或共享代码」决定是否同步重启 APP 孪生。</li>
-          <li>用的是 <code>--apply-db</code> 而非 <code>--prod</code>:不会切到 <code>mtrip.sh --prod</code>(那会跳过本地源码挂载,导致 restart 类改动不生效)。</li>
-          <li><code>.env</code>/compose 变更仍需人工 <code>mtrip.sh build</code>。</li>
+          <li>只允许干净工作区快进。即使代码已是最新，也会比对上次成功点和迁移账本。</li>
+          <li>预构建失败会立即停止。切换后探活失败会尝试恢复原网页、源码和服务，保留已完成的迁移。</li>
+          <li>服务及共享包根目录下的测试不触发部署。共享业务逻辑变更会同步 APP 孪生。</li>
+          <li><code>--apply-db</code> 开启迁移，部署模式取自 <code>deploy/.env</code>，默认 dev。</li>
+          <li><code>.env</code> 和 Compose 配置变更仍需人工核对并重建容器。</li>
         </ul>
         <div class="deploy-actions">
           <form method="post" action="/actions/deploy-dry-run">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>预检 dry-run</button></form>
-          <form method="post" action="/actions/deploy-auto" onsubmit="return confirm('将执行真实自动部署:先执行数据库迁移,再拉取代码并重启/重建受影响的服务与前端。确认继续?')">${csrfField(user)}<button type="submit" ${disabled ? 'disabled' : ''}>执行自动部署</button></form>
+          <form method="post" action="/actions/deploy-auto" onsubmit="return confirm('将预构建网页和镜像，再执行数据库迁移、切换服务和网页并探活。回退会保留已执行的迁移。确认继续?')">${csrfField(user)}<button type="submit" ${disabled ? 'disabled' : ''}>执行自动部署</button></form>
         </div>
         <p class="small-text">先跑一次 dry-run 看决策,确认无误再执行。构建耗时上限 15 分钟。</p>
       </article>
@@ -287,9 +287,9 @@ export function renderActions({ config, result, services, selectedService, selec
         <div class="deploy-head"><h2>指定目标发布</h2><span class="badge warn">高风险</span></div>
         <p>执行 <code>scripts/auto-deploy.sh &lt;目标&gt;</code>:<strong>跳过 git 拉取、落后判断与工作区洁净门禁</strong>,直接用当前工作区内容发布指定项目。</p>
         <ul class="deploy-notes">
-          <li>前端目标会重新构建并原子替换到 <code>deploy/web/&lt;名&gt;/</code>。</li>
-          <li>后端目标只热重启;<code>*-service-app</code> 是 APP 孪生池,C 端 <code>/api/v1/app/*</code> 走它。</li>
-          <li>改过后端服务容器后建议同时发一次 <code>gateway</code>,否则网关可能缓存旧 IP 报 502。</li>
+          <li>前端构建成功后更新站点并探活。指定发布不推进自动发布成功点。</li>
+          <li>后端在 dev 模式重启，在 prod 模式重建。要同步 APP 池，请另行发布对应的 <code>*-service-app</code>。</li>
+          <li>服务切换后会刷新网关，避免缓存旧 IP。</li>
         </ul>
         <form class="deploy-target-form" method="post" action="/actions/deploy-target" onsubmit="return confirm('将对所选目标执行真实发布。确认继续?')">
           ${csrfField(user)}

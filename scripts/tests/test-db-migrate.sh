@@ -244,7 +244,7 @@ IFS=$'\t' read -r _ _ _ _ owned_status owned_attempt < "$FAKE_DIR/row"
 [ "$owned_status" = "running" ]
 [ "$owned_attempt" = "owner-a" ]
 
-# Git 已快进但迁移失败时，下一轮必须继续使用“上次完整发布点”的变更范围。
+# 候选版本迁移失败时，保留原工作区和成功点，下一轮仍要完整执行。
 SOURCE_REPO="$TEST_ROOT/source-repo"
 BARE_REPO="$TEST_ROOT/origin.git"
 DEPLOY_REPO="$TEST_ROOT/deploy-repo"
@@ -297,7 +297,10 @@ if (cd "$DEPLOY_REPO" && PATH="$TEST_ROOT:$PATH" MTRIP_TEST_LOG="$TEST_ROOT/mtri
     echo "迁移失败时 auto-deploy 本应失败" >&2
     exit 1
 fi
-[ "$(git -C "$DEPLOY_REPO" rev-parse HEAD)" = "$RELEASE_COMMIT" ]
+[ "$(git -C "$DEPLOY_REPO" rev-parse HEAD)" = "$BASE_COMMIT" ]
+[ ! -e "$DEPLOY_REPO/deploy/openresty/recovery.conf" ]
+grep -Fxq "prepare-images user-service user-service-app --prod" "$TEST_ROOT/mtrip.log"
+if grep -q "activate-images" "$TEST_ROOT/mtrip.log"; then exit 1; fi
 [ "$(cat "$DEPLOY_REPO/.git/mtrip-last-successful-deploy")" = "$BASE_COMMIT" ]
 
 rm "$FAKE_DIR/fail-apply"
@@ -305,8 +308,9 @@ rm "$FAKE_DIR/fail-apply"
     FAKE_DB_STATE="$FAKE_DIR" DOCKER="$TEST_ROOT/fake-docker" bash scripts/auto-deploy.sh --prod) \
     > "$TEST_ROOT/second-deploy.out" 2>&1
 [ "$(cat "$DEPLOY_REPO/.git/mtrip-last-successful-deploy")" = "$RELEASE_COMMIT" ]
-grep -q "restart gateway --prod" "$TEST_ROOT/mtrip.log"
-grep -Fxq "build user-service user-service-app --prod" "$TEST_ROOT/mtrip.log"
+grep -Fxq "activate-images user-service user-service-app --prod" "$TEST_ROOT/mtrip.log"
+grep -Fxq "health --prod" "$TEST_ROOT/mtrip.log"
+[ "$(git -C "$DEPLOY_REPO" rev-parse HEAD)" = "$RELEASE_COMMIT" ]
 
 # Historical initialization snapshots must never be renamed into production migrations.
 git -C "$SOURCE_REPO" mv database/merchant/01-snapshot.sql \

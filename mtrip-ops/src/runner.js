@@ -12,11 +12,7 @@ const DEPLOY_TIMEOUT = 15 * 60 * 1000;
 const FRONTEND_TARGETS = ['admin-web', 'merchant-web', 'supplier-web', 'client-app'];
 
 const BASE_COMMANDS = {
-  // 全自动:git fetch + ff-only 快进 + 按变更精准构建/重启(无变更则直接早退)
-  // --apply-db(而非 --prod!):只打开"发布代码前先执行 database/migrations/ 待执行版本"这一步,
-  // 不透传给 mtrip.sh 的 MODE_FLAG —— mtrip.sh --prod 会跳过 docker-compose.override.yml,
-  // 即不再挂载本地源码,restart 类改动会静默失效(需改走 build)。这里刻意保留默认 dev compose,
-  // 只借用 auto-deploy.sh 的 --apply-db 开关让 DB 迁移同样自动执行。
+  // --apply-db 开启迁移。部署模式由脚本读取 deploy/.env，预览与执行使用相同规则。
   'deploy-auto': (config) => ({ command: 'bash', args: ['scripts/auto-deploy.sh', '--apply-db'], cwd: config.projectRoot, timeout: DEPLOY_TIMEOUT }),
   'deploy-dry-run': (config) => ({ command: 'bash', args: ['scripts/auto-deploy.sh', '--dry-run', '--apply-db'], cwd: config.projectRoot, timeout: DEPLOY_TIMEOUT }),
   'mtrip-health': (config) => ({ command: 'bash', args: ['mtrip.sh', 'health'], cwd: config.deployDir }),
@@ -30,8 +26,8 @@ const BASE_COMMANDS = {
 export function deployTargetGroups(config) {
   return [
     { label: '前端(构建并发布静态产物)', targets: FRONTEND_TARGETS },
-    { label: '后端主池(热重启)', targets: Object.keys(config.servicePorts) },
-    { label: 'APP 孪生池(热重启)', targets: config.appPoolServices },
+    { label: '后端主池(dev 重启，prod 重建)', targets: Object.keys(config.servicePorts) },
+    { label: 'APP 孪生池(dev 重启，prod 重建)', targets: config.appPoolServices },
     { label: '网关', targets: ['gateway'] }
   ];
 }

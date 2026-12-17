@@ -224,6 +224,46 @@ cmd_build() {
     print_endpoints
 }
 
+# 自动部署的镜像准备与切换分开。单独的候选标签避免构建到一半就覆盖线上镜像。
+release_images() {
+    local action="$1" state="${MTRIP_IMAGE_STATE:-}" svc image container previous tag
+    shift
+    [ "$MODE" != s7 ] && [ -d "$state" ] && [ "$#" -gt 0 ] || die "镜像发布参数不完整"
+    tag="${state##*/}"
+    if [ "$action" = prepare-images ]; then
+        echo 'services:' > "$state/images.yml" || die "无法创建构建配置"
+        for svc in "$@"; do
+            # Compose 为没有 image 字段的服务生成 <项目名>-<服务名>。
+            image="$("${COMPOSE[@]}" config --images "$svc" | grep -E "[-_]${svc}$")" || die "找不到 $svc 镜像名"
+            [[ "$image" != *$'\n'* ]] || die "$svc 镜像名不唯一"
+            container="$("${COMPOSE[@]}" ps -q "$svc")" || die "读取 $svc 容器失败"
+            [[ -n "$container" && "$container" != *$'\n'* ]] || die "$svc 没有唯一可供回退的运行实例，请先核对服务状态"
+            previous="$(docker inspect --format '{{.Image}}' "$container")" || die "读取 $svc 旧镜像失败"
+            echo "$image" > "$state/$svc" || die "记录 $svc 镜像失败"
+            docker tag "$previous" "$image:$tag-old" || die "保留 $svc 旧镜像失败"
+            printf '  %s:\n    image: %s:%s-new\n' "$svc" "$image" "$tag" >> "$state/images.yml" || die "写入构建配置失败"
+        done
+        "${COMPOSE[@]}" -f "$state/images.yml" build "$@" || die "候选镜像构建失败"
+        for svc in "$@"; do
+            image="$(cat "$state/$svc")"
+            docker image inspect "$image:$tag-new" >/dev/null || die "$svc 缺候选镜像"
+        done
+        return
+    fi
+
+    local targets=() suffix=new
+    [ "$action" != rollback-images ] || suffix=old
+    for svc in "$@"; do
+        image="$(cat "$state/$svc")" || die "缺少 $svc 镜像记录"
+        docker tag "$image:$tag-$suffix" "$image" || die "$svc 镜像切换失败"
+        targets+=("$svc")
+    done
+    if [ "${#targets[@]}" -gt 0 ]; then
+        "${COMPOSE[@]}" up -d --no-build --no-deps --pull never "${targets[@]}" || die "切换服务失败"
+    fi
+    refresh_gateway || die "网关刷新失败"
+}
+
 cmd_stop() {
     info "停止容器${*:+:$*}(保留容器与数据)"
     "${COMPOSE[@]}" stop "$@" || die "停止失败"
@@ -445,6 +485,7 @@ main() {
     case "$cmd" in
         start)     cmd_start "$@" ;;
         build)     cmd_build "$@" ;;
+        prepare-images|activate-images|rollback-images) release_images "$cmd" "$@" ;;
         restart)   cmd_restart "$@" ;;
         stop)      cmd_stop "$@" ;;
         down)      cmd_down ;;

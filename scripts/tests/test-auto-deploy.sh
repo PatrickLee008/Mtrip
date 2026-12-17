@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# 使用真实 Git 和临时仓库，替代外部 npm、数据库和容器操作。
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+fixture="$(mktemp -d)" || exit 1
+trap 'rm -rf -- "$fixture"' EXIT
+export fixture GIT_CONFIG_GLOBAL="$fixture/gitconfig" TMPDIR="$fixture"
+export PATH="$fixture/bin:$PATH" NPM=fake-npm
+mkdir -p "$fixture/bin" "$fixture/src"
+cd "$fixture/src"
+git init -q -b dev
+git config user.name test
+git config user.email test@example.com
+mkdir -p scripts deploy client-app backend/services/user-service/app/Controller/Admin
+cp "$root/scripts/auto-deploy.sh" scripts/
+echo old > client-app/version
+echo old > backend/services/user-service/app/version
+printf 'deploy/web/\nclient-app/.env.local\n' > .gitignore
+printf '#!/bin/bash\nexit 0\n' > "$fixture/bin/flock"
+cp "$fixture/bin/flock" "$fixture/bin/sleep"
+cat > "$fixture/bin/fake-npm" <<'SH'
+#!/bin/bash
+set -eu
+echo "$*" >> "$fixture/events"
+test "$1" != ci || exit 0
+test "$PWD" != "$fixture/live/client-app"
+test "$(cat .env.local)" = local
+mkdir -p dist/assets
+cp version dist/index.html
+echo fresh > dist/assets/new.js
+SH
+chmod +x "$fixture"/bin/*
+cat > scripts/db-migrate.sh <<'SH'
+set -eu
+echo check >> "$fixture/events"
+test "$(git -C "$(dirname "$0")" rev-parse HEAD)" = "$(git -C "$fixture/src" rev-parse HEAD)"
+if [ ! -e "$fixture/ledger" ]; then
+    echo apply >> "$fixture/events"
+    touch "$fixture/ledger"
+fi
+SH
+cat > deploy/mtrip.sh <<'SH'
+set -eu
+echo "$*" >> "$fixture/events"
+case "$1" in
+    prepare-images) test "$failure" != build ;;
+    activate-images) echo new > "$fixture/image" ;;
+    rollback-images) echo old > "$fixture/image" ;;
+    health)
+        if [ "$failure" = health ] && grep -qx new deploy/web/client/index.html; then exit 1; fi
+        ;;
+esac
+SH
+commit_source() {
+    git -C "$fixture/src" add .
+    git -C "$fixture/src" commit -qm "$1"
+}
+commit_source base
+git clone -q . "$fixture/live"
+cd "$fixture/live"
+export failure=none
+deploy() { bash scripts/auto-deploy.sh "$@" > "$fixture/out" 2>&1 || { cat "$fixture/out"; return 1; }; }
+assert_absent() { if grep -Eq "$1" "$2"; then cat "$2"; exit 1; fi; }
+svc="$fixture/src/backend/services/user-service"
+mkdir -p "$svc"/{test,tests} "$fixture/src/backend/shared/tests"
+touch "$svc/test/traveler.php" "$svc/tests/unit.php" "$fixture/src/backend/shared/tests/unit.php"
+commit_source tests
+deploy --dev
+test -f backend/services/user-service/test/traveler.php
+test ! -e "$fixture/events"
+touch "$svc/app/Controller/Admin/Demo.php" "$svc/test/admin.php"
+commit_source admin
+deploy --dev --dry-run
+grep -q '主池重启.*: user-service$' "$fixture/out"
+assert_absent 'user-service-app|镜像重建.*user-service' "$fixture/out"
+deploy --prod --skip-db --dry-run
+grep -q '镜像重建.*: user-service$' "$fixture/out"
+assert_absent 'user-service-app' "$fixture/out"
+
+state=.git/mtrip-last-successful-deploy
+base="$(git rev-parse HEAD)"
+web=deploy/web/client
+mkdir -p "$web/assets" "$fixture/src/backend/services/goods-service/config"
+echo old > "$web/index.html"
+echo before > "$web/assets/old.js"
+echo panel > "$web/.user.ini"
+echo panel > "$web/.htaccess"
+echo old > "$fixture/image"
+echo local > client-app/.env.local
+echo new > "$fixture/src/client-app/version"
+echo new > "$svc/app/version"
+touch "$svc/Dockerfile" "$fixture/src/backend/services/goods-service/config/api.php"
+commit_source mixed
+assert_old() {
+    test "$(git rev-parse HEAD)" = "$base"
+    test "$(cat "$state")" = "$base"
+    test "$(cat backend/services/user-service/app/version)" = old
+    test "$(cat "$fixture/image")" = old
+    test "$(cat "$web/index.html")" = old
+    test "$(cat "$web/assets/old.js")" = before
+    test ! -e "$web/assets/new.js"
+    git diff --cached --exit-code
+    grep -qx panel "$web/.user.ini"
+    grep -qx panel "$web/.htaccess"
+}
+expect_failure() {
+    failure="$1"
+    if bash scripts/auto-deploy.sh --dev --apply-db > "$fixture/out" 2>&1; then exit 1; fi
+    grep -q "$2" "$fixture/out" || { cat "$fixture/out"; exit 1; }
+    assert_old
+}
+expect_failure build '镜像预构建失败'
+test ! -e "$fixture/ledger"
+grep -Fxq 'run build:web' "$fixture/events"
+grep -Fxq 'prepare-images user-service user-service-app --dev' "$fixture/events"
+assert_absent '^(check|apply|activate-images|health|restart)' "$fixture/events"
+expect_failure health '已恢复切换前的版本'
+grep -Fxq 'rollback-images user-service user-service-app --dev' "$fixture/events"
+test "$(grep -c '^restart goods-service goods-service-app --dev$' "$fixture/events")" = 2
+test -e "$fixture/ledger"
+failure=none
+deploy --dev --apply-db
+test "$(grep -cx check "$fixture/events")" = 2
+test "$(grep -cx apply "$fixture/events")" = 1
+test "$(cat "$state")" = "$(git -C "$fixture/src" rev-parse HEAD)"
+test "$(git rev-parse HEAD)" = "$(cat "$state")"
+test "$(cat "$web/index.html")" = new
+test "$(cat "$fixture/image")" = new
+test -f "$web/assets/new.js"
+test ! -e "$web/assets/old.js"
+grep -qx panel "$web/.user.ini"
+grep -qx panel "$web/.htaccess"
+test "$(git worktree list --porcelain | grep -c '^worktree ')" = 1
+echo "auto-deploy 分类、构建中止、探活回退与重试测试通过"

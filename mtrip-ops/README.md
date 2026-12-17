@@ -92,13 +92,12 @@ pid 与日志都在 `data/`(该目录 `.gitignore` 为 `*`),不会进 Git。
 
 ### 1. 自动部署
 
-对应 `scripts/auto-deploy.sh --apply-db`:**拉取当前分支 → 数据库迁移 → 比对变更 → 只构建/重启受影响的项目**。
+Ops 调用 `scripts/auto-deploy.sh --apply-db`，模式取自 `deploy/.env` 中的 `MTRIP_DEPLOY_MODE`，默认 dev。
 
-- ff-only 策略:工作区必须干净;分叉或已是最新则直接早退,绝不覆盖本地改动。
-- `database/migrations/` 待执行版本会在任何代码发布前自动执行并记账;迁移失败直接中止本次发布。
-- 后端按「是否波及 `Controller/App` 或共享代码」决定要不要同步重启 APP 孪生池。
-- 用的是 `--apply-db` 而非 `--prod`——不会把 `mtrip.sh` 切到 `--prod` 模式(那会跳过 `docker-compose.override.yml` 的本地源码挂载,导致 restart 类改动静默不生效);`.env` / compose 变更仍需人工 `mtrip.sh build`。
-- 页面提供 **预检 dry-run** 与 **执行自动部署** 两个按钮,建议先看 dry-run 决策(含待执行迁移列表)再执行。
+1. 先预检 dry-run，确认上次完整成功点到目标提交的变更及待执行迁移。只接受干净工作区快进。HEAD 已是最新时仍会重试未完成的发布。
+2. 实际执行时，先在临时目录构建网页和候选镜像，备份旧网页和运行镜像。构建失败立即停止。自动重建需要每个目标有唯一运行实例可供回退。
+3. 核对并执行迁移，切换源码和服务，探活通过后更新网页并再次探活。全部成功后记录发布点。失败会尝试恢复本次切换前的版本，保留已执行的迁移。回退异常时按日志核对保留的恢复目录，勿外传其中的本机配置。
+4. 服务和共享包根目录中的 `test/`、`tests/` 不触发部署。dev 挂载的业务代码变更按影响范围重启，prod 需要重建。依赖和启动文件变更仍会重建镜像。`.env` 或 Compose 配置变更另行核对并重建容器。
 
 工作区不干净时页面会提前给出横幅警告(`deploy/web` 下的发布产物已被脚本排除,不计入)。
 
@@ -108,12 +107,12 @@ pid 与日志都在 `data/`(该目录 `.gitignore` 为 `*`),不会进 Git。
 
 | 分组 | 目标 | 行为 |
 | --- | --- | --- |
-| 前端 | `admin-web` `merchant-web` `supplier-web` `client-app` | 重新构建并原子替换到 `deploy/web/<名>/` |
-| 后端主池 | `system-service` … `payment-service` | 热重启 |
-| APP 孪生池 | `system-service-app` 等 5 个 | 热重启(C 端 `/api/v1/app/*` 走这里) |
+| 前端 | `admin-web` `merchant-web` `supplier-web` `client-app` | 构建后更新 `deploy/web/<名>/` 并探活 |
+| 后端主池 | `system-service` … `payment-service` | dev 重启，prod 重建 |
+| APP 孪生池 | `system-service-app` 等 6 个 | 单独选择，服务于 `/api/v1/app/*` |
 | 网关 | `gateway` | 重启 OpenResty |
 
-同样提供 **预检** 与 **立即发布** 两个按钮。重建过后端容器后建议再发一次 `gateway`,否则网关可能缓存旧 IP 报 502。
+指定发布不推进自动发布成功点。服务切换后会刷新网关。
 
 > 部署类命令超时上限为 **15 分钟**(默认的 3 分钟不够 —— 仅 `client-app` 的 Expo web 打包就要 1-2 分钟,首次还要 `npm ci`)。
 
