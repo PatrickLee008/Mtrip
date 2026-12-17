@@ -1,0 +1,39 @@
+{
+  "imported_on": "2026-12-17",
+  "report": "../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.20至v1.0.21差异与跨端影响.md",
+  "documents": [
+    {
+      "product": "消费者 App",
+      "version": "1.0.11",
+      "version_date": "2026-12-09",
+      "source_revision": "2026-12-09",
+      "source": "F:/tesa/translate/mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx",
+      "target": "mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx",
+      "sha256": "4dfd42f1b226ae403f2029c1252669427482a25a94b01dda70c9c80133271c9a",
+      "action": "reused",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 消费者 App 知识库/09-导入记录/导入清单-v1.0.11.json"
+    },
+    {
+      "product": "商户 App / Web",
+      "version": "1.0.15",
+      "version_date": "2026-11-26",
+      "source_revision": "2026-12-01",
+      "source": "F:/tesa/translate/mTrip_Merchant App PRD_v1.0.15.docx",
+      "target": "mTrip_Merchant App PRD_v1.0.15.docx",
+      "sha256": "e47bb4bbf22b3c13fbe63785b7ff09431a43a6df2cb08220047a8dd1673014eb",
+      "action": "reused",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 商户 App 知识库/09-导入记录/导入清单-v1.0.15.json"
+    },
+    {
+      "product": "超级管理后台",
+      "version": "1.0.21",
+      "version_date": "2026-12-16",
+      "source_revision": "2026-12-16",
+      "source": "F:/tesa/translate/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21.docx",
+      "target": "mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21.docx",
+      "sha256": "7df6b1e9b3168d143087b3c46d1c0a8973c225d811d5aac6a71d31b0aaa3c5e2",
+      "action": "added",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/导入清单-v1.0.21.json"
+    }
+  ]
+}

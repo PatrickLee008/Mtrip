@@ -1,0 +1,57 @@
+--- mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.20_2026-12-01.docx
++++ mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21.docx
+@@ -3,7 +3,7 @@
+ mTrip Product Requirements Document (PRD)
+ 
+ 
+-Super Admin-  v 1.0.20
++Super Admin-  v 1.0.21
+ 
+ 
+ 
+@@ -1020,7 +1020,7 @@
+ • Configure voucher validity periods.
+ • Assign vouchers to eligible merchants or customer segments.
+ Promotion Code Management
+-• Create and manage promotion codes.
++• Create and manage promotion codes.Promotion code length: 3–32 characters (inclusive). 
+ • Configure redemption rules.
+ • Monitor promotion code usage.
+ • Activate or deactivate promotion codes.
+@@ -1085,7 +1085,7 @@
+ Before activation, the system must validate the merchant-funded discount against the maximum merchant-funded discount and protected minimum payable amount. Promotions exceeding the merchant limit, resulting in an unauthorized 100% free booking, or reducing the payable amount below the protected minimum must not be activated. Co-Fund promotions require both promotion approval and funding approval before activation/customer visibility.
+ All campaign changes are recorded in the audit log.
+ Voucher redemption must follow campaign eligibility rules.
+-Promotion codes must be unique across the platform.
++Promotion codes must be unique across the platform.The Super Admin Portal and backend must enforce a length of 3–32 characters (inclusive) when creating or updating promotion codes. The Consumer App must allow users to redeem valid promotion codes with a maximum length of 32 characters, subject to existing redemption rules.
+ Expired vouchers and promotion codes cannot be redeemed.
+ Campaign priority determines which promotion is applied when multiple campaigns are eligible.
+ Super Admin can view merchant self-funded Valid From/To timestamps and lifecycle statuses without approving or rejecting merchant promotion submissions. This approval-free/read-only rule applies to ordinary non-Long-Stay merchant promotions; Long Stay follows the dedicated approval workflow.
+@@ -1102,7 +1102,7 @@
+       Acceptance Criteria
+ Super Administrator can create and manage platform-wide campaigns.
+ Super Administrator can create and manage platform vouchers.
+-Super Administrator can generate and manage promotion codes.
++Super Administrator can generate and manage promotion codes. For P_TC_029, codes of 3, 20, 21 and 32 characters pass length validation; codes of 2 or 33 characters fail. The Consumer App must accept valid 21–32 character codes for redemption, subject to existing eligibility rules, and reject codes exceeding 32 characters. 
+ Super Administrator can assign campaigns to eligible merchants.
+ Campaign schedules are automatically applied.
+ Super Administrator can view campaign performance reports and analytics.
+@@ -2027,7 +2027,7 @@
+ Module 14: Campaign & Promotion Management
+ Super Administrator can create and manage platform-wide campaigns.
+ Super Administrator can create and manage platform vouchers.
+-Super Administrator can generate and manage promotion codes.
++Super Administrator can generate and manage promotion codes. Promotion code length validation accepts 3–32 characters (inclusive) and rejects values outside this range. Valid previously issued codes of 21–32 characters remain redeemable (P_TC_029). 
+ Super Administrator can assign campaigns to eligible merchants. 
+ Campaign schedules are automatically applied.
+ Super Administrator can view campaign performance reports and analytics. 
+@@ -2283,6 +2283,9 @@
+ 1.0.20
+ Nov25,2026
+ Updated Modules 12–15, 20, 22, 24 and 25 based on the latest Consumer PRD clarifications. Refined Long Stay configuration and merchant promotion approval, Pay at Hotel payment and settlement calculations, refund processing, manual bank transfers, wallet and referral credit rules, and account deletion thresholds. Added calculation examples for development and QA, and documented pending business decisions requiring further confirmation. Aligned Pay at Hotel cancellation and settlement scenarios with Consumer Section 8.9, clarified refund destinations and transaction fee exceptions, and recorded outstanding Finance and cross-PRD confirmations. 
++1.0.21 
++Dec16,2026 
++Updated Module 14: Campaign & Promotion Management to clarify promotion code length validation (minimum 3 characters and maximum 32 characters). Aligned business rules and acceptance criteria with the Consumer App for QA and Development (P_TC_029). 
+ 
+ Open Issues
+ Merchant suspension policy
