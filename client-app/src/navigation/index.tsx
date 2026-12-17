@@ -117,7 +117,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 /** 设计稿取值:底栏底色 / 未选中前景色(50% 透明度叠加) */
 const TAB_BAR_BG = '#FEFEFE';
 const TAB_INACTIVE_FG = 'rgba(25, 26, 37, 0.5)';
-/** 单个页签 92x48、圆角 20、内边距 4、图标与文字间距 4 */
+/** 92 是设计稿上限。窄屏等分可用宽度，允许大字或多行标签撑高整栏。 */
 const TAB_ITEM_WIDTH = 92;
 const TAB_ITEM_HEIGHT = 48;
 const TAB_BAR_PADDING = 16;
@@ -146,7 +146,7 @@ function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         return (
           <Pressable
             key={route.key}
-            style={[styles.tabItem, myanmar && styles.myanmarTab, focused && styles.tabItemActive]}
+            style={[styles.tabItem, focused && styles.tabItemActive]}
             accessibilityRole="button"
             accessibilityState={focused ? { selected: true } : {}}
             accessibilityLabel={label}
@@ -568,17 +568,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: TAB_BAR_PADDING,
   },
   tabItem: {
-    width: TAB_ITEM_WIDTH,
-    height: TAB_ITEM_HEIGHT,
+    flex: 1,
+    minWidth: 0,
+    maxWidth: TAB_ITEM_WIDTH,
+    minHeight: TAB_ITEM_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 4,
     borderRadius: 20,
   },
-  myanmarTab: { flex: 1, width: undefined, minHeight: TAB_ITEM_HEIGHT, height: 'auto' },
   myanmarLabel: { fontSize: 11, textAlign: 'center' },
   tabItemActive: { backgroundColor: colors.primary },
-  tabLabel: { marginTop: 4, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+  tabLabel: { maxWidth: '100%', textAlign: 'center', marginTop: 4, fontSize: 12, fontWeight: '600', lineHeight: 16 },
   tabFgActive: { color: TAB_BAR_BG },
   tabFgInactive: { color: TAB_INACTIVE_FG },
 });

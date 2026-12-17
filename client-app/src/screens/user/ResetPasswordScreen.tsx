@@ -22,7 +22,7 @@
  */
 
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/request';
 import { changePassword, apiResetPassword } from '@/api/user';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
+import PasswordInput from '@/components/user/PasswordInput';
 import HomeIcon from '@/components/home/HomeIcon';
 import AuthShell from '@/components/user/AuthShell';
 import { colors, radius } from '@/config/theme';
@@ -103,14 +104,14 @@ export default function ResetPasswordScreen() {
         {params.method === 'password' && (
           <View style={styles.field}>
             <HomeIcon name="lock" size={20} color={colors.primary} />
-            <TextInput style={styles.input} value={oldPassword} onChangeText={setOldPassword}
+            <PasswordInput style={styles.input} value={oldPassword} onChangeText={setOldPassword}
               secureTextEntry autoCapitalize="none" placeholder={t('user.security.current')} />
           </View>
         )}
         <View style={styles.field}>
           <HomeIcon name="lock" size={20} color={colors.primary} />
-          <TextInput
-            style={[styles.input, securePwd && styles.maskedInput]}
+          <PasswordInput
+            style={styles.input}
             value={password}
             onChangeText={setPassword}
             placeholder={t('user.reset.newPasswordPlaceholder')}
@@ -126,8 +127,8 @@ export default function ResetPasswordScreen() {
 
         <View style={styles.field}>
           <HomeIcon name="lock" size={20} color={colors.primary} />
-          <TextInput
-            style={[styles.input, secureConfirm && styles.maskedInput]}
+          <PasswordInput
+            style={styles.input}
             value={confirm}
             onChangeText={setConfirm}
             placeholder={t('user.reset.confirmPlaceholder')}
@@ -193,10 +194,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.softBlue,
   },
   /* minWidth 0 同登录页:web 端 <input> 的 min-width:auto 会把右侧眼睛图标挤出去 */
-  maskedInput: Platform.select({
-    android: { fontFamily: 'monospace', includeFontPadding: false, textAlignVertical: 'center' },
-    default: {},
-  }),
   input: { flex: 1, minWidth: 0, fontFamily: fonts.inter, fontSize: 16, color: colors.heading },
 
   hint: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 26, color: colors.textSoft },

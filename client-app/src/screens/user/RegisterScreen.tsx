@@ -27,7 +27,7 @@
  */
 
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +35,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/request';
 import { API_CODE } from '@/api/types';
 import { apiSmsSend } from '@/api/user';
+import PasswordInput from '@/components/user/PasswordInput';
 import HomeIcon from '@/components/home/HomeIcon';
 import AuthShell from '@/components/user/AuthShell';
 import ReferralDownload from '@/components/user/ReferralDownload';
@@ -203,8 +204,8 @@ export default function RegisterScreen() {
           {/* 密码:右侧眼睛切换明文 */}
           <View style={styles.field}>
             <HomeIcon name="lock" size={20} color={colors.primary} />
-            <TextInput
-              style={[styles.input, securePwd && styles.maskedInput]}
+            <PasswordInput
+              style={styles.input}
               value={password}
               onChangeText={setPassword}
               placeholder={t('user.passwordPlaceholder')}
@@ -220,8 +221,8 @@ export default function RegisterScreen() {
 
           <View style={styles.field}>
             <HomeIcon name="lock" size={20} color={colors.primary} />
-            <TextInput
-              style={[styles.input, secureConfirm && styles.maskedInput]}
+            <PasswordInput
+              style={styles.input}
               value={confirm}
               onChangeText={setConfirm}
               placeholder={t('user.confirmPasswordPlaceholder')}
@@ -332,10 +333,6 @@ const styles = StyleSheet.create({
   /* 设计稿区号与号码之间的竖线:1x20,#191A25 50% */
   vDivider: { width: 1, height: 20, backgroundColor: colors.textSoft },
   /* minWidth 0 同登录页:web 端 <input> 的 min-width:auto 会撑破字段,把右侧眼睛图标挤出去 */
-  maskedInput: Platform.select({
-    android: { fontFamily: 'monospace', includeFontPadding: false, textAlignVertical: 'center' },
-    default: {},
-  }),
   input: { flex: 1, minWidth: 0, fontFamily: fonts.inter, fontSize: 16, color: colors.heading },
 
   agreeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
