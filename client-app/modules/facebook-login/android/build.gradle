@@ -1,0 +1,14 @@
+apply plugin: 'com.android.library'
+
+apply from: new File(project(":expo-modules-core").projectDir, "ExpoModulesCorePlugin.gradle")
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useDefaultAndroidSdkVersions()
+
+android {
+  namespace "com.mtrip.facebook"
+}
+
+dependencies {
+  implementation "com.facebook.android:facebook-login:18.1.3"
+}

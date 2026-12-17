@@ -28,11 +28,45 @@ class FacebookLoginService
     public function settings(string $origin): array
     {
         $this->assertOrigin($origin);
+        return $this->policies();
+    }
+
+    private function policies(): array
+    {
         return [
             'termsUrl' => (string) $this->config->get('facebook.terms_url'),
             'privacyUrl' => (string) $this->config->get('facebook.privacy_url'),
             'consentVersion' => (string) $this->config->get('facebook.consent_version'),
         ];
+    }
+
+    public function androidSettings(int $siteId): array
+    {
+        $this->assertConfigured();
+        $this->assertActiveSite($siteId);
+        return $this->policies() + ['appId' => (string) $this->config->get('facebook.app_id')];
+    }
+
+    public function androidLogin(int $siteId, string $accessToken, string $consentVersion, string $ip): array
+    {
+        $settings = $this->androidSettings($siteId);
+        if ($consentVersion === '' || ! hash_equals($settings['consentVersion'], $consentVersion)) {
+            $this->invalid();
+        }
+        $identity = $this->client->identityFromToken($accessToken);
+        $account = $this->auth->facebookAccount(
+            $siteId, $settings['appId'], $identity['id'], $identity['name'],
+            $consentVersion, date('Y-m-d H:i:s'), source: 1,
+        );
+        return $this->auth->facebookSession($account['userId'], $siteId, $ip)
+            + ['isNewUser' => $account['isNewUser']];
+    }
+
+    private function assertActiveSite(int $siteId): void
+    {
+        if ($siteId <= 0 || ! Db::connection('system')->table('sys_site')->where('id', $siteId)->where('status', 1)->whereNull('deleted_at')->exists()) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, 'Site is unavailable');
+        }
     }
 
     public function start(int $siteId, string $origin, string $browser, string $returnTo, string $consentVersion): array
@@ -42,9 +76,7 @@ class FacebookLoginService
             || ! in_array($returnTo, ['home', 'more'], true)) {
             $this->invalid();
         }
-        if (! Db::connection('system')->table('sys_site')->where('id', $siteId)->where('status', 1)->whereNull('deleted_at')->exists()) {
-            throw new BusinessException(ErrorCode::PARAM_ERROR, 'Site is unavailable');
-        }
+        $this->assertActiveSite($siteId);
         $state = bin2hex(random_bytes(32));
         $this->store('state', $state, [
             'siteId' => $siteId, 'origin' => $origin, 'browser' => hash('sha256', $browser),
@@ -97,7 +129,7 @@ class FacebookLoginService
         return $result + ['isNewUser' => (bool) $session['isNewUser'], 'returnTo' => $session['returnTo']];
     }
 
-    private function assertOrigin(string $origin): void
+    private function assertConfigured(): void
     {
         if (! $this->config->get('facebook.enabled', false)
             || ! preg_match('/^\d+$/D', (string) $this->config->get('facebook.app_id', ''))
@@ -110,6 +142,11 @@ class FacebookLoginService
                 throw new BusinessException(ErrorCode::SERVER_ERROR, 'Facebook login policies are not configured');
             }
         }
+    }
+
+    private function assertOrigin(string $origin): void
+    {
+        $this->assertConfigured();
         $parts = parse_url($origin);
         if (! is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])
             || isset($parts['user']) || isset($parts['pass']) || isset($parts['path'])

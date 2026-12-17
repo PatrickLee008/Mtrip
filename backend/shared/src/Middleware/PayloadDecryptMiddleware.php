@@ -27,6 +27,7 @@ class PayloadDecryptMiddleware implements MiddlewareInterface
     /** 默认强制加密路径(可被各服务 config mtrip.encrypt_paths 覆盖) */
     private const DEFAULT_ENCRYPT_PATHS = [
         '/api/v1/app/auth/login',
+        '/api/v1/app/auth/facebook/android/login',
         '/api/v1/app/auth/register',
         '/api/v1/app/user/affiliate/payout-accounts/save',
         // 忘记密码同样在请求体里带明文新密码,与注册/登录同级

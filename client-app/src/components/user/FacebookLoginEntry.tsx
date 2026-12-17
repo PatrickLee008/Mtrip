@@ -1,28 +1,45 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { facebookSettings, facebookStart, type FacebookSettings } from '@/api/facebook';
+import { facebookAndroidLogin, facebookAndroidSettings, facebookSettings, facebookStart, type FacebookSettings } from '@/api/facebook';
+import { ApiError } from '@/api/request';
+import { API_CODE } from '@/api/types';
 import SocialIcon from '@/components/user/SocialIcon';
 import { colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
+import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
+import { useSiteStore } from '@/store/siteStore';
+import { useUserStore } from '@/store/userStore';
 import { canUseFacebookWeb } from '@/utils/facebook';
+import { loginWithFacebook } from '@/utils/facebookNative';
 
 export default function FacebookLoginEntry() {
   const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const showToast = useCommonStore((s) => s.showToast);
-  const [settings, setSettings] = useState<FacebookSettings | null>(null);
+  const [settings, setSettings] = useState<FacebookSettings & { appId?: string; siteId?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
 
   const open = async () => {
-    if (Platform.OS !== 'web') { showToast(t('home.comingSoon')); return; }
-    if (!canUseFacebookWeb()) { showToast(t('user.facebook.httpsRequired')); return; }
+    if (Platform.OS !== 'web' && Platform.OS !== 'android') { showToast(t('home.comingSoon')); return; }
+    if (Platform.OS === 'web' && !canUseFacebookWeb()) { showToast(t('user.facebook.httpsRequired')); return; }
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
-    try { setSettings(await facebookSettings()); }
+    try {
+      if (Platform.OS === 'android') {
+        if (!loginWithFacebook) { showToast(t('user.facebook.unavailable')); return; }
+        const siteId = useSiteStore.getState().siteId;
+        setSettings({ ...await facebookAndroidSettings(), siteId });
+      } else {
+        setSettings(await facebookSettings());
+      }
+    }
     catch { showToast(t('user.facebook.unavailable')); }
     finally { pending.current = false; setBusy(false); }
   };
@@ -31,6 +48,29 @@ export default function FacebookLoginEntry() {
     if (!settings || pending.current) return;
     pending.current = true;
     setBusy(true);
+    if (Platform.OS === 'android') {
+      try {
+        if (!loginWithFacebook || !settings.appId || settings.siteId !== useSiteStore.getState().siteId) {
+          showToast(t('user.facebook.expired'));
+          return;
+        }
+        const token = await loginWithFacebook(settings.appId);
+        if (!token) { showToast(t('user.facebook.cancelled')); return; }
+        if (settings.siteId !== useSiteStore.getState().siteId) { showToast(t('user.facebook.expired')); return; }
+        const auth = await facebookAndroidLogin(token, settings.consentVersion);
+        if (settings.siteId !== useSiteStore.getState().siteId) { showToast(t('user.facebook.expired')); return; }
+        await useUserStore.getState().acceptSocialAuth(auth);
+        navigation.reset({ index: 0, routes: [{ name: 'MainTabs', params: { screen: 'HomeTab' } }] });
+      } catch (error) {
+        showToast(t(error instanceof ApiError && error.code === API_CODE.FORBIDDEN
+          ? 'user.facebook.restricted' : 'user.facebook.failed'));
+      } finally {
+        setSettings(null);
+        pending.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const { authorizationUrl } = await facebookStart(settings.consentVersion, 'home');
       const url = new URL(authorizationUrl);

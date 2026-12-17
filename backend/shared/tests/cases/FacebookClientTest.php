@@ -36,7 +36,7 @@ function facebookResponses(array $debug = [], array $profile = []): array
     return [
         ['access_token' => 'test-access-token'],
         ['data' => array_replace([
-            'is_valid' => true, 'app_id' => '123', 'user_id' => '456', 'expires_at' => time() + 3600,
+            'is_valid' => true, 'type' => 'USER', 'app_id' => '123', 'user_id' => '456', 'expires_at' => time() + 3600,
             'data_access_expires_at' => time() + 86400, 'scopes' => ['public_profile'],
         ], $debug)],
         array_replace(['id' => '456', 'name' => 'Example'], $profile),
@@ -63,7 +63,34 @@ MiniTest::add('Facebook: validates token ownership and profile, returns no crede
     MiniTest::assertSame(hash_hmac('sha256', 'test-access-token', 'test-secret'), $client->calls[2]['parameters']['appsecret_proof']);
 });
 
+MiniTest::add('Facebook Android: verifies SDK token directly without a Web code', static function (): void {
+    $client = new FacebookTestClient(array_slice(facebookResponses(), 1));
+    MiniTest::assertSame(['id' => '456', 'name' => 'Example'], $client->identityFromToken('sdk-token'));
+    MiniTest::assertSame(['/debug_token', '/me'], array_column($client->calls, 'path'));
+    MiniTest::assertSame(['input_token' => 'sdk-token'], $client->calls[0]['parameters']);
+    MiniTest::assertSame('sdk-token', $client->calls[1]['bearer']);
+    MiniTest::assertSame(hash_hmac('sha256', 'sdk-token', 'test-secret'), $client->calls[1]['parameters']['appsecret_proof']);
+});
+
+MiniTest::add('Facebook: only Web code exchanges tolerate a missing token type', static function (): void {
+    $responses = facebookResponses();
+    unset($responses[1]['data']['type']);
+    $web = new FacebookTestClient($responses);
+    MiniTest::assertSame('456', $web->identity('code', 'https://web.example/callback')['id']);
+    $android = new FacebookTestClient(array_slice($responses, 1));
+    MiniTest::assertThrows(BusinessException::class, static fn () => $android->identityFromToken('sdk-token'));
+});
+
+MiniTest::add('Facebook Android: rejects malformed bearer before contacting Facebook', static function (): void {
+    $client = new FacebookTestClient([]);
+    foreach (['', "invalid\r\nheader", str_repeat('x', 8193)] as $value) {
+        MiniTest::assertThrows(BusinessException::class, static fn () => $client->identityFromToken($value));
+    }
+    MiniTest::assertSame([], $client->calls);
+});
+
 foreach ([
+    'page token' => ['type' => 'PAGE'], 'malformed scope' => ['scopes' => 'public_profile'],
     'invalid token' => ['is_valid' => false], 'wrong app' => ['app_id' => 'other'],
     'expired token' => ['expires_at' => time() - 10], 'missing expiry' => ['expires_at' => 0],
     'expired data access' => ['data_access_expires_at' => time() - 10],

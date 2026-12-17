@@ -47,6 +47,8 @@ Router::post('/api/v1/app/auth/register', [AuthController::class, 'register']);
 Router::post('/api/v1/app/auth/login', [AuthController::class, 'login']);
 Router::post('/api/v1/app/auth/referral/open', [ConsumerAffiliateController::class, 'recordOpen']);
 Router::post('/api/v1/app/auth/facebook/settings', [FacebookAuthController::class, 'settings']);
+Router::post('/api/v1/app/auth/facebook/android/settings', [FacebookAuthController::class, 'androidSettings']);
+Router::post('/api/v1/app/auth/facebook/android/login', [FacebookAuthController::class, 'androidLogin']);
 Router::post('/api/v1/app/auth/tiktok/settings', [TikTokAuthController::class, 'settings']);
 Router::post('/api/v1/app/auth/apple/settings', [AppleAuthController::class, 'settings']);
 Router::post('/api/v1/app/auth/facebook/start', [FacebookAuthController::class, 'start']);

@@ -1,4 +1,32 @@
-# Facebook Web 登录实施方案
+# Facebook Web 与 Android 登录实施方案
+
+## Android 原生登录
+
+2026-12-17 消费者 QA 包点击 Facebook 显示 Coming soon，原入口仅开放 Web。按用户要求接入 Android 原生授权，沿用首次授权建号规则。
+
+1. 登录和注册页面共用入口。Android 调用 `POST /api/v1/app/auth/facebook/android/settings` 获取 App ID、条款、隐私政策及版本。用户确认后才初始化 Expo 本地模块中的 Facebook Login SDK 18.1.3，只请求 `public_profile`。关闭 SDK 自动初始化、自动事件记录与广告 ID 采集，移除 SDK 引入的广告权限。
+2. SDK 成功后清除其本地登录态，通过 `POST /api/v1/app/auth/facebook/android/login` 提交 `accessToken` 和 `consentVersion`。使用已有客户端签名与请求体加密。两个接口要求 Android 请求头、有效站点且无浏览器 Origin。服务端经 `debug_token` 和 `/me` 校验应用、USER 类型、时效、权限和身份一致性，返回 Mtrip 会话。客户端只保存 Mtrip 登录态。
+3. 同站点、同应用、同 Facebook 身份跨 Web 和 Android 复用账号。新 Android 账号来源为 1，不关联已有手机号账号。Web 继续使用浏览器绑定和一次性票据。无新增数据库迁移。
+
+### 部署及真机验收
+
+- 目标为 `https://m.myanmartrip.com` 的站点 7。更新包含 shared 的 `user-service`、`user-service-app`，保留现有 Facebook 开关、应用凭据和政策设置。若客户端启用了接口白名单，核对两个新增接口。原有 Web 回调不变。
+- 打包机在忽略的 `client-app/.env.local` 或构建环境注入 `EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN`，取自对应 Meta 应用的客户端口令。App Secret 仅用于服务端。Android 构建时将 `EXPO_PUBLIC_API_BASE_URL` 设为上述绝对 HTTPS 地址，确认站点及客户端签名配置生效。需重新构建原生包，Expo Go 和旧包无法加载新模块。
+- QA 包名 `com.mtrip.clientapp`，入口 `com.mtrip.clientapp.MainActivity`，Android Debug 签名 Key Hash 为 `Xo8WBi6jzSxKDVR4drqm84yr9iU=`，与提供的 12 月 16 日 QA 包和已登记配置一致。正式签名或 Play 应用签名变化时，需在 Meta 登记对应散列。
+- 本次查看时 Meta 应用未发布。先用已接受应用角色的测试账号，分别在安装和未安装 Facebook 的手机上验证同意、取消、授权回跳、首次建号、重启保持登录，以及退出后同站点 Web 和 Android 登录返回同一用户 ID。仅使用测试身份，首次成功会在目标站点创建真实账号。
+
+### 2026-12-17 本地验证
+
+签名及加密开启下的 69 项隔离 HTTP 测试、8 项入口组件测试通过，Meta 响应和原生授权结果使用替身。607 个 PHP 文件语法检查、shared 293 个用例和 1983 次断言、管理端构建及客户端类型检查通过。[复测说明](../../test/facebook/README.md)
+
+| 平台 | 结果及边界 |
+|---|---|
+| Android | Release 构建使用 QA 签名，已核对包名、签名、权限、SDK 组件和回调。旧手机号登录通过。ADB 无连接设备，未真实授权。 |
+| Web | 构建及隔离授权、票据、账号跨端复用通过，真实 Meta 回跳待验。 |
+| iOS | 构建导出及旧手机号登录接口通过，保留原入口行为，未上真机。 |
+| 微信小程序 | 本期无对应实现，未改旧接口参数，未做小程序运行验收。 |
+
+## Web 实施记录
 
 12 月 8 日生产站点 7 的 Web 登录入口返回有效授权地址。日本出口未登录浏览器到达 Facebook 登录页。QA 手机在 Facebook 授权时看到 App not active。待按 App ID 2501430997012589 核对 Meta 应用状态、公开模式及测试角色，然后用 QA 账号授权并返回 mTrip。
 

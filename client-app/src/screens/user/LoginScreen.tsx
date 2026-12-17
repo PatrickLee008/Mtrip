@@ -17,7 +17,7 @@
  * 它管的不是免登录 —— token 本来就无条件持久化(见 `store/userStore.ts` 的 applyAuth / hydrate)。
  *
  * 未实现的能力(设计稿有、后端没有),一律走 comingSoon:
- *   区号选择(固定 +95)、Google 登录(Apple 已接 Web)(Facebook 已接 Web)
+ *   区号选择(固定 +95)、Google 登录(Apple 已接 Web，Facebook 已接 Web 和 Android)
  *
  * 「忘记密码」入口设计稿已补(505:1293 的 `3578:10083`):与记住我同一行贴右端,去 `ForgotPassword`。
  * **设计稿之外新增的入口**(接入 SMSPoh 短信验证后才有的能力):

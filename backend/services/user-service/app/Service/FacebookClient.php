@@ -35,17 +35,34 @@ class FacebookClient
             'redirect_uri' => $redirectUri, 'code' => $code,
         ], '', true);
         $accessToken = $token['access_token'] ?? '';
-        if (! is_string($accessToken) || $accessToken === '') {
+        if (! is_string($accessToken)) {
             $this->invalid();
         }
+        return $this->verifyToken($accessToken, fromCode: true);
+    }
+
+    public function identityFromToken(string $accessToken): array
+    {
+        return $this->verifyToken($accessToken, fromCode: false);
+    }
+
+    private function verifyToken(string $accessToken, bool $fromCode): array
+    {
+        if (! preg_match('/^[!-~]{1,8192}$/D', $accessToken)) {
+            $this->invalid();
+        }
+        $appId = (string) $this->config->get('facebook.app_id');
+        $secret = (string) $this->config->get('facebook.app_secret');
         $debug = $this->request('/debug_token', ['input_token' => $accessToken], $appId . '|' . $secret);
         $data = $debug['data'] ?? [];
         $userId = (string) ($data['user_id'] ?? '');
         if (($data['is_valid'] ?? false) !== true || (string) ($data['app_id'] ?? '') !== $appId
+            // Keep compatibility with legacy code exchanges where debug_token omitted type.
+            || ($data['type'] ?? ($fromCode ? 'USER' : '')) !== 'USER'
             || ! preg_match('/^\d{1,128}$/D', $userId)
             || (int) ($data['expires_at'] ?? 0) <= time()
             || ((int) ($data['data_access_expires_at'] ?? 0) > 0 && (int) $data['data_access_expires_at'] <= time())
-            || ! in_array('public_profile', $data['scopes'] ?? [], true)) {
+            || ! is_array($data['scopes'] ?? null) || ! in_array('public_profile', $data['scopes'], true)) {
             $this->invalid();
         }
         $profile = $this->request('/me', [

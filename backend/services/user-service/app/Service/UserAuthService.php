@@ -308,9 +308,9 @@ class UserAuthService
     }
 
     /** Only provider-client-validated identities may enter here; email/name never select an account. */
-    public function facebookAccount(int $siteId, string $appId, string $subject, string $name, string $consentVersion, string $consentAt): array
+    public function facebookAccount(int $siteId, string $appId, string $subject, string $name, string $consentVersion, string $consentAt, int $source = 3): array
     {
-        return $this->socialAccount('facebook', $siteId, $appId, $subject, $name, $consentVersion, $consentAt);
+        return $this->socialAccount('facebook', $siteId, $appId, $subject, $name, $consentVersion, $consentAt, source: $source);
     }
 
     public function tiktokAccount(int $siteId, string $appId, string $subject, string $name, string $consentVersion, string $consentAt): array
@@ -323,7 +323,7 @@ class UserAuthService
         return $this->socialAccount('apple', $siteId, $appId, $subject, $name, $consentVersion, $consentAt, $email, $refreshToken);
     }
 
-    private function socialAccount(string $provider, int $siteId, string $appId, string $subject, string $name, string $consentVersion, string $consentAt, string $email = '', string $refreshToken = ''): array
+    private function socialAccount(string $provider, int $siteId, string $appId, string $subject, string $name, string $consentVersion, string $consentAt, string $email = '', string $refreshToken = '', int $source = 3): array
     {
         $identityQuery = static fn () => Db::table('user_social_identity')
             ->where('site_id', $siteId)->where('provider', $provider)
@@ -337,14 +337,14 @@ class UserAuthService
             return ['userId' => (int) $identity->user_id, 'isNewUser' => false];
         }
         try {
-            $userId = Db::transaction(function () use ($provider, $siteId, $appId, $subject, $name, $consentVersion, $consentAt, $email, $refreshToken): int {
+            $userId = Db::transaction(function () use ($provider, $siteId, $appId, $subject, $name, $consentVersion, $consentAt, $email, $refreshToken, $source): int {
                 $userId = (int) Db::table('user_info')->insertGetId([
                     'site_id' => $siteId, 'nickname' => $name !== '' ? $name : match ($provider) {
                         'apple' => 'Apple User', 'tiktok' => 'TikTok User', default => 'Facebook User',
                     },
                     'mobile' => '', 'mobile_hash' => null, 'password' => '',
                     'email' => $email !== '' ? CryptoHelper::encrypt($email, $this->aesKey()) : '',
-                    'register_source' => 3, 'register_time' => date('Y-m-d H:i:s'), 'user_status' => 1,
+                    'register_source' => $source, 'register_time' => date('Y-m-d H:i:s'), 'user_status' => 1,
                 ]);
                 $this->setupReferral($siteId, $userId, '');
                 $identityData = [

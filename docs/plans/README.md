@@ -1,8 +1,8 @@
 # Mtrip 开发工作计划总览
 
-2026-12-17 已同步后台 PRD v1.0.21 和三端原件索引。P_TC_029 明确优惠码 3–32 位，已发放的有效长码仍可兑换。后台更新校验、超长粘贴和真实兑换待验。[差异与跨端影响](<../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.20至v1.0.21差异与跨端影响.md>) · [导入校验](<../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.21-更新说明与校验.md>)
-
 12 月 14 日已按确认原型修复 Lite_TC_055 至 058 的服务卡图标、Car 标题和 Package 截断，并同步消费者新密码规则。四张卡片已通过本地手机网页复测，待部署及真机验证。[核对与复测记录](./audits/2026-12-14-qa-workbook-review.md)
+
+2026-12-17 已同步后台 PRD v1.0.21 和三端原件索引。P_TC_029 明确优惠码 3–32 位，已发放的有效长码仍可兑换。后台更新校验、超长粘贴和真实兑换待验。[差异与跨端影响](<../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.20至v1.0.21差异与跨端影响.md>) · [导入校验](<../../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.21-更新说明与校验.md>)
 
 2026-12-09 更新知识库流程已统一为 `mtrip-update-knowledge` skill：每次先比对三端来源，再同步 `PRD/` 原文档和知识库，保留历史及人工补充。两处分别检查基线；本轮仅固化流程。见[流程记录](./2026-12-09-knowledge-update-workflow.md)。
 
@@ -573,7 +573,7 @@ MTrip/
 | 08 | [08-部署与网关.md](./08-部署与网关.md) | docker-compose/OpenResty/联调验证 | 本机增量迁移 91/91，MySQL 健康。普通管理员登录后菜单加载已在本机 8090 修复，08-7 联调待执行 | 82% |
 | 09 | [09-移动端微服务.md](./09-移动端微服务.md) | C端 /api/v1/app/* 接口(user/goods/order等) | 本机结账会话缺表已补齐并通过隔离 HTTP 回归。新版注销资格/财务管控待发布 | 历史100%；新增项见[本轮交付](./audits/2026-11-20-prd-supplements-implementation.md) |
 | 10 | [10-移动端App框架.md](./10-移动端App框架.md) | client-app Expo51+RN+TS 多端工程 | 结账会话失败后可从「立即支付」重试，已更新本机 8093 并通过 Chrome 复测。多酒店十分钟及超时复核已完成本地检查，下载及原生待验 | 框架100%；本轮本地通过，生产/原生验收待续，见[交付](./audits/2026-11-20-prd-supplements-implementation.md) |
-| 21 | [21-Facebook-Web登录实施方案.md](./21-Facebook-Web登录实施方案.md) | Web 授权码登录、无手机号建号、一次性票据 | 51 项隔离 HTTP 通过；本地 HTTPS/政策及真实 Meta、测试域名待验，常规迁移有既有阻塞 | 代码完成，验收未全部完成 |
+| 21 | [Facebook 登录](./21-Facebook-Web登录实施方案.md#android-原生登录) | Web 授权码与 Android 原生 SDK 登录，共用站点内身份 | 隔离 HTTP 和组件测试通过，Android QA 包已生成 | 待部署 Android 接口和真实授权验收 |
 | 24 | [24-Apple-Web登录实施记录.md](./24-Apple-Web登录实施记录.md) | Web form_post、验签、独立账号、加密凭证与短票据 | Apple 62 项隔离 HTTP、密码/SMS及FB/TikTok回归通过；默认关闭，真实 HTTPS/Apple 待验 | 代码完成，真实授权待验 |
 | 22 | [22-KBZPay-MMQR支付接入方案.md](./22-KBZPay-MMQR支付接入方案.md) | KBZPay MMQR 扫码支付:统一支付中心、收款账户(直连/服务商)、可配支付窗口、移动端扫码页 | 阶段 1–6 代码完成,§9.1 遗留 6 项已修复(代码层);运行验收与 UAT 联调待 Docker/凭据;阶段 7–8 未开始 | 阶段 1–6 / 8 代码完成,未实跑验收 |
 | 13 | [13-商家端merchant-web落地.md](./13-商家端merchant-web落地.md) | 商户后台、动态 RBAC 与业务页面 | All Properties、Add New Property 第 1 步、全局菜单与 Hotel Profile 三页签 Long Stay / Policies / Nearby（视图 + 编辑 + 提交审核）Figma 对齐；新增沿用原门店流程；2026-10-28 会话续期/2FA 原页恢复已本机验证；设置与安全四页 Figma 对齐、10 项专项及中英/窄屏验证通过，5174 生效，资料/通知/设备持久化仍待接；2026-11-05 M8 v1.0.12 促销自主操作、权益版本/撤回审批及 Figma 已验证，正式限额/预算接口待配置 | 进行中 |

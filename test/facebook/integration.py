@@ -4,6 +4,7 @@
 Run: python3 test/facebook/integration.py. Temporary schemas/container are removed in finally.
 """
 from concurrent.futures import ThreadPoolExecutor
+import base64
 import hashlib
 import hmac
 import itertools
@@ -25,6 +26,7 @@ SYSTEM = BUSINESS + '_system'
 CONTAINER = 'mtrip-facebook-qa-' + RUN
 ORIGIN = 'https://facebook-qa.example'
 AES = 'facebook-qa-aes-' + RUN
+CLIENT_SECRET = secrets.token_hex(24)
 PASSED = []
 REDIS_KEYS = set()
 IP_SEQUENCE = itertools.count(1)
@@ -61,13 +63,30 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 HTTP = urllib.request.build_opener(NoRedirect)
 
 
-def request(path, data=None, cookie='', site=1, origin=ORIGIN, token=''):
-    headers = {'Origin': origin, 'X-Site-Id': str(site), 'Content-Type': 'application/json',
+def request(path, data=None, cookie='', site=1, origin=ORIGIN, token='', client='app-h5', encrypt=None):
+    headers = {'X-Client-Type': client, 'X-Site-Id': str(site), 'Content-Type': 'application/json',
                'X-Real-IP': '192.0.2.' + str(next(IP_SEQUENCE) % 254 + 1)}
+    if origin is not None:
+        headers['Origin'] = origin
     if cookie:
         headers['Cookie'] = cookie
     if token:
         headers['Authorization'] = 'Bearer ' + token
+    if path.startswith('/api/v1/app/'):
+        timestamp, nonce = str(int(time.time())), secrets.token_hex(16)
+        message = BUSINESS + ('GET' if data is None else 'POST') + path.split('?')[0] + timestamp + nonce
+        signature = hmac.new(CLIENT_SECRET.encode(), message.encode(), hashlib.sha256).hexdigest()
+        headers.update({'X-Client-Id': BUSINESS, 'X-Timestamp': timestamp, 'X-Nonce': nonce, 'X-Sign': signature})
+        REDIS_KEYS.add(f'mtrip:nonce:{BUSINESS}:{nonce}')
+    if encrypt is None:
+        encrypt = path in ['/api/v1/app/auth/' + action for action in ('facebook/android/login', 'login', 'register', 'reset-password')]
+    if encrypt:
+        iv = secrets.token_bytes(16)
+        key = hashlib.sha256(CLIENT_SECRET.encode()).hexdigest()
+        ciphertext = subprocess.check_output(['openssl', 'enc', '-aes-256-cbc', '-K', key, '-iv', iv.hex()],
+                                             input=json.dumps(data).encode())
+        data = dict(payload=base64.b64encode(iv + ciphertext).decode())
+        headers['X-Encrypted'] = '1'
     req = urllib.request.Request(BASE + path, None if data is None else json.dumps(data).encode(), headers)
     try:
         response = HTTP.open(req, timeout=20)
@@ -122,16 +141,26 @@ def count_users():
     return int(mysql(f'SELECT COUNT(*) FROM `{BUSINESS}`.user_info;'))
 
 
+def android(token, site=1, consent='2026-10-21', origin=None, client='app-android'):
+    return request('/api/v1/app/auth/facebook/android/login',
+                   dict(accessToken=token, consentVersion=consent, userId=99999),
+                   site=site, origin=origin, client=client)
+
+
 try:
     password = secrets.token_hex(20)
     mysql(f'CREATE DATABASE `{BUSINESS}`; CREATE DATABASE `{SYSTEM}`; '
           f"CREATE USER '{BUSINESS}'@'%' IDENTIFIED BY '{password}'; "
           f"GRANT ALL ON `{BUSINESS}`.* TO '{BUSINESS}'@'%'; "
           f"GRANT ALL ON `{SYSTEM}`.* TO '{BUSINESS}'@'%';")
-    for table in ['user_info', 'user_referral', 'user_member_level', 'user_action_log']:
+    for table in ['user_info', 'user_referral', 'user_member_level', 'user_action_log', 'marketing_welcome_reward']:
         mysql(f'CREATE TABLE `{BUSINESS}`.{table} LIKE mtrip_business.{table};')
-    for table in ['sys_site', 'sys_config', 'sys_sms_channel']:
+    for table in ['sys_site', 'sys_config', 'sys_sms_channel', 'sys_client']:
         mysql(f'CREATE TABLE `{SYSTEM}`.{table} LIKE mtrip_system.{table};')
+    mysql(f"INSERT INTO `{SYSTEM}`.sys_client(client_name,client_id,client_secret,qps_limit) VALUES('QA','{BUSINESS}','qa',0);")
+    secret_key = 'mtrip:client:secret:' + BUSINESS
+    REDIS_KEYS.add(secret_key)
+    redis('SETEX', secret_key, 600, CLIENT_SECRET)
     mysql(f"INSERT INTO `{SYSTEM}`.sys_site(id,site_name) VALUES(1,'QA One'),(2,'QA Two');")
     migration = (ROOT / 'database/migrations/V20261021010000__add-facebook-user-identities.sql').read_text()
     migration = migration.replace('`mtrip_business`', '`' + BUSINESS + '`')
@@ -156,8 +185,8 @@ try:
     # Override every Facebook setting: the QA container never receives the user's Meta secret.
     env.update(DB_BUSINESS_DATABASE=BUSINESS, DB_SYSTEM_DATABASE=SYSTEM, DB_USERNAME=BUSINESS,
                DB_PASSWORD=password, MTRIP_JWT_SECRET=secrets.token_hex(24), MTRIP_AES_KEY=AES,
-               SCAN_CACHEABLE='false', WORKER_NUM='4', REDIS_DB='14', MTRIP_CLIENT_SIGN='false',
-               MTRIP_PAYLOAD_ENCRYPT='false', MTRIP_SUBMIT_LOCK='true', MTRIP_REQUEST_LOG='true',
+               SCAN_CACHEABLE='false', WORKER_NUM='4', REDIS_DB='14', MTRIP_CLIENT_SIGN='true',
+               MTRIP_PAYLOAD_ENCRYPT='true', MTRIP_SUBMIT_LOCK='true', MTRIP_REQUEST_LOG='true',
                MTRIP_FACEBOOK_ENABLED='true', MTRIP_FACEBOOK_APP_ID='123', MTRIP_FACEBOOK_APP_SECRET='qa-only',
                MTRIP_FACEBOOK_WEB_ORIGINS=ORIGIN, MTRIP_FACEBOOK_GRAPH_VERSION='v24.0',
                MTRIP_FACEBOOK_TERMS_URL=ORIGIN + '/terms', MTRIP_FACEBOOK_PRIVACY_URL=ORIGIN + '/privacy',
@@ -172,6 +201,14 @@ try:
         (temp / 'app/Service/FacebookQaClient.php').write_text('''<?php
 namespace App\\Service;
 class FacebookQaClient extends FacebookClient {
+    protected function request(string $path, array $parameters, string $bearer = '', bool $post = false): array {
+        if ($path === '/debug_token') {
+            return ['data' => ['type' => 'USER', 'app_id' => '123', 'user_id' => substr($parameters['input_token'], 7),
+                'is_valid' => str_starts_with($parameters['input_token'], 'qa-sdk-'),
+                'expires_at' => time() + 300, 'scopes' => ['public_profile']]];
+        }
+        return ['id' => substr($bearer, 7), 'name' => 'QA Android'];
+    }
     public function identity(string $code, string $redirectUri): array {
         if (!preg_match('/^\\d+$/D', $code)) throw new \\Mtrip\\Shared\\Exception\\BusinessException(40001, 'QA rejected');
         return ['id' => $code, 'name' => $code === '200' ? '' : 'QA Facebook'];
@@ -255,8 +292,33 @@ class FacebookQaClient extends FacebookClient {
             credential_key('ticket', urllib.parse.parse_qs(urllib.parse.urlparse(headers['Location']).fragment)['ticket'][0])
         check('concurrent identity creates one account and no orphan', mysql(f"SELECT COUNT(*) FROM `{BUSINESS}`.user_social_identity WHERE provider_user_id='400';") == '1' and count_users() == 5)
 
+        _, headers, settings = request('/api/v1/app/auth/facebook/android/settings', {}, origin=None, client='app-android')
+        check('Android consent uses public settings only', settings['data'] == dict(
+            appId='123', termsUrl=ORIGIN + '/terms', privacyUrl=ORIGIN + '/privacy', consentVersion='2026-10-21')
+            and headers['Cache-Control'] == 'no-store')
+        check('Android rejects browser origin', android('qa-sdk-600', origin=ORIGIN)[2]['code'] == 40001)
+        check('Android rejects wrong client', android('qa-sdk-600', client='app-ios')[2]['code'] == 40001)
+        check('Android rejects wrong consent', android('qa-sdk-600', consent='old')[2]['code'] == 40001)
+        check('Android rejects unknown site', android('qa-sdk-600', site=999)[2]['code'] == 40001)
+        plaintext = request('/api/v1/app/auth/facebook/android/login', dict(accessToken='qa-sdk-600', consentVersion='2026-10-21'),
+                            origin=None, client='app-android', encrypt=False)
+        check('Android rejects unencrypted credentials', plaintext[2]['code'] == 40001)
+        check('Android rejects invalid token without account', android('invalid600')[2]['code'] == 40001 and count_users() == 5)
+        _, headers, native = android('qa-sdk-600')
+        check('Android creates a usable session without browser cookie', native['code'] == 0 and native['data']['isNewUser']
+              and headers['Cache-Control'] == 'no-store' and 'Set-Cookie' not in headers and 'qa-sdk-' not in str(native)
+              and request('/api/v1/app/user/me', token=native['data']['token'])[2]['code'] == 0)
+        native_id = native['data']['user']['id']
+        check('Android registration source and verified subject', mysql(f"SELECT register_source FROM `{BUSINESS}`.user_info WHERE id={native_id};") == '1'
+              and mysql(f"SELECT provider_user_id FROM `{BUSINESS}`.user_social_identity WHERE user_id={native_id};") == '600')
+        check('Android reuses Web account', android('qa-sdk-100')[2]['data']['user']['id'] == uid)
+        check('Web reuses Android account', exchange(*ticket(code='600'))['data']['user']['id'] == native_id)
+        check('Android repeat does not create a second user', android('qa-sdk-600')[2]['data']['isNewUser'] is False and count_users() == 6)
+        check('Android isolates sites', android('qa-sdk-600', site=2)[2]['data']['user']['id'] != native_id)
+
         for status in [2, 3]:
             mysql(f'UPDATE `{BUSINESS}`.user_info SET user_status={status} WHERE id={uid};')
+            check('Android rejects restricted account ' + str(status), android('qa-sdk-100')[2]['code'] == 40301)
             state, cookie, _ = start()
             check('restricted account rejected: ' + str(status), callback(state, cookie)[1]['Location'].endswith('#error=restricted'))
         mysql(f'UPDATE `{BUSINESS}`.user_info SET user_status=1 WHERE id={uid};')
@@ -274,20 +336,29 @@ class FacebookQaClient extends FacebookClient {
         check('identity insert failure rolls back provisional user', count_users() == before)
         mysql(f'DROP TRIGGER `{BUSINESS}`.qa_identity_fail;')
 
-        registered = request('/api/v1/app/auth/register', dict(mobile='09912345678', password='QaPass123'))[2]
+        registered = request('/api/v1/app/auth/register', dict(mobile='+959912345678', password='QaPass123!'))[2]
         check('phone registration still works', registered['code'] == 0 and registered['data']['user']['mobileBound'] is True)
-        check('phone password login still works', request('/api/v1/app/auth/login', dict(mobile='09912345678', password='QaPass123'))[2]['code'] == 0)
-        check('phone uniqueness retained', request('/api/v1/app/auth/register', dict(mobile='09912345678', password='QaPass123'))[2]['code'] == 40901)
+        check('phone password login still works', request('/api/v1/app/auth/login', dict(mobile='+959912345678', password='QaPass123!'))[2]['code'] == 0)
+        check('phone uniqueness retained', request('/api/v1/app/auth/register', dict(mobile='+959912345678', password='QaPass123!'))[2]['code'] == 40901)
         for scene, path in [('login', 'login-by-sms'), ('reset', 'reset-password')]:
             sms = secrets.token_hex(24)
             key = 'mtrip:otp:ticket:' + sms
             REDIS_KEYS.add(key)
-            redis('SETEX', key, 600, json.dumps(dict(siteId=1, scene=scene, mobileHash=hmac.new(AES.encode(), b'09912345678', hashlib.sha256).hexdigest())))
-            payload = dict(mobile='09912345678', verifyToken=sms, password='NewPass123')
+            proof = dict(siteId=1, scene=scene, mobileHash=hmac.new(AES.encode(), b'+959912345678', hashlib.sha256).hexdigest())
+            if scene == 'reset':
+                phone_id = registered['data']['user']['id']
+                version = mysql(f'SELECT session_version FROM `{BUSINESS}`.user_info WHERE id={phone_id};')
+                proof['subject'] = [int(phone_id), int(version)]
+            redis('SETEX', key, 600, json.dumps(proof))
+            payload = dict(mobile='+959912345678', verifyToken=sms, password='NewPass123!')
             check('existing SMS ticket flow still works: ' + scene, request('/api/v1/app/auth/' + path, payload)[2]['code'] == 0)
-        check('reset password is effective', request('/api/v1/app/auth/login', dict(mobile='09912345678', password='NewPass123'))[2]['code'] == 0)
+        check('reset password is effective', request('/api/v1/app/auth/login', dict(mobile='+959912345678', password='NewPass123!'))[2]['code'] == 0)
+        for client in ('app-android', 'app-ios'):
+            check('existing password login: ' + client, request('/api/v1/app/auth/login',
+                  dict(mobile='+959912345678', password='NewPass123!'), origin=None, client=client)[2]['code'] == 0)
 
         logs = command(['docker', 'exec', CONTAINER, 'sh', '-c', 'cat runtime/logs/request*.log'])
+        check('Android credentials redacted', 'qa-sdk-' not in logs and 'android/login' in logs)
         check('authentication logs redact callback and ticket values', value not in logs and state not in logs and 'protected authentication params' in logs)
         print('PASS_COUNT=' + str(len(PASSED)), flush=True)
 finally:

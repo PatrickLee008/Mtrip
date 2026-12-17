@@ -1,9 +1,10 @@
-# Facebook Web login verification
+# Facebook Web and Android login verification
 
 ## Automated checks
 
 ```bash
 python3 test/facebook/integration.py
+node --test test/facebook/entry.cjs
 npm run typecheck --prefix client-app
 npm run build:web --prefix client-app
 ```
@@ -13,6 +14,10 @@ The HTTP suite requires the existing local Docker stack. It clones only table st
 Tests cover migration preflight/idempotency, policy configuration, allowed HTTPS origins, site validity, consent version, cookie attributes, state/browser binding and TTL, cancellation, provider failure, ticket/browser/site binding and atomic consumption, usable Mtrip JWT/profile, two phone-less users, nickname preservation, concurrent identity uniqueness/transaction rollback, restricted/deleted users, and phone/password/SMS-ticket regressions. SMS tickets are synthetic; no SMS is sent.
 
 `backend/shared/tests/cases/FacebookClientTest.php` tests the real provider adapter with transport responses replaced, including app ID, subject, permissions and expiration verification. `FacebookLoginSettingsTest.php` verifies disabled/incomplete configuration fails closed. Run with the standard shared suite.
+
+The HTTP suite uses OpenSSL and temporary client credentials to exercise request signing and payload encryption. It verifies the Android settings and login routes, token rejection, registration source, bidirectional Web account reuse, site separation and credential redaction. The component suite uses the installed client dependencies and substitutes the native SDK and transport. It checks consent, duplicate taps, cancellation, errors, site changes and platform guards.
+
+For Android build configuration, signing and device acceptance, see the [Android implementation record](../../docs/plans/21-Facebook-Web登录实施方案.md#android-原生登录).
 
 ## Real browser acceptance (pending)
 
