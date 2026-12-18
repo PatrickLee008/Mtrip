@@ -34,9 +34,10 @@ export interface BookingStatusRow {
 }
 
 interface Props {
-  /** 「Payment Status」行的药丸(本 App 只在支付成功后才进这两页,所以恒为已支付) */
+  /** 待付款和失败时使用提示色，避免显示已支付的绿色对勾。 */
   paymentLabel: string;
   paymentBadge: string;
+  unpaid?: boolean;
   /** 「Booking Status」行的文案(每行都用它,房号接在第二行) */
   bookingLabel: string;
   /** 一行一个预订 */
@@ -46,6 +47,7 @@ interface Props {
 export default function BookingStatusRows({
   paymentLabel,
   paymentBadge,
+  unpaid = false,
   bookingLabel,
   rows,
 }: Props) {
@@ -55,8 +57,8 @@ export default function BookingStatusRows({
         icon="walletCreditCard"
         label={paymentLabel}
         badge={paymentBadge}
-        badgeIcon="checkmarkCircle"
-        badgeColor={colors.statusPaid}
+        badgeIcon={unpaid ? 'clock' : 'checkmarkCircle'}
+        badgeColor={unpaid ? colors.orange : colors.statusPaid}
       />
       <View style={styles.divider} />
       {rows.map((row) => (

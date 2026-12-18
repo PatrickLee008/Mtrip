@@ -90,6 +90,7 @@ const emptyForm = () => ({
   keyPwd: '',
   caPem: '',
   notifyBaseUrl: '',
+  uatRelayUrl: '',
   remark: '',
 });
 const form = reactive(emptyForm());
@@ -114,6 +115,7 @@ function openEdit(row: TableRow): void {
     appId: row.app_id ?? '',
     merchCode: row.merch_code ?? '',
     notifyBaseUrl: row.notify_base_url ?? '',
+    uatRelayUrl: row.uat_relay_url ?? '',
     remark: row.remark ?? '',
   });
   Object.assign(secretState, {
@@ -175,6 +177,7 @@ async function saveAccount(): Promise<void> {
       merchCode: form.merchCode.trim(),
       appKey: form.appKey.trim(),
       notifyBaseUrl: notify,
+      uatRelayUrl: form.env === 'uat' ? form.uatRelayUrl : '',
     };
     if (editingId.value) {
       await apiPayAccountUpdate({ id: editingId.value, ...data });
@@ -406,6 +409,14 @@ onMounted(() => {
                 <a-radio value="uat">{{ t('config.payAccount.envUat') }}</a-radio>
                 <a-radio value="prod">{{ t('config.payAccount.envProd') }}</a-radio>
               </a-radio-group>
+            </a-form-item>
+          </a-col>
+          <a-col v-if="form.env === 'uat'" :span="24">
+            <a-form-item :label="t('config.payAccount.uatRelay')" :extra="t('config.payAccount.uatRelayHint')">
+              <a-select v-model:value="form.uatRelayUrl">
+                <a-select-option value="">{{ t('config.payAccount.uatDirect') }}</a-select-option>
+                <a-select-option value="https://tapi.myanmartrip.com">https://tapi.myanmartrip.com</a-select-option>
+              </a-select>
             </a-form-item>
           </a-col>
           <a-col v-if="form.mode === 2" :span="24">

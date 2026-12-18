@@ -279,8 +279,8 @@ class PaymentService
 
         $local = $result['localStatus'];
         if ($local === PaymentRules::PAY_PAID) {
-            if (($result['amount'] !== '' && ! PaymentRules::amountEquals($result['amount'], (string) $tx['amount']))
-                || ($result['currency'] !== '' && $result['currency'] !== (string) $tx['currency'])) {
+            if (! PaymentRules::amountEquals($result['amount'], (string) $tx['amount'])
+                || $result['currency'] !== (string) $tx['currency']) {
                 $this->markAmountMismatch($tx, $result['amount'], $result['currency'], 'query');
                 return 'mismatch';
             }

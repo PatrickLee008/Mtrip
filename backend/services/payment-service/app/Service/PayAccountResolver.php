@@ -217,6 +217,7 @@ class PayAccountResolver
             $withCert ? $this->decrypt($account['key_pem'] ?? '') : '',
             $withCert ? $this->decrypt($account['key_pwd'] ?? '') : '',
             $withCert ? $this->decrypt($account['ca_pem'] ?? '') : '',
+            (string) ($account['uat_relay_url'] ?? ''),
         );
     }
 

@@ -37,7 +37,7 @@ class KbzPayClient
 
     /**
      * 退款(mTLS,独立端口:UAT 18008 / Prod 8008,方案 §1)
-     * 路径按下单 URL 规律推断 —— 官方 SDK 只从配置读 URL、未内置,文档站未能在线核实,联调时校准。
+     * 地址已核对 KBZPay MMQR Refund Interface。
      */
     public const UAT_REFUND_URL = 'https://api-uat.kbzpay.com:18008/payment/gateway/uat/refund';
     public const PROD_REFUND_URL = 'https://api.kbzpay.com:8008/payment/gateway/refund';
@@ -111,6 +111,7 @@ class KbzPayClient
             throw new KbzPayException(KbzPayException::KIND_PROTOCOL, 'KBZPay 通知报文无法解析(缺少 Request)');
         }
         $flat = KbzSigner::flatten($json['Request']);
+        self::checkSignType($flat);
         if (! KbzSigner::verify($flat, $appKey)) {
             throw new KbzPayException(KbzPayException::KIND_SIGN, 'KBZPay 通知验签失败');
         }
@@ -261,6 +262,11 @@ class KbzPayClient
      */
     public static function parseResponse(string $body, string $appKey): array
     {
+        return self::verifiedResponse($body, $appKey, null);
+    }
+
+    private static function verifiedResponse(string $body, string $appKey, ?array $uatPrecreate): array
+    {
         $json = json_decode($body, true);
         if (! is_array($json) || ! isset($json['Response']) || ! is_array($json['Response'])) {
             throw new KbzPayException(
@@ -271,13 +277,38 @@ class KbzPayClient
         $flat = KbzSigner::flatten($json['Response']);
 
         $result = strtoupper((string) ($flat['result'] ?? ''));
-        if ($result !== self::RESULT_SUCCESS) {
+        if ($result === 'FAIL') {
             throw KbzPayException::fromKbzFailure((string) ($flat['code'] ?? ''), (string) ($flat['msg'] ?? ''));
         }
-        if (! KbzSigner::verify($flat, $appKey)) {
+        if ($result !== self::RESULT_SUCCESS) {
+            throw new KbzPayException(KbzPayException::KIND_PROTOCOL, 'KBZPay 响应缺少有效结果');
+        }
+        self::checkSignType($flat);
+        if (! KbzSigner::verify($flat, $appKey)
+            && ! ($uatPrecreate !== null && UatMmqrResponse::verify($flat, $appKey, $uatPrecreate))) {
             throw new KbzPayException(KbzPayException::KIND_SIGN, 'KBZPay 响应验签失败');
         }
+        if (array_key_exists('code', $flat) && ! in_array($flat['code'], ['0', 0], true)) {
+            throw new KbzPayException(KbzPayException::KIND_PROTOCOL, 'KBZPay 成功响应与业务码冲突');
+        }
         return $flat;
+    }
+
+    private static function checkSignType(array $flat): void
+    {
+        if (array_key_exists('sign_type', $flat) && $flat['sign_type'] !== KbzSigner::SIGN_TYPE) {
+            throw new KbzPayException(KbzPayException::KIND_SIGN, 'KBZPay 签名类型异常');
+        }
+    }
+
+    /** 仅替换测试账户出码及查单的域名，银行签名及回调地址保持原样。 */
+    private function endpoint(string $url): string
+    {
+        if ($this->config->env !== KbzAccountConfig::ENV_UAT || $this->config->uatRelayUrl === ''
+            || ! in_array($url, [self::UAT_PRECREATE_URL, self::UAT_QUERY_ORDER_URL], true)) {
+            return $url;
+        }
+        return $this->config->uatRelayUrl . parse_url($url, PHP_URL_PATH);
     }
 
     // ------------------------------------------------------------------ 网络
@@ -294,7 +325,13 @@ class KbzPayClient
         if ($json === false) {
             throw new KbzPayException(KbzPayException::KIND_PROTOCOL, 'KBZPay 请求报文 JSON 编码失败');
         }
-        return self::parseResponse($this->httpPost($url, $json, $mtls), $this->config->appKey);
+        $uatPrecreate = $this->config->env === KbzAccountConfig::ENV_UAT
+            && $url === self::UAT_PRECREATE_URL && $request['Request']['method'] === self::METHOD_PRECREATE;
+        return self::verifiedResponse(
+            $this->httpPost($this->endpoint($url), $json, $mtls),
+            $this->config->appKey,
+            $uatPrecreate ? $request['Request']['biz_content'] : null
+        );
     }
 
     /**
@@ -310,7 +347,7 @@ class KbzPayClient
             throw new KbzPayException(KbzPayException::KIND_NETWORK, 'KBZPay curl 初始化失败');
         }
         try {
-            curl_setopt_array($ch, [
+            if (! curl_setopt_array($ch, [
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => $json,
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
@@ -318,7 +355,9 @@ class KbzPayClient
                 CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
                 CURLOPT_TIMEOUT => self::TOTAL_TIMEOUT,
                 CURLOPT_FOLLOWLOCATION => false,
-            ]);
+            ])) {
+                throw new KbzPayException(KbzPayException::KIND_CONFIG, 'KBZPay 请求配置失败');
+            }
             if ($mtls) {
                 $cfg = $this->config;
                 $tmpFiles[] = $cert = self::writeTempPem($cfg->certPem);
@@ -345,8 +384,9 @@ class KbzPayClient
                 // curl_error 文本可能含本地证书路径,只记 errno
                 throw new KbzPayException(KbzPayException::KIND_NETWORK, sprintf('KBZPay 网络请求失败(curl errno %d)', $errno));
             }
-            if ($body === '' || $body === true) {
-                throw new KbzPayException(KbzPayException::KIND_NETWORK, sprintf('KBZPay 无响应体(HTTP %d)', $status));
+            if ($body === '' || $body === true || ($this->config->env === KbzAccountConfig::ENV_UAT
+                && $this->config->uatRelayUrl !== '' && ! $mtls && ($status < 200 || $status >= 300))) {
+                throw new KbzPayException(KbzPayException::KIND_NETWORK, sprintf('KBZPay 网关响应异常(HTTP %d)', $status));
             }
             return (string) $body;
         } finally {

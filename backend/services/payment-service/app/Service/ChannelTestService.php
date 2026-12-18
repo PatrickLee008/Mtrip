@@ -51,6 +51,7 @@ class ChannelTestService
                 (string) $account->app_id,
                 (string) $account->merch_code,
                 $appKey,
+                uatRelayUrl: (string) ($account->uat_relay_url ?? ''),
             ));
             $client->queryOrder($orderId);
             // 正常返回(未抛异常)说明签名与网络都通,KBZ 仅返回了一个查询结果
@@ -74,7 +75,7 @@ class ChannelTestService
         $suffix = $code !== '' ? "({$code}" . ($kbzMsg !== '' ? ": {$kbzMsg}" : '') . ')' : '';
         return match ($kind) {
             KbzPayException::KIND_BUSINESS => KbzPayException::isOrderNotFound($code)
-                ? $this->result(true, $kind, $code, "连通成功:签名与网络正常,KBZ 返回测试单号不存在{$suffix}")
+                ? $this->result(true, $kind, $code, "KBZ 网络可达，测试单号不存在，仍需出码验证签名{$suffix}")
                 : $this->result(false, $kind, $code, "KBZ 返回业务错误{$suffix},请核对 AppId / MerchCode 及环境"),
             KbzPayException::KIND_SIGN => $this->result(false, $kind, $code,
                 "签名校验失败{$suffix},请检查 AppKey 是否正确、是否与环境(UAT/Prod)匹配"),

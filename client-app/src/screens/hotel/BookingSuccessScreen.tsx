@@ -239,7 +239,7 @@ export default function BookingSuccessScreen() {
           <View style={styles.statusBlockWrap}>
             <BookingStatusRows
               paymentLabel={t('hotels.booking.success.paymentStatus')}
-              /* 以前写死 PAID —— 失败态下那是错的 */
+              unpaid={failed}
               paymentBadge={t(
                 failed ? 'hotels.booking.success.failedBadge' : 'hotels.booking.success.paid',
               )}
