@@ -11,7 +11,7 @@
 | 项目进度 / 各模块状态 | [docs/plans/README.md](docs/plans/README.md) |
 | 任务需求依据 / 项目知识库(缺失不阻塞) | [docs/guides/standards/知识库关联开发规范.md](docs/guides/standards/知识库关联开发规范.md) |
 | 后端开发约定与代码范本 | HANDOFF.md 第 4 节(另见 `backend/services/AGENTS.md`) |
-| 消费者微信小程序、Android 和 iOS 兼容与验收 | [微信小程序三阶段执行计划](docs/plans/26-微信小程序执行计划.md) |
+| 消费者微信小程序、共享代码及旧版 App 兼容 | 先读[消费者微信小程序开发规范](docs/guides/standards/消费者微信小程序开发规范.md)，阶段范围与验收见[执行计划](docs/plans/26-微信小程序执行计划.md) |
 | 前端页面代码模式 | HANDOFF.md 第 5 节(另见 `admin-web/src/AGENTS.md`) |
 | 环境搭建 / 启动 / 常见问题 | [docs/guides/setup/启动开发指南.md](docs/guides/setup/启动开发指南.md) |
 

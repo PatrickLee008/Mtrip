@@ -7,6 +7,7 @@
 - 项目知识库关联开发:[知识库关联开发规范](知识库关联开发规范.md)(共享目录 `obsidian/mTrip_obsidian/`,Obsidian 可选,无库按原需求来源继续,不新增开发/CI 依赖)
 - 后端约定(响应格式/错误码/字段命名/路由前缀/代码范本):`docs/plans/HANDOFF.md` 第 4 节
 - 前端页面代码模式:`docs/plans/HANDOFF.md` 第 5 节
+- 消费者微信小程序与 App 共享代码见[消费者微信小程序开发规范](消费者微信小程序开发规范.md)，涵盖双模式、三语、接口、微信能力与跨端回归。
 - 统一错误码定义:`backend/shared/src/Constants/ErrorCode.php`
 - 权限键规范:`#[Permission]` 注解键与 `database/seed/02-menu.sql` perm_key 一致
 - Hyperf 生产环境编码与上线检查:`Hyperf生产环境避坑规范.md`(协程/连接池/进程模型/安全编码)

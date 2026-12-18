@@ -471,6 +471,7 @@ cd ../admin-web && npm install && npm run dev    # http://localhost:5173,接口�
 | **前端页面代码模式**(useTable/弹窗表单/权限指令/动态路由) | HANDOFF.md 第 5 节 |
 | **各模块详细任务清单与实现记录** | `docs/plans/01~10-*.md`(每模块一文件,含踩坑记录) |
 | **移动端接口规范**(双前缀路由/签名头/分页约定) | [docs/guides/api/移动端接口规范.md](docs/guides/api/移动端接口规范.md) |
+| **消费者微信小程序** | [开发规范](docs/guides/standards/消费者微信小程序开发规范.md) · [三阶段执行计划](docs/plans/26-微信小程序执行计划.md) |
 | **环境搭建与启动** | [docs/guides/setup/启动开发指南.md](docs/guides/setup/启动开发指南.md) |
 | **开发期清空入驻线索与商户测试数据** | [清理脚本使用说明](docs/guides/setup/开发期商户测试数据清理.md) |
 | **网关路由表/限流/CORS** | `deploy/openresty/conf.d/mtrip.conf` + [docs/plans/08-部署与网关.md](docs/plans/08-部署与网关.md) |
