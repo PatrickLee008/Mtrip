@@ -16,7 +16,8 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts } from 'expo-font';
+import { Asset } from 'expo-asset';
+import { FontDisplay, useFonts } from 'expo-font';
 import { Outfit_400Regular, Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
 import {
   Inter_400Regular,
@@ -63,6 +64,27 @@ const MIN_SPLASH_MS = 1200;
  */
 const ASK_MODE_ON_LAUNCH = false;
 
+const fontAssets = {
+  NotoSansMyanmarRegular: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Regular.ttf'),
+  NotoSansMyanmarMedium: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Medium.ttf'),
+  NotoSansMyanmarSemiBold: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-SemiBold.ttf'),
+  NotoSansMyanmarBold: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Bold.ttf'),
+  Outfit_400Regular,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+};
+
+// H5 先用浏览器备用字体显示文字，字体文件到达后由浏览器自动替换。
+const appFonts = Platform.OS === 'web'
+  ? Object.fromEntries(Object.entries(fontAssets).map(([name, asset]) => [
+      name, { uri: Asset.fromModule(asset).uri, display: FontDisplay.SWAP },
+    ]))
+  : fontAssets;
+
 export default function App() {
   /** boot=纯开屏 language=语言选择 mode=模式选择 app=进主流程 */
   const [phase, setPhase] = useState<'boot' | 'language' | 'mode' | 'app'>('boot');
@@ -71,20 +93,7 @@ export default function App() {
   const setLang = useCommonStore((s) => s.setLang);
   const setMode = useCommonStore((s) => s.setMode);
 
-  // 设计稿字体(Outfit 标题 / Inter 正文),未就绪时继续停在纯开屏
-  const [fontsLoaded] = useFonts({
-    NotoSansMyanmarRegular: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Regular.ttf'),
-    NotoSansMyanmarMedium: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Medium.ttf'),
-    NotoSansMyanmarSemiBold: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-SemiBold.ttf'),
-    NotoSansMyanmarBold: require('./assets/fonts/noto-sans-myanmar/NotoSansMyanmar-Bold.ttf'),
-    Outfit_400Regular,
-    Outfit_600SemiBold,
-    Outfit_700Bold,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
+  const [fontsLoaded] = useFonts(appFonts);
 
   useEffect(() => {
     const recordOpen = (destination: ReferralDestination) => {
@@ -186,16 +195,17 @@ export default function App() {
     })();
   };
 
-  const showApp = phase === 'app' && fontsLoaded;
-  const showPicker = phase === 'language' && fontsLoaded;
-  const showMode = phase === 'mode' && fontsLoaded;
+  // Expo 在网页字体超时后会一直返回 loaded=false，只有原生端需要等待字体。
+  const canRender = Platform.OS === 'web' || fontsLoaded;
+  const showApp = phase === 'app' && canRender;
+  const showPicker = phase === 'language' && canRender;
+  const showMode = phase === 'mode' && canRender;
 
   return (
     <SafeAreaProvider>
       {/* 开屏是主色深底,状态栏要走浅色 */}
       <StatusBar style={showApp ? 'dark' : 'light'} />
       {showApp ? <AppNavigator initialInvitation={initialInvitation} /> : null}
-      {/* 字体没就绪时(fontsLoaded=false)三个 show* 都为假,统一停在纯开屏 */}
       {!showApp && showMode ? <ChooseModeScreen onConfirm={onPickMode} /> : null}
       {!showApp && !showMode ? (
         <SplashScreen picker={showPicker} defaultLang={systemLang} onConfirm={onPickLanguage} />

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, TextInput, StyleSheet, type TextProps, type TextInputProps, type TextStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { fonts } from '@/config/typography';
+import { fonts, fontWithFallback } from '@/config/typography';
 
 const myanmarFamilies: Record<string, string> = {
   [fonts.inter]: 'NotoSansMyanmarRegular',
@@ -22,7 +22,7 @@ function useLocalizedStyle(style: TextProps['style']) {
   const fontFamily = myanmarFamilies[base.fontFamily ?? ''] ?? defaultFamily;
   // Leave room above and below the base glyph for stacked marks.
   return [style, {
-    fontFamily,
+    fontFamily: fontWithFallback(fontFamily),
     fontWeight: 'normal' as const,
     letterSpacing: 0,
     lineHeight: Math.max(base.lineHeight ?? 0, Math.ceil((base.fontSize ?? 14) * 1.65)),

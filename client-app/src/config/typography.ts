@@ -4,24 +4,29 @@
  * 说明:RN 用 fontFamily 指定具体字重的字体文件,不再叠加 fontWeight
  */
 
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 import { colors } from '@/config/theme';
 
+/** 原生端按注册名取字体，网页在字体未到达或缺字时使用系统字体。 */
+export function fontWithFallback(name: string): string {
+  return Platform.OS === 'web' ? `${name}, system-ui, sans-serif` : name;
+}
+
 export const fonts = {
-  outfit: 'Outfit_400Regular',
-  outfitSemi: 'Outfit_600SemiBold',
+  outfit: fontWithFallback('Outfit_400Regular'),
+  outfitSemi: fontWithFallback('Outfit_600SemiBold'),
   /** 关怀模式首页大标题(Figma Lite Home `2540:21342` 用的是 Outfit Bold) */
-  outfitBold: 'Outfit_700Bold',
-  inter: 'Inter_400Regular',
-  interSemi: 'Inter_600SemiBold',
-  interBold: 'Inter_700Bold',
+  outfitBold: fontWithFallback('Outfit_700Bold'),
+  inter: fontWithFallback('Inter_400Regular'),
+  interSemi: fontWithFallback('Inter_600SemiBold'),
+  interBold: fontWithFallback('Inter_700Bold'),
   /**
    * 顶部栏积分数字。设计稿是 Inter Medium **Italic** 16,
    * 但 @expo-google-fonts/inter 不含斜体字重,只能用 Medium + fontStyle: 'italic'
    * (web 端由浏览器合成斜体,原生端会退化为正体)。
    */
-  interMedium: 'Inter_500Medium',
+  interMedium: fontWithFallback('Inter_500Medium'),
 } as const;
 
 /** 文本预设(键名对应设计稿角色,数值为设计稿实测) */
