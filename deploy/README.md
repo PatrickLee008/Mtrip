@@ -76,7 +76,7 @@ bash scripts/db-migrate.sh             # 加 MySQL 命名锁并执行全部待�
 2. 预检不会下载依赖。检查 Docker Hub、getcomposer.org、Packagist、GitHub 下载源和 Alpine 软件源连通性，预留镜像和临时工作树空间。Ops 部署命令超时为 15 分钟。若整批冷构建可能超时，可在服务器的持久终端从仓库根目录执行 `bash scripts/auto-deploy.sh --apply-db`，沿用 deploy/.env 中的模式。只选一种入口执行，避免并发部署。
 3. 查看主池、APP 池、网关最终探活和完整发布成功点，再验证登录、旅客资料及下单。若切换失败，核实脚本已成套恢复旧源码和镜像，按下节处理。
 
-日常安装在对应服务目录使用 `composer install`。修改 shared 的依赖或自动加载声明后，用与镜像一致的 Composer 2.11.4 在八个服务目录分别运行 `composer update mtrip/shared`，审查锁文件差异并一并提交。需要调整传递依赖时显式指定相关包。构建时[统一安装脚本](../backend/shared/bin/install-dependencies.sh)校验 Composer 下载摘要、锁文件、共享包元数据、安全公告、运行平台与框架启动。校验失败先修复原因，保留安全拦截。
+日常安装在对应服务目录使用 `composer install`。修改 shared 的依赖或自动加载声明后，用与镜像一致的 Composer 2.11.4 在八个服务目录分别运行 `composer update mtrip/shared`，审查锁文件差异并一并提交。需要调整传递依赖时显式指定相关包。八个服务在复制业务源码前共用[安装 Composer 的构建步骤](../backend/shared/bin/install-composer.sh)。官网传输中断时重试一次，仍失败则从官方 GitHub Release 下载。两个来源都校验同一个固定 SHA-256，摘要不符立即中止。[依赖安装脚本](../backend/shared/bin/install-dependencies.sh)检查锁文件、共享包元数据、安全公告、运行平台与框架启动。
 
 ### 自动部署与失败恢复
 

@@ -1,6 +1,9 @@
 # Mtrip finance-service(Hyperf 3.2 + Swoole 6.2)
 ARG HYPERF_IMAGE=hyperf/hyperf:8.3-alpine-v3.23-swoole-v6.2.7@sha256:d7458cd04e261849c2e257b5f9222ec483d4c6384f73a7178bd33585f21162cb
 FROM ${HYPERF_IMAGE}
+COPY shared/bin/install-composer.sh /shared/bin/install-composer.sh
+RUN sh /shared/bin/install-composer.sh
+
 LABEL maintainer="Mtrip" description="Mtrip finance-service"
 
 ENV TIMEZONE=UTC \
