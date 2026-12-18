@@ -101,7 +101,10 @@ function serviceScore(row) {
 function commandOutput(result) {
   if (!result) return '尚未执行命令。默认禁用动作,需在 ops.config.json 设置 enableActions=true。';
   if (typeof result === 'string') return result;
-  return `${result.stdout || ''}\n${result.stderr || ''}`.trim() || `(exit ${result.code})`;
+  const sections = [result.stdout?.trimEnd()];
+  if (result.stderr) sections.push(`标准错误输出（单独收集，可能包含较早的警告）\n${result.stderr.trimEnd()}`);
+  sections.push(result.ok ? '[OK] 命令执行成功' : '[FAIL] 命令执行失败');
+  return sections.filter(Boolean).join('\n\n');
 }
 
 function serviceOptions(services, selected = '') {

@@ -334,7 +334,7 @@ health_via_host() {
     case "$code" in
         401) printf '  %-18s %s401%s (签名中间件生效,预期)\n' "gateway 转发" "$C_GREEN" "$C_OFF" ;;
         400) printf '  %-18s %s400%s (已达上游业务校验;MTRIP_CLIENT_SIGN=false 时的预期)\n' "gateway 转发" "$C_GREEN" "$C_OFF" ;;
-        502|504) printf '  %-18s %s%s%s 上游不可达 —— 跑 ./mtrip.sh restart gateway\n' "gateway 转发" "$C_RED" "$code" "$C_OFF"; failed=1 ;;
+        502|504) printf '  %-18s %s%s%s 上游暂不可达，请核对上游服务就绪状态\n' "gateway 转发" "$C_RED" "$code" "$C_OFF"; failed=1 ;;
         404) printf '  %-18s %s404%s 网关未匹配到模块 —— 查 openresty/conf.d/mtrip.conf 的 map\n' "gateway 转发" "$C_RED" "$C_OFF"; failed=1 ;;
         *)   printf '  %-18s %s%s%s\n' "gateway 转发" "$C_YELLOW" "${code:-ERR}" "$C_OFF"; failed=1 ;;
     esac
@@ -401,7 +401,10 @@ cmd_health() {
     if [ "$rc" -eq 0 ]; then
         ok "全部探活通过"
     else
-        fail "存在未通过项(容器刚起可等 10~30 秒重试,或用 logs 子命令看日志)"
+        # 自动部署还有重试机会时由调用方提示，单独执行 health 仍立即报告失败。
+        if [ "${MTRIP_HEALTH_RETRY:-0}" != 1 ]; then
+            fail "存在未通过项(容器刚起可等 10~30 秒重试,或用 logs 子命令看日志)"
+        fi
         return 1
     fi
 }

@@ -47,7 +47,16 @@ case "$1" in
     activate-images) echo new > "$fixture/image" ;;
     rollback-images) echo old > "$fixture/image" ;;
     health)
-        if [ "$failure" = health ] && grep -qx new deploy/web/client/index.html; then exit 1; fi
+        if [ "$failure" = warming ] && [ ! -e "$fixture/first-probe" ]; then
+            touch "$fixture/first-probe"
+            echo 'gateway 502' >&2
+            test "$MTRIP_HEALTH_RETRY" = 1 || echo '[FAIL] premature' >&2
+            exit 1
+        fi
+        if [ "$failure" = health ] && grep -qx new deploy/web/client/index.html; then
+            test "$MTRIP_HEALTH_RETRY" = 1 || echo '[FAIL] exhausted' >&2
+            exit 1
+        fi
         ;;
 esac
 SH
@@ -115,11 +124,18 @@ grep -Fxq 'run build:web' "$fixture/events"
 grep -Fxq 'prepare-images user-service user-service-app --dev' "$fixture/events"
 assert_absent '^(check|apply|activate-images|health|restart)' "$fixture/events"
 expect_failure health '已恢复切换前的版本'
+test "$(grep -c '自动重试' "$fixture/out")" = 4
+test "$(grep -Fxc '[FAIL] exhausted' "$fixture/out")" = 1
 grep -Fxq 'rollback-images user-service user-service-app --dev' "$fixture/events"
 test "$(grep -c '^restart goods-service goods-service-app --dev$' "$fixture/events")" = 2
 test -e "$fixture/ledger"
-failure=none
-deploy --dev --apply-db
+failure=warming
+bash scripts/auto-deploy.sh --dev --apply-db > "$fixture/out" 2> "$fixture/err"
+grep -q 'gateway 502' "$fixture/out"
+grep -q '第 1/5 次探活未通过' "$fixture/out"
+grep -q '第 2 次探活通过' "$fixture/out"
+assert_absent 'FAIL' "$fixture/out"
+assert_absent 'FAIL|gateway 502' "$fixture/err"
 test "$(grep -cx check "$fixture/events")" = 2
 test "$(grep -cx apply "$fixture/events")" = 1
 test "$(cat "$state")" = "$(git -C "$fixture/src" rev-parse HEAD)"

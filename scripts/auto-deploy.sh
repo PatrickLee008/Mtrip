@@ -528,8 +528,15 @@ run_mtrip() {
 wait_health() {
     local attempt
     for attempt in 1 2 3 4 5; do
-        run_mtrip health && return 0
-        [ "$attempt" = 5 ] || sleep 2
+        # Ops 分别收集 stdout 和 stderr，把本轮诊断留在对应的重试提示旁。
+        if MTRIP_HEALTH_RETRY=$((attempt < 5)) run_mtrip health 2>&1; then
+            if [ "$attempt" -gt 1 ]; then ok "第 $attempt 次探活通过，服务已就绪"; fi
+            return 0
+        fi
+        if [ "$attempt" -lt 5 ]; then
+            warn "第 $attempt/5 次探活未通过，2 秒后自动重试"
+            sleep 2
+        fi
     done
     return 1
 }
