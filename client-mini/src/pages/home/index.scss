@@ -1,0 +1,58 @@
+.welcome { padding: 14vh 0 14px; text-align: center; }
+.pill {
+  border-radius: 24px;
+  color: #0036ad;
+  background: rgba(255, 255, 255, .8);
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.lens {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #4169ed;
+  border-radius: 50%;
+  margin-right: 15px;
+  &::after {
+    position: absolute;
+    content: '';
+    width: 8px;
+    height: 2px;
+    right: -6px;
+    bottom: -3px;
+    transform: rotate(45deg);
+    background: #4169ed;
+  }
+}
+.service {
+  display: flex;
+  align-items: center;
+  color: white;
+  background: linear-gradient(40deg, #6787f1, #4169ed 85%);
+  box-shadow: 0 9px 20px rgba(15, 41, 77, .10);
+  border-radius: 24px;
+  margin-bottom: 16px;
+  min-height: 140px;
+  overflow: hidden;
+}
+.caption { flex: 1; padding: 12px 0 12px 23px; min-width: 0; }
+.title { display: block; font-size: 36px; font-weight: 700; line-height: 1.2; }
+.en-US .title { font-size: 32px; }
+.description { display: block; margin-top: 6px; font-size: 16px; font-weight: 500; }
+.illustration { width: 38%; height: 140px; }
+.my-MM .title { font-size: 26px; }
+.pressed { opacity: .85; }
+.full {
+  .services { display: flex; justify-content: space-between; }
+  .service {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    width: 23%;
+    min-height: 95px;
+    border-radius: 18px;
+    background: #4169ed;
+  }
+  .illustration { height: 58px; width: 62px; }
+  .caption { padding: 4px; }
+  .title { font-size: 13px; text-align: center; }
+}

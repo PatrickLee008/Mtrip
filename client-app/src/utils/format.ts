@@ -2,12 +2,8 @@
  * 格式化工具:多币种金额 / 时间 / 脱敏(GDPR)
  */
 
-import { CURRENCY_SYMBOLS, ZERO_DECIMAL_CURRENCIES } from '@/config/global';
-
-export function myanmarDigits(value: number | string): string {
-  return String(value).replace(/[0-9]/g, digit => '၀၁၂၃၄၅၆၇၈၉'[Number(digit)]);
-}
-
+import { myanmarDigits } from '../../../client-shared';
+export { formatMoney, formatAmount, myanmarDigits } from '../../../client-shared';
 // Burmese locale data is optional in Android and desktop Intl builds.
 const myMonths = ['ဇန်နဝါရီ', 'ဖေဖော်ဝါရီ', 'မတ်', 'ဧပြီ', 'မေ', 'ဇွန်', 'ဇူလိုင်', 'ဩဂုတ်', 'စက်တင်ဘာ', 'အောက်တိုဘာ', 'နိုဝင်ဘာ', 'ဒီဇင်ဘာ'];
 const myShortMonths = ['ဇန်', 'ဖေ', 'မတ်', 'ဧ', 'မေ', 'ဇွန်', 'ဇူ', 'ဩ', 'စက်', 'အောက်', 'နို', 'ဒီ'];
@@ -24,28 +20,6 @@ export function formatCalendarDate(date: Date, locale: string, options: Intl.Dat
     parts.push(options.weekday === 'narrow' ? day[0] : day);
   }
   return parts.join(' ');
-}
-
-/** Format display prices independently of amounts sent to checkout. */
-export function formatMoney(amount: number | string, currency = 'EUR', locale?: string): string {
-  const formatted = formatAmount(amount, currency);
-  if (formatted === '-') return formatted;
-  if (locale === 'my-MM' && currency === 'MMK') return `${myanmarDigits(formatted)} ကျပ်`;
-  const symbol = CURRENCY_SYMBOLS[currency] ?? `${currency} `;
-  return symbol + formatted;
-}
-
-/**
- * 只要数字部分的金额(千分位,币种小数位规则同 formatMoney)
- * 用于设计稿把币种码与数字分开排版的地方(如「更多」页的钱包卡:MMK / 250,000)
- */
-export function formatAmount(amount: number | string, currency = 'EUR'): string {
-  const value = typeof amount === 'string' ? Number(amount) : amount;
-  if (!Number.isFinite(value)) return '-';
-  const digits = ZERO_DECIMAL_CURRENCIES.includes(currency) ? 0 : 2;
-  const [int, dec] = value.toFixed(digits).split('.');
-  const withComma = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return dec ? `${withComma}.${dec}` : withComma;
 }
 
 /** 日期:2026-07-28 或含时间 */

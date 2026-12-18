@@ -1,0 +1,6 @@
+project.private.config.json
+src/generated/
+.swc/
+.temp/
+.env.*
+!.env.example

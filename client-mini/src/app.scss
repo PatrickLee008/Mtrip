@@ -1,0 +1,57 @@
+$primary: #4169ed;
+page {
+  background: #ebf0ff;
+  color: #1b1d30;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.screen {
+  padding: 8px 16px 32px;
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 100% 0%, #c8d6ff 0, transparent 225px);
+}
+.lite { font-size: 18px; }
+.my-MM { font-family: 'Noto Sans Myanmar', sans-serif; line-height: 1.7; }
+.heading {
+  font: bold 24px/1.4 Outfit, system-ui, sans-serif;
+  margin: 18px 0 16px;
+  flex: 1;
+}
+.my-MM .heading, .my-MM .title { line-height: 1.7; }
+.accent { color: $primary; font-weight: 600; }
+.muted { color: #475569; font-size: 15px; }
+.center { text-align: center; padding: 28px 8px; color: #475569; }
+.brand { width: 50px; height: 41px; display: block; }
+.center .brand, .welcome .brand { width: 94px; height: 78px; margin: 0 auto 22px; }
+.panel, .hotel, .search-box {
+  border-radius: 20px;
+  background: #fefefe;
+  box-shadow: 0 6px 18px rgba(15, 41, 77, .05);
+}
+.panel { padding: 4px 18px; }
+.panel.center { padding: 30px 18px; }
+.row, .choice, .search-box, .hotel { display: flex; align-items: center; }
+.row, .choice { justify-content: space-between; }
+.choice { min-height: 58px; border-bottom: 1px solid #ebf0ff; }
+.choice:last-child { border: 0; }
+.button {
+  background: $primary;
+  color: white;
+  text-align: center;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.search-box { padding: 14px 16px; margin-bottom: 22px; color: #475569; }
+.field { flex: 1; min-width: 0; margin-right: 8px; }
+.notice { margin: 12px 0; font-size: 15px; color: #704724; }
+.hotel { padding: 12px; margin-bottom: 14px; }
+.photo { width: 98px; height: 100px; border-radius: 14px; background: #d9e1fb; }
+.hotel-body { flex: 1; margin-left: 14px; min-width: 0; overflow-wrap: anywhere; }
+.hotel-body text { display: block; }
+.hotel-name { font-weight: bold; color: #061c34; }
+.price { margin-top: 6px; font-weight: bold; color: #0036ad; }

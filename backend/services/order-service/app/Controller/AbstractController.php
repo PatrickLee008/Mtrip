@@ -9,6 +9,7 @@ use Hyperf\HttpServer\Contract\RequestInterface;
 use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Context\UserContext;
 use Mtrip\Shared\Exception\BusinessException;
+use Mtrip\Shared\Support\ConsumerClient;
 
 /**
  * C端控制器基类:入参读取 / 分页参数 / 站点ID / 客户端类型等通用助手
@@ -86,14 +87,9 @@ abstract class AbstractController
         return $siteId;
     }
 
-    /** 客户端类型:app-ios / app-android / app-h5,映射注册来源 1Android 2iOS 3H5 */
     protected function registerSource(): int
     {
-        return match ($this->request->getHeaderLine('x-client-type')) {
-            'app-android' => 1,
-            'app-ios' => 2,
-            default => 3,
-        };
+        return ConsumerClient::fromHeader($this->request->getHeaderLine('x-client-type'))->value;
     }
 
     /** 客户端真实IP(网关透传 X-Real-IP / X-Forwarded-For) */

@@ -40,7 +40,7 @@ class AuthController extends AbstractController
         if (mb_strlen($realName) > 20) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, '姓名最多20个字符');
         }
-        UserAuthService::assertPassword($password, $this->registerSource() !== 3);
+        UserAuthService::assertPassword($password, $this->consumerClient()->needsLegacyPasswordHint());
 
         /*
          * 是否要 verifyToken = 全局强制开关 OR 渠道可用(见 SmsVerifyService::registerRequiresSms):
@@ -62,7 +62,7 @@ class AuthController extends AbstractController
             $mobile,
             $password,
             $this->strInput('nickname'),
-            $this->registerSource(),
+            $this->consumerClient()->value,
             $this->clientIp(),
             $this->strInput('referralCode'),
             // 姓名:注册页取代邮箱栏的那一栏,落 user_info.real_name(加密列)

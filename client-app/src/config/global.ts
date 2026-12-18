@@ -89,19 +89,7 @@ export const FALLBACK_LANG: Lang = 'en-US';
 export const APP_MODES = ['lite', 'full'] as const;
 export type AppMode = (typeof APP_MODES)[number];
 
-/** 货币符号(多币种展示,站点 currency 驱动) */
-export const CURRENCY_SYMBOLS: Record<string, string> = {
-  EUR: '€',
-  USD: '$',
-  GBP: '£',
-  JPY: '¥',
-  CNY: '¥',
-  THB: '฿',
-  // MMK 不配符号:设计稿写作「MMK 185,000」,走 formatMoney 的「币种码 + 空格」兜底
-};
-
-/** 不带小数位的币种(设计稿 MMK 写作 185,000 而非 185,000.00) */
-export const ZERO_DECIMAL_CURRENCIES = ['MMK', 'JPY', 'KRW', 'VND'];
+export { CURRENCY_SYMBOLS, ZERO_DECIMAL_CURRENCIES } from '../../../client-shared';
 
 /**
  * 下单后的支付时限(分钟),与后端 `BookingConst::PAYMENT_WINDOW_MINUTES` 一致 —— 超时订单被系统取消并释放库存。
