@@ -7,7 +7,7 @@ use Mtrip\Shared\Exception\BusinessException;
 
 require_once __DIR__ . '/../../../services/user-service/app/Service/FacebookClient.php';
 
-final class FacebookTestConfig implements Hyperf\Contract\ConfigInterface
+final class FacebookTestConfig extends ReadOnlyTestConfig
 {
     public function get(string $key, mixed $default = null): mixed
     {

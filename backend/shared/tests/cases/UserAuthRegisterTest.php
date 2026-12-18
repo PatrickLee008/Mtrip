@@ -17,7 +17,7 @@ use Mtrip\Shared\Support\RedisLock;
 require_once __DIR__ . '/../../../services/user-service/app/Service/UserAuthService.php';
 
 // ---------- 测试替身:配置 / user_info 查询构造器 / 行为日志表 ----------
-final class RegisterTestConfig implements Hyperf\Contract\ConfigInterface
+final class RegisterTestConfig extends ReadOnlyTestConfig
 {
     public function get(string $key, mixed $default = null): mixed
     {

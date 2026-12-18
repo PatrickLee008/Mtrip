@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Service\AppleClient;
 use Mtrip\Shared\Exception\BusinessException;
 
-final class AppleTestConfig implements Hyperf\Contract\ConfigInterface
+final class AppleTestConfig extends ReadOnlyTestConfig
 {
     public function get(string $key, mixed $default = null): mixed
     {

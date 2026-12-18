@@ -29,31 +29,34 @@ mtrip.env(项目外,你自己维护一份)
 
 ### 1.1 装 Swow 扩展(替代 Swoole,Swoole 无 Windows 原生版)
 
-1. 看你本机 PHP 版本/架构/线程安全:`php -v`(需 **PHP ≥ 8.1**;CLI 常驻建议用 **NTS x64**)。
-2. 到 <https://github.com/swow/swow/releases> 下载**匹配**的 `php_swow-php8.1-x64-nts-VSxx.dll`(版本、x64、ts/nts、VS 编译器四项都要对得上)。
+1. 看你本机 PHP 版本/架构/线程安全:`php -v`(需 **PHP 8.3**;CLI 常驻建议用 **NTS x64**)。
+2. 到 <https://github.com/swow/swow/releases> 下载**匹配**的 `php_swow-php8.3-x64-nts-VSxx.dll`(版本、x64、ts/nts、VS 编译器四项都要对得上)。
 3. 拷进 PHP 的 `ext\` 目录,在 `php.ini` 加一行:`extension=swow`。
 4. 验证:`php --ri swow` 能打印扩展信息即成功。
 
 > composer **装不了这个扩展**(它是 C 扩展,不是 PHP 包)。也可 `composer require swow/swow` 后用 `vendor/bin/swow-builder --install` 现编,但 Windows 上直接下预编译 DLL 最省事。
 
-### 1.2 安装 Swow 版依赖(用已生成的 composer-swow.json)
+### 1.2 生成并安装 Swow 版依赖
 
-生产 `composer.json` 里是 `hyperf/engine`(Swoole),Swow 要换成 `hyperf/engine-swow`。**8 个服务的 `composer-swow.json` 已生成好**(与各自 `composer.json` 完全一致,仅把 `hyperf/engine` 换成 `ext-swow` + `hyperf/engine-swow`),原 `composer.json` 一字未动。
+PHP 8.3 和 Hyperf 3.2 升级后尚未验证 Windows 原生 Swow。生产验收使用 Linux + Swoole。已安装 Swow 的本地调试环境先在仓库根目录用 Git Bash 生成独立清单，保留正式的 `composer.json` 和 `composer.lock`。正式清单更新后也要重新生成。
 
-在**每个服务目录**里用该清单装依赖(装进本地 vendor,不碰 composer.lock):
-
-```powershell
-cd backend/services/system-service
-$env:COMPOSER='composer-swow.json'; composer install; Remove-Item Env:\COMPOSER
-# 其余 7 个服务同样操作(user/goods/order/merchant/finance/marketing/payment)
+```bash
+for s in system user goods order merchant finance marketing payment; do
+    f="backend/services/$s-service"
+    sed -e '/"ext-swoole":/d' -e 's#"hyperf/engine": "\^2\.10",#"ext-swow": "*",\n        "hyperf/engine-swow": "^2.0",#' \
+        "$f/composer.json" > "$f/composer-swow.json"
+done
 ```
 
-> - `vendor/` 只有一份,`hyperf/engine` 与 `hyperf/engine-swow` **不能共存**(都提供 `Hyperf\Engine\*`);用 `composer-swow.json` 装出来的就是 Swow 版,生产镜像在容器内用原 `composer.json` 自己装,互不影响。
-> - `ext-swow` 已声明为平台依赖:想在装 DLL(1.1)前先跑 install,加 `--ignore-platform-req=ext-swow`。
-> - 这 8 个文件从 `composer.json` 派生,可不提交(`.gitignore` 加 `composer-swow.json` / `composer-swow.lock`)。改了某服务 `composer.json` 后,一行重生成(仓库根目录,Git Bash):
->   ```bash
->   for s in system user goods order merchant finance marketing payment; do f="backend/services/$s-service"; sed 's#"hyperf/engine": "\^2\.10",#"ext-swow": "*",\n        "hyperf/engine-swow": "^2.0",#' "$f/composer.json" > "$f/composer-swow.json"; done
->   ```
+在每个服务目录里安装。旧版调试环境已有 `composer-swow.lock` 时，首次切换用 `composer update` 更新该调试锁文件。
+
+```powershell
+Set-Location backend/services/system-service
+$env:COMPOSER = 'composer-swow.json'
+try { composer install } finally { Remove-Item Env:\COMPOSER }
+```
+
+本地 vendor 只有一份，两个引擎均提供 `Hyperf\Engine\*`，不能共存。Swow 清单、锁文件和本地 vendor 均排除在生产镜像构建之外。
 
 ### 1.3 本机 MySQL:建库 + 建 mtrip 账号 + 灌数据
 

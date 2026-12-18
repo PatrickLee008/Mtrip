@@ -13,7 +13,7 @@ require_once __DIR__ . '/../../../services/user-service/app/Service/UserAuthServ
 require_once __DIR__ . '/../../../services/user-service/app/Service/AppleClient.php';
 require_once __DIR__ . '/../../../services/user-service/app/Service/AppleLoginService.php';
 
-final class AppleLoginTestConfig implements Hyperf\Contract\ConfigInterface
+final class AppleLoginTestConfig extends ReadOnlyTestConfig
 {
     public function __construct(private array $overrides)
     {

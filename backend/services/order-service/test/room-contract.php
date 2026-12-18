@@ -27,7 +27,7 @@ Db::transaction(function () use ($stock, $id, $propertyId, $room) {
 $ruleId = Db::table('goods_refund_rule')->insertGetId(['site_id' => 992, 'property_id' => $propertyId, 'sku_type' => 1, 'sku_id' => $id, 'rule_type' => 2, 'rules' => json_encode([['hours_before' => 48, 'refund_rate' => 100], ['hours_before' => 0, 'refund_rate' => 25]])]);
 $lifecycle = new BookingLifecycleService(); $refund = new BookingRefundService();
 $fields = $lifecycle->buildCreateFields(1, $propertyId, $id, '');
-$order = ['id' => 9900001, 'pay_amount' => 1000, 'use_date' => date('Y-m-d', strtotime('+10 days')), 'cancellation_policy_snapshot' => $fields['cancellation_policy_snapshot']];
+$order = ['id' => 9900001, 'site_id' => 992, 'pay_amount' => 1000, 'use_date' => date('Y-m-d', strtotime('+10 days')), 'cancellation_policy_snapshot' => $fields['cancellation_policy_snapshot']];
 check(is_array(json_decode($order['cancellation_policy_snapshot'], true)['rules']), 'new order snapshot stores structured refund tiers');
 check($refund->quote($order)['refundable'] === 1000.0, 'refund executes approved tier');
 Db::table('goods_refund_rule')->where('id', $ruleId)->update(['rule_type' => 3]);

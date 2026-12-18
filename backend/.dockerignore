@@ -1,0 +1,8 @@
+**/vendor
+**/runtime
+**/.env
+**/.env.*
+**/auth.json
+**/composer-swow.*
+**/.phpunit.result.cache
+**/.git

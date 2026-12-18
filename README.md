@@ -418,7 +418,7 @@ M12 S7（2026-08-28）：本地独立环境、两轮历史迁移/124表恢复、
 
 | 层 | 技术 | 位置 |
 |---|---|---|
-| 后端微服务 | PHP 8.1 + Hyperf 3.1 + Swoole 5(Docker 运行) | `backend/`(8 个服务 + shared 共享包) |
+| 后端微服务 | PHP 8.3 + Hyperf 3.2 + Swoole 6.2(Docker 运行) | `backend/`(8 个服务 + shared 共享包) |
 | 管理后台 | Vue 3 + Vite 5 + TypeScript + Ant Design Vue | `admin-web/` |
 | 移动端 | Expo 51 + React Native + TypeScript | `client-app/` |
 | 商户移动端 | Expo 51 + React Native + TypeScript | `merchant-app/` |
@@ -525,7 +525,7 @@ macOS 在仓库根目录用 Bash 执行同样四项检查。需安装 npm 和项
 )
 ```
 
-**Windows 本机没装 php 时怎么跑前两步**（`check.ps1` 会停在第 1 步，历史上多条记录都卡在这里）：微服务镜像里有 PHP 8.1.27，先 `cd deploy; ./mtrip.sh start` 备好镜像，然后借容器跑——注意镜像有 ENTRYPOINT，必须 `--entrypoint` 覆盖：
+**Windows 本机没装 php 时怎么跑前两步**（`check.ps1` 会停在第 1 步，历史上多条记录都卡在这里）：升级后的微服务镜像里有 PHP 8.3，先 `cd deploy; ./mtrip.sh start` 备好镜像，然后借容器跑——注意镜像有 ENTRYPOINT，必须 `--entrypoint` 覆盖：
 
 ```bash
 # 1) 全量 php -l

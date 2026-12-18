@@ -1,5 +1,6 @@
-# Mtrip payment-service(Hyperf 3.1 + Swoole 5)
-FROM hyperf/hyperf:8.1-alpine-v3.18-swoole
+# Mtrip payment-service(Hyperf 3.2 + Swoole 6.2)
+ARG HYPERF_IMAGE=hyperf/hyperf:8.3-alpine-v3.23-swoole-v6.2.7@sha256:d7458cd04e261849c2e257b5f9222ec483d4c6384f73a7178bd33585f21162cb
+FROM ${HYPERF_IMAGE}
 LABEL maintainer="Mtrip" description="Mtrip payment-service"
 
 ENV TIMEZONE=UTC \
@@ -16,8 +17,7 @@ WORKDIR /opt/www
 COPY shared /shared
 COPY services/payment-service /opt/www
 
-RUN composer install --no-dev --no-interaction --optimize-autoloader \
-    && (php bin/hyperf.php di:init-proxy || true)
+RUN sh /shared/bin/install-dependencies.sh
 
 EXPOSE 9508
 

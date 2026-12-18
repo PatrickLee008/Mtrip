@@ -22,7 +22,7 @@ require_once __DIR__ . '/../../../services/user-service/app/Service/SmsVerifySer
 const SMS_TEST_AES_KEY = 'test-aes-key';
 const SMS_TEST_MOBILE = '09771234567';
 
-final class SmsTestConfig implements Hyperf\Contract\ConfigInterface
+final class SmsTestConfig extends ReadOnlyTestConfig
 {
     public function get(string $key, mixed $default = null): mixed
     {

@@ -12,7 +12,7 @@ use Mtrip\Shared\Support\RedisLock;
 require_once __DIR__ . '/../../../services/user-service/app/Service/UserAuthService.php';
 require_once __DIR__ . '/../../../services/user-service/app/Service/FacebookLoginService.php';
 
-final class FacebookLoginTestConfig implements Hyperf\Contract\ConfigInterface
+final class FacebookLoginTestConfig extends ReadOnlyTestConfig
 {
     public function __construct(private array $overrides)
     {

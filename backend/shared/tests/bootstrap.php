@@ -64,8 +64,25 @@ if (! interface_exists(Hyperf\Contract\ConfigInterface::class)) {
 
     interface ConfigInterface
     {
+        public function get(string $key, mixed $default = null): mixed;
+        public function has(string $keys): bool;
+        public function set(string $key, mixed $value): void;
     }
     PHP);
+}
+
+abstract class ReadOnlyTestConfig implements Hyperf\Contract\ConfigInterface
+{
+    final public function has(string $keys): bool
+    {
+        $missing = new stdClass();
+        return $this->get($keys, $missing) !== $missing;
+    }
+
+    final public function set(string $key, mixed $value): void
+    {
+        throw new LogicException('测试配置只读，请在构造测试对象时指定配置');
+    }
 }
 
 // ---------- Hyperf Redis 桩(数组模拟:set nx / get / del / eval / setex / incr / expire / exists) ----------

@@ -20,7 +20,7 @@ printf 'CREATE DATABASE `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;\n' "$TES
 cleanup() { printf 'DROP DATABASE IF EXISTS `%s`;\n' "$TEST_DB" | mysql_exec >/dev/null; }
 trap cleanup EXIT
 printf 'GRANT ALL PRIVILEGES ON `%s`.* TO '\''mtrip'\''@'\''%%'\'';\n' "$TEST_DB" | mysql_exec
-for table in merchant_info merchant_activity_log order_main order_booking_event goods_daily_stock goods_stock_log merchant_application merchant_application_business merchant_admin merchant_blacklist merchant_store merchant_account merchant_module_grant hotel_room_type; do
+for table in merchant_info merchant_pay_at_hotel_terms merchant_activity_log order_main order_booking_event goods_daily_stock goods_stock_log merchant_application merchant_application_business merchant_admin merchant_blacklist merchant_store merchant_account merchant_module_grant hotel_room_type; do
   printf 'CREATE TABLE `%s`.`%s` LIKE mtrip_business.`%s`;\n' "$TEST_DB" "$table" "$table" | mysql_exec
 done
 for table in sys_site sys_site_config; do

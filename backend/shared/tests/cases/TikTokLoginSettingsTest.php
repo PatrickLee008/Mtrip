@@ -13,7 +13,7 @@ require_once __DIR__ . '/../../../services/user-service/app/Service/UserAuthServ
 require_once __DIR__ . '/../../../services/user-service/app/Service/TikTokClient.php';
 require_once __DIR__ . '/../../../services/user-service/app/Service/TikTokLoginService.php';
 
-final class TikTokLoginTestConfig implements Hyperf\Contract\ConfigInterface
+final class TikTokLoginTestConfig extends ReadOnlyTestConfig
 {
     public function __construct(private array $overrides)
     {

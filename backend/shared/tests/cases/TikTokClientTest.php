@@ -7,7 +7,7 @@ use Mtrip\Shared\Exception\BusinessException;
 
 require_once __DIR__ . '/../../../services/user-service/app/Service/TikTokClient.php';
 
-final class TikTokTestConfig implements Hyperf\Contract\ConfigInterface
+final class TikTokTestConfig extends ReadOnlyTestConfig
 {
     public function get(string $key, mixed $default = null): mixed
     {
