@@ -13,9 +13,10 @@ cd "$fixture/src"
 git init -q -b dev
 git config user.name test
 git config user.email test@example.com
-mkdir -p scripts deploy client-app backend/services/user-service/app/Controller/Admin
+mkdir -p scripts deploy client-app client-shared backend/services/user-service/app/Controller/Admin
 cp "$root/scripts/auto-deploy.sh" scripts/
 echo old > client-app/version
+echo shared > client-shared/index.ts
 echo old > backend/services/user-service/app/version
 media=merchant-web/src/views/rooms/components
 mkdir -p "$media" admin-web
@@ -33,7 +34,10 @@ echo "$*" >> "$fixture/events"
 test "$1" != ci || exit 0
 test "$PWD" != "$fixture/live/client-app"
 case "${PWD##*/}" in
-    client-app) test "$(cat .env.local)" = local ;;
+    client-app)
+        test "$(cat .env.local)" = local
+        cmp ../client-shared/index.ts "$fixture/src/client-shared/index.ts"
+        ;;
     admin-web)
         media=../merchant-web/src/views/rooms/components
         test "$(cat "$media/RoomPanorama.vue")" = "$(cat version)"
@@ -41,6 +45,7 @@ case "${PWD##*/}" in
         if [ "${admin_only:-0}" = 1 ]; then
             test ! -e ../merchant-web/version
             test ! -e ../merchant-web/.env.local
+            test ! -e ../client-shared
         fi
         ;;
     merchant-web) test -f version ;;
@@ -168,6 +173,13 @@ test ! -e "$web/assets/old.js"
 grep -qx panel "$web/.user.ini"
 grep -qx panel "$web/.htaccess"
 test "$(git worktree list --porcelain | grep -c '^worktree ')" = 1
+
+# 只改共享源码也要重建消费者 H5，使用候选提交的内容，不单独构建共享目录。
+echo updated > "$fixture/src/client-shared/index.ts"
+commit_source client-shared-only
+deploy --dev
+grep -q '前端构建 .*: client-app$' "$fixture/out"
+test "$(cat "$state")" = "$(git -C "$fixture/src" rev-parse HEAD)"
 
 # 后台单独发布时只检出审核所需的组件，不构建商户端或复制其本机配置。
 echo private > merchant-web/.env.local

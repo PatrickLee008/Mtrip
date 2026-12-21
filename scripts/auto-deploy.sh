@@ -389,7 +389,7 @@ else
                 ;;
             supplier-web/*)  add supplier-web "$FE_BUILD" FE_BUILD ;;
             # H5 网页版自动构建发布;原生商店发版仍需人工(NOTE_MOBILE 只用于末尾提醒)
-            client-app/*)    add client-app "$FE_BUILD" FE_BUILD; NOTE_MOBILE=1 ;;
+            client-app/*|client-shared/*) add client-app "$FE_BUILD" FE_BUILD; NOTE_MOBILE=1 ;;
             merchant-app/*)  add merchant-app "$FE_BUILD" FE_BUILD; NOTE_MOBILE=1 ;;
 
             backend/shared/*)
@@ -644,6 +644,10 @@ if [ -z "$FORCE_TARGETS" ] && { [ "$BEFORE" != "$AFTER" ] || [ -n "$FE_BUILD$REB
     checkout_paths=(scripts database deploy backend $FE_BUILD)
     if [[ " $FE_BUILD " == *" admin-web "* && " $FE_BUILD " != *" merchant-web "* ]]; then
         checkout_paths+=("${ADMIN_ROOM_MEDIA[@]}")
+    fi
+    # Metro 监听并导入同级的 client-shared，它只提供源码，不单独安装或发布。
+    if [[ " $FE_BUILD " == *" client-app "* ]]; then
+        checkout_paths+=(client-shared)
     fi
     paths="$(git ls-tree --name-only "$AFTER" -- "${checkout_paths[@]}")" || die "读取构建目录失败"
     git -C "$BUILD_ROOT" checkout --quiet "$AFTER" -- $paths || die "读取候选版本失败"
