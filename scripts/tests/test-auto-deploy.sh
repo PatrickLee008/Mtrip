@@ -5,6 +5,8 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 fixture="$(mktemp -d)" || exit 1
 trap 'rm -rf -- "$fixture"' EXIT
 export fixture GIT_CONFIG_GLOBAL="$fixture/gitconfig" TMPDIR="$fixture"
+# 临时仓库模拟 Linux，避免 Windows 的自动换行转换干扰逐行断言。
+git config --global core.autocrlf false
 export PATH="$fixture/bin:$PATH" NPM=fake-npm
 mkdir -p "$fixture/bin" "$fixture/src"
 cd "$fixture/src"
@@ -15,7 +17,13 @@ mkdir -p scripts deploy client-app backend/services/user-service/app/Controller/
 cp "$root/scripts/auto-deploy.sh" scripts/
 echo old > client-app/version
 echo old > backend/services/user-service/app/version
-printf 'deploy/web/\nclient-app/.env.local\n' > .gitignore
+media=merchant-web/src/views/rooms/components
+mkdir -p "$media" admin-web
+echo admin > "$media/RoomPanorama.vue"
+echo floor > "$media/RoomFloorPlan.vue"
+echo merchant > merchant-web/version
+echo old > admin-web/version
+printf 'deploy/web/\nclient-app/.env.local\nmerchant-web/.env.local\n' > .gitignore
 printf '#!/bin/bash\nexit 0\n' > "$fixture/bin/flock"
 cp "$fixture/bin/flock" "$fixture/bin/sleep"
 cat > "$fixture/bin/fake-npm" <<'SH'
@@ -24,7 +32,20 @@ set -eu
 echo "$*" >> "$fixture/events"
 test "$1" != ci || exit 0
 test "$PWD" != "$fixture/live/client-app"
-test "$(cat .env.local)" = local
+case "${PWD##*/}" in
+    client-app) test "$(cat .env.local)" = local ;;
+    admin-web)
+        media=../merchant-web/src/views/rooms/components
+        test "$(cat "$media/RoomPanorama.vue")" = "$(cat version)"
+        test -s "$media/RoomFloorPlan.vue"
+        if [ "${admin_only:-0}" = 1 ]; then
+            test ! -e ../merchant-web/version
+            test ! -e ../merchant-web/.env.local
+        fi
+        ;;
+    merchant-web) test -f version ;;
+    *) exit 1 ;;
+esac
 mkdir -p dist/assets
 cp version dist/index.html
 echo fresh > dist/assets/new.js
@@ -147,4 +168,29 @@ test ! -e "$web/assets/old.js"
 grep -qx panel "$web/.user.ini"
 grep -qx panel "$web/.htaccess"
 test "$(git worktree list --porcelain | grep -c '^worktree ')" = 1
-echo "auto-deploy 分类、构建中止、探活回退与重试测试通过"
+
+# 后台单独发布时只检出审核所需的组件，不构建商户端或复制其本机配置。
+echo private > merchant-web/.env.local
+echo admin > "$fixture/src/admin-web/version"
+commit_source admin-only
+admin_only=1 deploy --dev
+grep -q '前端构建 .*: admin-web$' "$fixture/out"
+grep -qx admin deploy/web/admin/index.html
+test ! -e deploy/web/merchant/index.html
+
+# 普通商户改动不牵连后台，两个共享组件各自变化时都要重建两端。
+echo other > "$fixture/src/merchant-web/version"
+commit_source merchant-only
+deploy --dev --dry-run
+grep -q '前端构建 .*: merchant-web$' "$fixture/out"
+for component in RoomFloorPlan RoomPanorama; do
+    echo changed >> "$fixture/src/$media/$component.vue"
+    commit_source "$component"
+    deploy --dev --dry-run
+    grep -q '前端构建 .*: merchant-web admin-web$' "$fixture/out"
+    if [ "$component" = RoomFloorPlan ]; then
+        deploy --dev
+        grep -qx other deploy/web/merchant/index.html
+    fi
+done
+echo "auto-deploy 分类、跨端组件检出、构建中止、探活回退与重试测试通过"

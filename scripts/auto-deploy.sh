@@ -117,6 +117,11 @@ DEPLOY_STATE_FILE="${MTRIP_DEPLOY_STATE_FILE:-$REPO_ROOT/.git/mtrip-last-success
 
 # 前端工程清单(含移动端 H5)。发布目录与构建脚本由下面两个映射函数给出。
 FE_WEBS="admin-web merchant-web supplier-web client-app merchant-app"
+# 后台 RoomReviewMedia 直接引用的商户端源码，变更判定与临时检出共用此清单。
+ADMIN_ROOM_MEDIA=(
+    merchant-web/src/views/rooms/components/RoomPanorama.vue
+    merchant-web/src/views/rooms/components/RoomFloorPlan.vue
+)
 
 # 工程名 -> deploy/web/ 下的发布目录名(网关挂载源,见 docker-compose.yml)
 # 三个管理端是 <名>-web 去掉后缀;client-app 的目录刻意叫 client(与网关 root 一致);
@@ -255,7 +260,7 @@ else
     if [ -n "$CHANGED" ]; then
         info "待发布范围 $(git rev-parse --short "$DIFF_BASE")..$(git rev-parse --short "$AFTER")，共 $(echo "$CHANGED" | wc -l | tr -d ' ') 个文件"
         # 先过滤，避免同批测试让纯管理端改动误触发 APP 池。移动文件仍按删除和新增分别判断。
-        CHANGED="$(printf '%s\n' "$CHANGED" | awk '!/^backend\/(services\/[^/]+|shared)\/tests?\//')" || die "过滤测试路径失败"
+        CHANGED="$(printf '%s\n' "$CHANGED" | awk '!/^backend\/(services\/[^\/]+|shared)\/tests?\//')" || die "过滤测试路径失败"
     elif [ "$APPLY_DB" -eq 0 ] && [ "$BEFORE" = "$AFTER" ]; then
         ok "代码与上次成功发布点一致，无需部署"
         exit 0
@@ -376,7 +381,12 @@ else
         [ -n "$f" ] || continue
         case "$f" in
             admin-web/*)     add admin-web    "$FE_BUILD" FE_BUILD ;;
-            merchant-web/*)  add merchant-web "$FE_BUILD" FE_BUILD ;;
+            merchant-web/*)
+                add merchant-web "$FE_BUILD" FE_BUILD
+                for component in "${ADMIN_ROOM_MEDIA[@]}"; do
+                    if [ "$f" = "$component" ]; then add admin-web "$FE_BUILD" FE_BUILD; fi
+                done
+                ;;
             supplier-web/*)  add supplier-web "$FE_BUILD" FE_BUILD ;;
             # H5 网页版自动构建发布;原生商店发版仍需人工(NOTE_MOBILE 只用于末尾提醒)
             client-app/*)    add client-app "$FE_BUILD" FE_BUILD; NOTE_MOBILE=1 ;;
@@ -631,7 +641,11 @@ if [ -z "$FORCE_TARGETS" ] && { [ "$BEFORE" != "$AFTER" ] || [ -n "$FE_BUILD$REB
     BUILD_ROOT="$STAGE/source"
     git worktree add --quiet --detach --no-checkout "$BUILD_ROOT" "$AFTER" || die "创建临时检出失败"
     # 仅检出构建所需目录，避免复制历史文档及设计稿。
-    paths="$(git ls-tree --name-only "$AFTER" -- scripts database deploy backend $FE_BUILD)" || die "读取构建目录失败"
+    checkout_paths=(scripts database deploy backend $FE_BUILD)
+    if [[ " $FE_BUILD " == *" admin-web "* && " $FE_BUILD " != *" merchant-web "* ]]; then
+        checkout_paths+=("${ADMIN_ROOM_MEDIA[@]}")
+    fi
+    paths="$(git ls-tree --name-only "$AFTER" -- "${checkout_paths[@]}")" || die "读取构建目录失败"
     git -C "$BUILD_ROOT" checkout --quiet "$AFTER" -- $paths || die "读取候选版本失败"
     for dir in deploy $FE_BUILD; do
         for file in "$REPO_ROOT/$dir"/.env "$REPO_ROOT/$dir"/.env.* "$REPO_ROOT/$dir"/.npmrc; do
