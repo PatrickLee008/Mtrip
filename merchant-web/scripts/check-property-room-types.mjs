@@ -20,9 +20,9 @@ const { outputFiles } = await esbuild.build({
       path === 'vue' ? 'export const {defineComponent,computed,ref}=h.vue; export const onMounted=()=>{}; export const onBeforeUnmount=()=>{};' :
       path === 'vue-router' ? 'export const useRoute=()=>({path:"/properties/new",query:{}}); export const useRouter=()=>h.router;' :
       path === 'vue-i18n' ? 'export const useI18n=()=>({t:key=>key});' :
-      path === 'ant-design-vue' ? 'export const message={warning:key=>h.warnings.push(key)};' :
-      path === '@ant-design/icons-vue' ? 'export const CheckCircleFilled={},CloseOutlined={},FileImageOutlined={},FilePdfOutlined={},LeftOutlined={},RightOutlined={},UploadOutlined={},WarningOutlined={};' :
-      path === '@/api/properties' ? 'export const apiPropertySave=input=>h.save(input); export const apiPropertyKyc=()=>h.kyc(); export const apiPropertyKycSubmit=()=>{}; export const apiPropertyKycUpload=()=>{};' :
+      path === 'ant-design-vue' ? 'export const message={success:()=>{},warning:key=>h.warnings.push(key)};' :
+      path === '@ant-design/icons-vue' ? 'export const CheckCircleFilled={},CloseOutlined={},FileOutlined={},FileTextOutlined={},IdcardOutlined={},FileAddOutlined={},LeftOutlined={},RightOutlined={},UploadOutlined={},WarningFilled={},ArrowLeftOutlined={},ArrowRightOutlined={},DownOutlined={},LoadingOutlined={},UndoOutlined={};' :
+      path === '@/api/properties' ? 'export const apiPropertySave=input=>h.save(input); export const apiPropertyKyc=()=>h.kyc(); export const apiPropertyKycSubmit=id=>h.submit(id); export const apiPropertyKycUpload=(...args)=>h.upload(...args);' :
       path === '@/stores/user' ? 'export const useUserStore=()=>({accountType:2,profile:{merchantId:7},properties:[]});' :
       (() => { throw new Error(path); })(),
     }));
@@ -33,7 +33,7 @@ function fixture() {
   const h = { vue, saved: [], navigations: [], warnings: [],
     save: async input => { h.saved.push(input); return { propertyId: 42 }; },
     kyc: async () => ({ propertyName: 'Test Hotel', businessType: 'hotel', merchantId: 7, location: '', kycStatus: 0, rejectReason: '', documents: [] }),
-    router: { replace: async target => h.navigations.push(target) },
+    router: { replace: async target => h.navigations.push(target), push: async target => h.navigations.push(target) },
   };
   const context = vm.createContext({ h });
   vm.runInContext(outputFiles[0].text, context);
@@ -43,7 +43,7 @@ function fixture() {
 }
 
 let passed = 0;
-for (const [value, rangeUnderflow, expected] of [['-2', true, ''], ['0', false, '0'], ['12', false, '12'], ['', false, '']]) {
+for (const [value, rangeUnderflow, expected] of [['-2', true, ''], ['1.5', false, ''], ['1e2', false, ''], ['0', false, '0'], ['12', false, '12'], ['', false, '']]) {
   const { s } = fixture();
   const input = { value, validity: { rangeUnderflow } };
   s.onRoomTypesInput({ target: input });
@@ -52,6 +52,7 @@ for (const [value, rangeUnderflow, expected] of [['-2', true, ''], ['0', false, 
 }
 for (const value of [-1, -10, -0.5, 1.5, '', 'invalid', NaN, Infinity]) {
   const { h, s } = fixture();
+  s.propertyType.value = 'hotel';
   s.roomTypes.value = value;
   await s.next();
   assert.equal(h.saved.length, 0, `Invalid count ${String(value)} must not save a property`);
@@ -63,6 +64,7 @@ for (const value of [-1, -10, -0.5, 1.5, '', 'invalid', NaN, Infinity]) {
 }
 for (const value of [0, 1, 12]) {
   const { h, s } = fixture();
+  s.propertyType.value = 'hotel';
   s.roomTypes.value = value;
   await s.next();
   assert.equal(h.saved.length, 1);
@@ -73,6 +75,10 @@ for (const value of [0, 1, 12]) {
   passed++;
 }
 const { h, s } = fixture();
+assert.equal(s.propertyType.value, '');
+await s.next();
+assert.equal(h.saved.length, 0);
+s.propertyType.value = 'hotel';
 s.roomTypes.value = -1;
 await s.next();
 s.roomTypes.value = 2;
@@ -81,3 +87,58 @@ assert.equal(h.saved.length, 1);
 assert.equal(s.step.value, 2);
 passed++;
 console.log(`Property room types: ${passed} tests passed`);
+
+// AP_TC_068: reject separators before the browser converts a partially entered number.
+for (const data of ['.', ',', '1.25', '2e3', '12']) {
+  let blocked = false;
+  s.blockFraction({ data, preventDefault: () => { blocked = true; } });
+  assert.equal(blocked, data !== '12');
+}
+
+// AP_TC_074–079: real setup logic, a dynamic template, and out-of-order upload receipts.
+assert.equal(s.canSubmit.value, false);
+s.documents.value = ['business_reg', 'hotel_license', 'id_doc', 'other'].map(docType => ({
+  docType, required: docType !== 'other', uploaded: false, fileName: '', rejectReason: '',
+}));
+const pending = new Map();
+h.upload = (id, type, file) => new Promise((resolve, reject) => {
+  assert.equal(id, 42);
+  pending.set(type, { complete: () => resolve({ fileName: file.name, fileSize: String(file.size) }), reject });
+});
+const upload = (i, name, size = 1024, type = 'application/pdf') =>
+  s.uploadDocument(s.documents.value[i], { target: { files: [{ name, size, type }] } });
+await upload(0, 'large.pdf', 10 * 1024 * 1024 + 1);
+await upload(0, 'invalid.txt', 10, 'text/plain');
+assert.equal(pending.size, 0);
+assert.equal(s.canSubmit.value, false);
+const uploads = [upload(0, 'company.pdf', 10 * 1024 * 1024), upload(1, 'license.pdf'), upload(2, 'id.png', 12, 'image/png')];
+for (const i of [1, 0, 2]) {
+  assert.equal(s.canSubmit.value, false);
+  pending.get(s.documents.value[i].docType).complete();
+  await uploads[i];
+}
+assert.equal(s.canSubmit.value, true, 'Optional document must not block submission');
+assert.deepEqual(Array.from(s.documents.value, d => d.fileName), ['company.pdf', 'license.pdf', 'id.png', '']);
+const retry = upload(0, 'new.pdf');
+assert.equal(s.canSubmit.value, false);
+pending.get('business_reg').reject(new Error('interrupted'));
+await assert.rejects(retry);
+assert.equal(s.documents.value[0].fileName, 'company.pdf');
+s.documents.value[0].rejectReason = 'Unreadable';
+assert.equal(s.canSubmit.value, false);
+const replace = upload(0, 'updated.pdf');
+pending.get('business_reg').complete();
+await replace;
+assert.equal(s.documents.value[0].fileName, 'updated.pdf');
+assert.equal(s.canSubmit.value, true);
+for (const status of [1, 2, 3]) {
+  s.kycStatus.value = status;
+  assert.equal(s.canSubmit.value, false);
+}
+s.kycStatus.value = 0;
+let submits = 0;
+h.submit = async id => { assert.equal(id, 42); submits++; };
+await Promise.all([s.submitReview(), s.submitReview()]);
+assert.equal(submits, 1);
+assert.equal(h.navigations.at(-1), '/properties');
+console.log('Integer typing and KYC upload, replacement, locking and submission passed');

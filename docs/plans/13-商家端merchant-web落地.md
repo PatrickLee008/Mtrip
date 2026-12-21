@@ -2,6 +2,19 @@
 
 2026-12-21 商户 v1.0.16 要求机场接送单程和往返独立定价，取消时长改在门店政策中按 HH:MM 提交。现有七项配置和房型退款阶梯仍需对齐。[机场接送与门店取消政策对照](<../../obsidian/mTrip_obsidian/2026-12-21-机场接送与取消政策差异及跨端影响.md>)。
 
+## 2026-12-21 商户 Web 全部物业与新增物业
+
+依据 [All Properties 的 79 条 QA 用例](https://docs.google.com/spreadsheets/d/1Zu-b3QU5euNPA-C1Wl0cVw-hd1GJzLhFn7qzUh73UA0/edit?gid=1629320030#gid=1629320030) 和 [Figma 580:7065](https://www.figma.com/design/fsK2rrl2sadcowrxspvGV8/mTrip_Merchant?node-id=580-7065&m=dev) 核对了 6 条未通过与 4 条待改进记录。
+
+| AP_TC | 处理与验收 |
+| --- | --- |
+| 033、041–043 | 用新版 043 替代旧版 032 的已认证统计。Active Listings 和卡片按 Dashboard 发布状态计算，保留悬停说明和补正入口。房型数取酒店资料页使用的已上线房型记录。补齐酒店、餐厅图标与中英文副标题。 |
+| 053、068 | 物业类型显示 Select Type，要求明确选择。当前新增接口仅支持酒店。输入时拦截小数，保留非负整数和步进校验。原有房型数量和图片预览不写入房型或图库。 |
+| 073、074、077 | 按原型调整警告条、必填标记、格式提示、替换控件、文件名和完成态。按当前物业模板判断必填项，上传期间禁止提交，并行上传各自更新对应文件。 |
+| 011 | 本机新增房型弹窗中基础价和周末价均为站点币种 MMK。已有一条房型价格以 EUR 存储并显示，未改历史数据或换算金额。 |
+
+本机 8091 原入口备份在 `/private/tmp/ap-7065-fGd19hml/before.html`。登录态核对了已发布物业、1 个房型、Manage 跳转和新增房型币种。隔离样例在 1536px 和 390px 下核对列表、搜索、KYC 空态及预填完成态，模拟提交后返回列表并显示审核中。Chrome 扩展未开放文件访问，未通过浏览器实际选取文件。组件测试覆盖超限和格式、乱序上传、失败重试、替换、锁定与防重复提交，另通过 18 项数量、11 项搜索、权限和发布统计回归。商户与后台构建、消费者 App 类型检查、615 个 PHP 文件语法与 shared 300 用例 2108 断言通过。未修改后端或消费者接口，未进行 Android、iOS 和小程序真机回归，未提交真实 KYC 或回写 QA 表。
+
 ## 2026-12-21 商户 Web 首页 Dashboard
 
 依据 [QA 的 Dashboard 页签](https://docs.google.com/spreadsheets/d/1Zu-b3QU5euNPA-C1Wl0cVw-hd1GJzLhFn7qzUh73UA0/edit?gid=891921086#gid=891921086) 和 [Figma 580:6285](https://www.figma.com/design/fsK2rrl2sadcowrxspvGV8/mTrip_Merchant?node-id=580-6285&m=dev) 核对 46 条用例。以下覆盖 23 条 Not Pass 和 1 条 Need enhancement，未回写 QA 状态。

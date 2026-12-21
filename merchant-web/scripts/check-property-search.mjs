@@ -112,3 +112,18 @@ assert.equal(page.canViewTutorials.value, true);
 h.user.profile.impersonation = true;
 assert.equal(page.canViewTutorials.value, false);
 console.log('Property tutorial shortcut: route, permissions and impersonation passed');
+
+// AP_TC_033、041–043: use the same publication states as Dashboard, even when filtered.
+const hotel = { ...rows[0], content_status: 0, content_approved_version: 0, publish_status: 0 };
+page.properties.value = [
+  { ...hotel, publish_status: 1, content_approved_version: 2, latest_content_review_status: 1 },
+  { ...hotel, kyc_status: 0 }, { ...hotel, kyc_status: 2 }, { ...hotel, kyc_status: 3 },
+  { ...hotel, kyc_status: 4, publish_status: 1 }, { ...hotel, latest_content_review_status: 1 },
+  { ...hotel, content_approved_version: 1 }, { ...rows[1], kyc_status: 1, publish_status: 0 },
+];
+assert.deepEqual(Array.from(page.properties.value, page.publicationStatus),
+  ['published', 'draft', 'review', 'review', 'unpublished', 'review', 'unpublished', 'unpublished']);
+assert.deepEqual(Array.from(page.summary.value, card => card.value), [8, 7, 1, 1]);
+assert.equal(page.summary.value[3].label, 'properties.activeListings');
+assert.match(pageSfc.template.content, /property.live_room_count/);
+console.log('Property publication states and portfolio counts passed');

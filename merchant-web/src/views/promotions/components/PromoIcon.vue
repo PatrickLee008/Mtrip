@@ -12,6 +12,11 @@
 import { computed } from 'vue';
 
 const PATHS: Record<string, string[]> = {
+  // All Properties — Lucide 0.515.0 (public/licenses/lucide.txt)
+  'house': ['M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8', 'M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+  'building-2': ['M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z', 'M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2', 'M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2', 'M10 6h4', 'M10 10h4', 'M10 14h4', 'M10 18h4'],
+  'utensils': ['M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2', 'M7 2v20', 'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7'],
+  'circle-check': ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z', 'm9 12 2 2 4-4'],
   // —— 促销形态 ——
   percent: ['M19 5 5 19', 'M4 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0z', 'M15 17.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0z'],
   'ticket-percent': [

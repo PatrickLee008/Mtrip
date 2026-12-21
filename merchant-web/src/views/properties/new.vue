@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
-import { CheckCircleFilled, CloseOutlined, FileImageOutlined, FilePdfOutlined, LeftOutlined, RightOutlined, UploadOutlined, WarningOutlined } from '@ant-design/icons-vue';
+import { ArrowLeftOutlined, ArrowRightOutlined, CheckCircleFilled, CloseOutlined, DownOutlined, FileAddOutlined, FileOutlined, FileTextOutlined, IdcardOutlined, LeftOutlined, LoadingOutlined, RightOutlined, UndoOutlined, UploadOutlined, WarningFilled } from '@ant-design/icons-vue';
 import { useI18n } from 'vue-i18n';
 import { apiPropertyKyc, apiPropertyKycSubmit, apiPropertyKycUpload, apiPropertySave, type PropertyKycDocument } from '@/api/properties';
 import { useUserStore } from '@/stores/user';
@@ -17,7 +17,7 @@ const submitting = ref(false);
 const uploading = ref<string[]>([]);
 const propertyId = ref(Number(route.query.propertyId) || 0);
 const propertyName = ref('');
-const propertyType = ref('hotel');
+const propertyType = ref('');
 const merchantId = ref(userStore.profile?.merchantId ?? 0);
 const roomTypes = ref(0);
 const location = ref('');
@@ -36,7 +36,8 @@ const merchantOptions = computed(() => {
   });
 });
 const lockedKyc = computed(() => [1, 2, 3].includes(kycStatus.value));
-const canSubmit = computed(() => !lockedKyc.value && documents.value.filter((item) => item.required).every((item) => item.uploaded));
+const canSubmit = computed(() => !lockedKyc.value && !submitting.value && !uploading.value.length
+  && documents.value.length > 0 && documents.value.every((doc) => !doc.required || documentReady(doc)));
 
 function setImage(file?: File): void {
   if (!file) return;
@@ -54,9 +55,13 @@ function onFileChange(event: Event): void {
   input.value = '';
 }
 
+function blockFraction(event: InputEvent): void {
+  if (event.data && /[.,eE+]/.test(event.data)) event.preventDefault();
+}
+
 function onRoomTypesInput(event: Event): void {
   const input = event.target as HTMLInputElement;
-  if (input.validity.rangeUnderflow) input.value = '';
+  if (input.validity.rangeUnderflow || /\D/.test(input.value)) input.value = '';
 }
 
 function onDrop(event: DragEvent): void {
@@ -85,6 +90,10 @@ async function next(): Promise<void> {
   const name = propertyName.value.trim();
   if (!name) {
     message.warning(t('properties.new.nameRequired'));
+    return;
+  }
+  if (!propertyType.value) {
+    message.warning(t('properties.new.typeRequired'));
     return;
   }
   if (userStore.accountType === 1 && merchantId.value <= 0) {
@@ -117,15 +126,18 @@ async function uploadDocument(doc: PropertyKycDocument, event: Event): Promise<v
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (!file || !propertyId.value) return;
+  if (!file || !propertyId.value || lockedKyc.value || submitting.value || uploading.value.includes(doc.docType)) return;
   if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) {
     message.warning(t('properties.new.invalidDocument'));
     return;
   }
   uploading.value = [...uploading.value, doc.docType];
   try {
-    await apiPropertyKycUpload(propertyId.value, doc.docType, file);
-    await loadKyc();
+    // 按上传回执更新当前行，避免并行上传时较早的清单覆盖新文件。
+    const result = await apiPropertyKycUpload(propertyId.value, doc.docType, file);
+    Object.assign(doc, { uploaded: true, fileName: result.fileName, fileSize: result.fileSize, status: 0, rejectReason: '' });
+    kycStatus.value = 0;
+    rejectReason.value = '';
     message.success(t('properties.new.uploaded'));
   } finally {
     uploading.value = uploading.value.filter((item) => item !== doc.docType);
@@ -144,8 +156,15 @@ async function submitReview(): Promise<void> {
   }
 }
 
+function documentReady(doc: PropertyKycDocument): boolean {
+  return doc.uploaded && !doc.rejectReason;
+}
+
 function documentIcon(doc: PropertyKycDocument) {
-  return doc.fileName.toLowerCase().endsWith('.pdf') ? FilePdfOutlined : FileImageOutlined;
+  if (documentReady(doc)) return FileTextOutlined;
+  if (doc.docType === 'id_doc') return IdcardOutlined;
+  if (doc.docType === 'hotel_license') return FileAddOutlined;
+  return FileOutlined;
 }
 
 onMounted(async () => {
@@ -193,13 +212,17 @@ onBeforeUnmount(removeImage);
           </label>
           <label class="field">
             <span>{{ t('properties.new.type') }}</span>
-            <select v-model="propertyType">
-              <option value="hotel">{{ t('sidebar.hotel') }}</option>
-            </select>
+            <span class="type-select">
+              <select v-model="propertyType" :class="{ placeholder: !propertyType }" required>
+                <option disabled value="">{{ t('properties.new.typePlaceholder') }}</option>
+                <option value="hotel">{{ t('sidebar.hotel') }}</option>
+              </select>
+              <DownOutlined aria-hidden="true" />
+            </span>
           </label>
           <label class="field">
             <span>{{ t('properties.new.roomTypes') }}</span>
-            <input v-model.number="roomTypes" type="number" min="0" step="1" @input.capture="onRoomTypesInput" />
+            <input v-model.number="roomTypes" type="number" min="0" step="1" inputmode="numeric" @beforeinput="blockFraction" @input.capture="onRoomTypesInput" />
           </label>
           <label class="field">
             <span>{{ t('properties.new.location') }}</span>
@@ -228,20 +251,30 @@ onBeforeUnmount(removeImage);
           <div><h1>{{ t('properties.new.documents') }}</h1><p>{{ t('properties.new.documentsSubtitle') }}</p></div>
           <span v-if="kycStatus > 0" class="kyc-state">{{ t(`properties.kycStatus.${kycStatus}`) }}</span>
         </div>
-        <div class="review-warning"><WarningOutlined /><span>{{ t('properties.new.reviewWarning') }}</span></div>
+        <div class="review-warning"><WarningFilled /><span>{{ t('properties.new.reviewWarning') }}</span></div>
         <div v-if="rejectReason" class="reject-warning"><strong>{{ t('properties.new.reviewReason') }}</strong>{{ rejectReason }}</div>
         <div class="document-list">
-          <article v-for="doc in documents" :key="doc.docType" class="document-row">
-            <span class="document-icon"><component :is="documentIcon(doc)" /></span>
+          <article v-for="doc in documents" :key="doc.docType" :class="['document-row', { ready: documentReady(doc) }]">
+            <span class="document-icon" aria-hidden="true">
+              <component :is="documentIcon(doc)" />
+              <CheckCircleFilled v-if="documentReady(doc)" class="uploaded-mark" />
+            </span>
             <div class="document-copy">
-              <strong>{{ doc.name }} <em v-if="doc.required">*</em></strong>
-              <small>{{ doc.uploaded ? doc.fileName : t('properties.new.documentFormats') }}</small>
+              <strong>{{ doc.name }}</strong>
+              <small v-if="doc.uploaded" :title="doc.fileName">{{ doc.fileName }}</small>
+              <em v-else-if="doc.required">{{ t('properties.new.requiredBadge') }}</em>
               <span v-if="doc.rejectReason" class="doc-reason">{{ doc.rejectReason }}</span>
             </div>
-            <span v-if="doc.uploaded" class="uploaded-mark"><CheckCircleFilled /> {{ t('properties.new.uploaded') }}</span>
-            <label v-if="!lockedKyc" v-perm="'mch:properties:kyc-upload'" :class="['document-upload', { disabled: uploading.includes(doc.docType) }]">
-              <UploadOutlined /> {{ uploading.includes(doc.docType) ? t('common.loading') : t(doc.uploaded ? 'properties.new.replace' : 'properties.new.chooseFile') }}
-              <input type="file" accept="application/pdf,image/jpeg,image/png" :disabled="uploading.includes(doc.docType)" @change="uploadDocument(doc, $event)" />
+            <span class="document-formats" :title="t('properties.new.documentFormats')">PDF/JPG/PNG</span>
+            <label v-if="!lockedKyc" v-perm="'mch:properties:kyc-upload'" class="document-upload"
+              :aria-busy="uploading.includes(doc.docType)"
+              :title="t(doc.uploaded ? 'properties.new.replace' : 'properties.new.chooseFile')">
+              <LoadingOutlined v-if="uploading.includes(doc.docType)" />
+              <UndoOutlined v-else-if="doc.uploaded" />
+              <UploadOutlined v-else />
+              <input type="file" accept="application/pdf,image/jpeg,image/png"
+                :aria-label="t(doc.uploaded ? 'properties.new.replace' : 'properties.new.chooseFile') + ' ' + doc.name"
+                :disabled="submitting || uploading.includes(doc.docType)" @change="uploadDocument(doc, $event)" />
             </label>
           </article>
         </div>
@@ -252,9 +285,9 @@ onBeforeUnmount(removeImage);
       <span>{{ t(step === 1 ? 'properties.new.step' : 'properties.new.stepTwo') }}</span>
       <div class="footer-actions">
         <button v-if="step === 1" class="cancel-button" type="button" @click="router.push('/properties')">{{ t('common.cancel') }}</button>
-        <button v-else class="cancel-button" type="button" @click="step = 1"><LeftOutlined /> {{ t('properties.new.previous') }}</button>
-        <button v-if="step === 1" v-perm="'mch:properties:add'" class="next-button" type="button" :disabled="saving" @click="next">{{ t('properties.new.next') }} <RightOutlined /></button>
-        <button v-else-if="!lockedKyc" v-perm="'mch:properties:kyc-submit'" class="next-button" type="button" :disabled="!canSubmit || submitting" @click="submitReview">{{ t('properties.new.submitReview') }}</button>
+        <button v-else class="cancel-button" type="button" :disabled="submitting || uploading.length > 0" @click="step = 1"><ArrowLeftOutlined /> {{ t('properties.new.previous') }}</button>
+        <button v-if="step === 1" v-perm="'mch:properties:add'" class="next-button" type="button" :disabled="saving" @click="next">{{ t('properties.new.next') }} <ArrowRightOutlined /></button>
+        <button v-else-if="!lockedKyc" v-perm="'mch:properties:kyc-submit'" class="next-button" type="button" :disabled="!canSubmit" @click="submitReview">{{ t('properties.new.submitReview') }} <ArrowRightOutlined /></button>
         <button v-else class="next-button" type="button" @click="router.push('/properties')">{{ t('properties.new.backToProperties') }}</button>
       </div>
     </footer>
@@ -263,11 +296,11 @@ onBeforeUnmount(removeImage);
 
 <style scoped lang="less">
 .new-property-page { min-height: calc(100vh - 56px); padding: 24px 28px 92px; background: #f7f8fa; color: #0f172a; }
-.breadcrumb { display: flex; align-items: center; gap: 12px; height: 44px; margin-bottom: 12px; font-size: 12px; }
+.breadcrumb { display: flex; align-items: center; gap: 12px; height: 44px; margin-bottom: 20px; font-size: 12px; }
 .breadcrumb button { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px; border: 0; background: none; color: #64748b; font: inherit; cursor: pointer; }
 .breadcrumb-separator { color: #cbd5e1; font-size: 11px; }
 .step-card, .information-card, .kyc-card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
-.step-card { display: flex; align-items: center; height: 87px; padding: 16px 24px; margin-bottom: 14px; }
+.step-card { display: flex; align-items: center; height: 87px; padding: 16px 24px; margin-bottom: 20px; }
 .step { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 80px; color: #94a3b8; font-size: 10px; font-weight: 500; }
 .step-number { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f1f5f9; font-size: 12px; font-weight: 700; }
 .step.active { color: #1447e6; }
@@ -283,6 +316,10 @@ onBeforeUnmount(removeImage);
 .field input, .field select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 8px; outline: none; background: #fff; color: #0f172a; font: inherit; font-size: 14px; font-weight: 400; }
 .field input::placeholder, .field select.placeholder { color: #94a3b8; }
 .field input:focus, .field select:focus { border-color: #4169ed; box-shadow: 0 0 0 3px rgba(65, 105, 237, .12); }
+.type-select { position: relative; }
+.type-select select { appearance: none; padding-right: 36px; }
+.type-select option { color: #0f172a; }
+.type-select .anticon { position: absolute; right: 14px; top: 16px; pointer-events: none; color: #64748b; }
 .image-field { grid-column: 1 / -1; gap: 12px; }
 .upload-zone { position: relative; display: grid; place-items: center; height: 180px; overflow: hidden; border: 1px dashed #e2e8f0; border-radius: 8px; }
 .upload-zone > img { width: 100%; height: 100%; object-fit: contain; }
@@ -292,31 +329,47 @@ onBeforeUnmount(removeImage);
 .upload-button small { color: #94a3b8; font-size: 12px; }
 .remove-image { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; cursor: pointer; }
 .visually-hidden, .document-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.kyc-card { min-height: 430px; padding: 24px; }
+.kyc-card { padding: 24px 24px 10px; }
 .kyc-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.kyc-heading p { margin: 4px 0 0; color: #64748b; font-size: 12px; }
+.kyc-heading p { margin: 8px 0 0; color: #7b7d89; font-size: 16px; line-height: 24px; }
 .kyc-state { padding: 5px 10px; border-radius: 999px; background: #fff7e6; color: #c26a00; font-size: 12px; font-weight: 600; }
-.review-warning, .reject-warning { display: flex; gap: 10px; margin-top: 20px; padding: 13px 16px; border: 1px solid #facc15; border-radius: 8px; background: #fffbeb; color: #854d0e; font-size: 12px; line-height: 18px; }
-.reject-warning { flex-direction: column; gap: 3px; border-color: #fda4af; background: #fff1f3; color: #9f1239; }
-.document-list { margin-top: 20px; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
-.document-row { display: flex; align-items: center; gap: 14px; min-height: 82px; padding: 14px 16px; border-bottom: 1px solid #e2e8f0; }
-.document-row:last-child { border-bottom: 0; }
-.document-icon { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 8px; background: #eef3ff; color: #4169ed; font-size: 19px; }
-.document-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.document-copy strong { color: #1e293b; font-size: 13px; }
-.document-copy em { color: #e11d48; font-style: normal; }
-.document-copy small { overflow: hidden; color: #94a3b8; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.doc-reason { margin-top: 3px; color: #be123c; font-size: 11px; }
-.uploaded-mark { flex-shrink: 0; color: #16a34a; font-size: 12px; }
-.document-upload { position: relative; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 34px; padding: 0 12px; border: 1px solid #d8e1f3; border-radius: 6px; color: #4169ed; font-size: 12px; font-weight: 600; cursor: pointer; }
-.document-upload.disabled { opacity: .55; pointer-events: none; }
+.review-warning, .reject-warning { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 10px 16px; border: 1px solid #d97706; border-radius: 12px; background: #fef3c7; color: #d97706; font-size: 14px; line-height: 21px; font-weight: 500; }
+.review-warning .anticon { font-size: 18px; }
+.reject-warning { flex-direction: column; align-items: flex-start; gap: 3px; border-color: #fda4af; background: #fff1f3; color: #9f1239; }
+.document-list { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); margin-top: 36px; }
+.document-row { display: flex; align-items: center; gap: 16px; min-height: 82px; padding: 16px; border: 1px dashed #cbd5e1; border-radius: 12px; background: #fafbfc; }
+.document-icon { position: relative; display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; background: #f1f5f9; color: #94a3b8; font-size: 20px; }
+.document-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.document-copy strong { font-size: 14px; line-height: 21px; }
+.document-copy em { padding: 2px 8px; border-radius: 4px; color: #dc2626; background: #fee2e2; font-size: 10px; line-height: 15px; font-weight: 700; font-style: normal; }
+.document-copy small { max-width: 100%; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.document-formats { color: #7b7d89; font-size: 12px; }
+.doc-reason { color: #be123c; font-size: 12px; }
+.document-upload { position: relative; display: grid; place-items: center; flex: 0 0 36px; height: 44px; border-radius: 4px; color: #94a3b8; font-size: 18px; cursor: pointer; }
+.document-upload[aria-busy="true"] { cursor: wait; }
+.document-upload:focus-within, .document-upload:hover { outline: 2px solid #4169ed; color: #4169ed; }
+.document-row.ready { background: #ecfdf3; border: 1px solid #22c55e; }
+.ready .document-icon { background: #d1f5df; border-radius: 6px; color: #22c55e; }
+.uploaded-mark { position: absolute; top: -3px; right: -3px; background: #fff; border: 1px solid #fff; border-radius: 50%; font-size: 12px; }
+.ready .document-upload { background: #fff; border: 1px solid #e2e8f0; color: #687084; }
 .page-footer { position: fixed; right: 0; bottom: 0; left: 228px; z-index: 5; display: flex; align-items: center; justify-content: space-between; min-height: 62px; padding: 12px 28px; border-top: 1px solid #e2e8f0; background: #fff; }
 .page-footer > span { color: #94a3b8; font-size: 12px; }
 .footer-actions { display: flex; align-items: center; gap: 32px; }
 .footer-actions button { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.footer-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.footer-actions button:disabled { cursor: not-allowed; }
+.next-button:disabled { background: #94a3b8; border-color: #94a3b8; }
 .cancel-button { border: 1px solid #94a3b8; background: #fff; color: #64748b; }
 .next-button { border: 1px solid #2563eb; background: #2563eb; color: #fff; }
-@media (max-width: 900px) { .new-property-page { padding: 16px 16px 88px; } .field-grid { grid-template-columns: 1fr; gap: 16px; } .page-footer { left: 0; padding: 10px 16px; } .footer-actions { gap: 8px; } }
-@media (max-width: 640px) { .document-row { align-items: flex-start; flex-wrap: wrap; } .document-copy { flex-basis: calc(100% - 58px); } .uploaded-mark { margin-left: 54px; } .document-upload { margin-left: auto; } }
+@media (max-width: 900px) { .new-property-page { padding: 16px 16px 88px; } .field-grid { grid-template-columns: 1fr; gap: 16px; } .page-footer { padding: 10px 16px; } .footer-actions { gap: 8px; } }
+@media (max-width: 760px) {
+  .kyc-card { padding: 16px; }
+  .document-list { margin-top: 20px; }
+  .document-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 36px; gap: 4px 10px; padding: 12px; }
+  .document-copy { gap: 4px; }
+  .document-formats { grid-column: 2; }
+  .document-upload { grid-column: 3; grid-row: 1 / 3; }
+  .footer-actions button { padding: 0 10px; font-size: 13px; }
+}
+@media (max-width: 600px) { .page-footer { left: 0; } }
+@media (max-width: 430px) { .page-footer > span { display: none; } .footer-actions { margin-left: auto; } }
 </style>

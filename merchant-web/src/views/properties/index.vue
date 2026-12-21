@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { BankOutlined, CheckCircleOutlined, CoffeeOutlined, EnvironmentOutlined, HomeOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { CoffeeOutlined, EnvironmentOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { apiPropertyList, type PropertyRow } from '@/api/properties';
 import { useUserStore } from '@/stores/user';
 import PromoIcon from '@/views/promotions/components/PromoIcon.vue';
@@ -26,10 +26,10 @@ const restaurants = computed(() => properties.value.filter((item) => item.busine
 const canAdd = computed(() => userStore.hasPerm('mch:properties:add'));
 const canViewTutorials = computed(() => !userStore.profile?.impersonation && userStore.hasPerm('mch:support:guides'));
 const summary = computed(() => [
-  { label: t('properties.total'), value: properties.value.length, sub: t('properties.acrossPortfolio'), icon: HomeOutlined, tone: 'blue' },
-  { label: t('sidebar.hotels'), value: hotels.value.length, sub: t('properties.hotelSubtitle'), icon: BankOutlined, tone: 'blue' },
-  { label: t('sidebar.restaurants'), value: restaurants.value.length, sub: t('properties.restaurantSubtitle'), icon: CoffeeOutlined, tone: 'orange' },
-  { label: t('properties.verifiedBusinesses'), value: properties.value.filter((item) => item.kyc_status === 1).length, sub: t('properties.verifiedSubtitle'), icon: CheckCircleOutlined, tone: 'green' },
+  { label: t('properties.total'), value: properties.value.length, sub: t('properties.acrossPortfolio'), icon: 'house', tone: 'blue' },
+  { label: t('sidebar.hotels'), value: hotels.value.length, sub: t('properties.hotelSubtitle'), icon: 'building-2', tone: 'blue' },
+  { label: t('sidebar.restaurants'), value: restaurants.value.length, sub: t('properties.restaurantSubtitle'), icon: 'utensils', tone: 'orange' },
+  { label: t('properties.activeListings'), value: properties.value.filter((item) => publicationStatus(item) === 'published').length, sub: t('properties.activeSubtitle'), icon: 'circle-check', tone: 'green' },
 ]);
 const groups = computed(() => [
   { key: 'hotel', title: t('sidebar.hotels'), items: filteredProperties.value.filter((item) => item.business_type === 'hotel') },
@@ -42,16 +42,19 @@ function imageFor(property: PropertyRow, index: number): string {
   return property.images[0] || (property.business_type === 'hotel' ? images[index % images.length] : '');
 }
 
-function isPublic(property: PropertyRow): boolean {
-  if (property.business_type !== 'hotel') return property.kyc_status === 1;
-  return property.kyc_status === 1 && property.content_status === 2 && property.content_approved_version > 0
-    && property.publish_status === 1 && property.status === 1 && property.operating_status === 1
-    && property.display_enabled === 1 && property.live_room_count > 0;
+// 与 StatsController::publicationStatus 一致，已发布的旧版本在修订审核期间仍有效。
+function publicationStatus(property: PropertyRow) {
+  if ([2, 3].includes(property.kyc_status)) return 'review';
+  if (property.kyc_status === 0) return 'draft';
+  if (property.kyc_status !== 1) return 'unpublished';
+  if (property.publish_status === 1) return 'published';
+  if (property.content_approved_version > 0 || property.business_type !== 'hotel') return 'unpublished';
+  if ((property.latest_content_review_status ?? property.content_status) === 1) return 'review';
+  return property.content_status === 3 ? 'unpublished' : 'draft';
 }
 
-function publicationLabel(property: PropertyRow): string {
-  if (property.business_type !== 'hotel') return t(`properties.kycStatus.${property.kyc_status}`);
-  if (property.kyc_status !== 1) return t(`properties.kycStatus.${property.kyc_status}`);
+function publicationDetail(property: PropertyRow): string {
+  if (property.business_type !== 'hotel' || property.kyc_status !== 1) return t(`properties.kycStatus.${property.kyc_status}`);
   if (property.content_approved_version <= 0) {
     if (property.latest_content_review_status === 1) return t('properties.publication.profileReviewPending');
     if (property.latest_content_review_status === 3) return t('properties.publication.profileRejected');
@@ -124,7 +127,7 @@ onMounted(load);
       <div v-for="card in summary" :key="card.label" class="summary-card">
         <div class="summary-top">
           <span>{{ card.label }}</span>
-          <span :class="['summary-icon', card.tone]"><component :is="card.icon" /></span>
+          <span :class="['summary-icon', card.tone]"><PromoIcon :name="card.icon" :size="14" /></span>
         </div>
         <strong>{{ card.value }}</strong>
         <small>{{ card.sub }}</small>
@@ -145,12 +148,19 @@ onMounted(load);
             <div class="property-details">
               <div class="property-title">
                 <h3 :title="property.store_name">{{ property.store_name }}</h3>
-                <span :class="['status-tag', { pending: !isPublic(property) }]">{{ publicationLabel(property) }}</span>
+                <span :class="['status-tag', publicationStatus(property)]" :title="publicationDetail(property)">
+                  {{ t(`dashboard.propertyStatus.${publicationStatus(property)}`) }}
+                </span>
               </div>
-              <p class="property-location"><EnvironmentOutlined /> {{ property.address || property.merchant_name }}</p>
+              <p class="property-location">
+                <EnvironmentOutlined />
+                <span class="address" :title="property.address || property.merchant_name">{{ property.address || property.merchant_name }}</span>
+                <span v-if="property.business_type === 'hotel'">· {{ t('properties.roomTypeCount', property.live_room_count) }}</span>
+              </p>
               <div class="property-actions">
                 <button class="manage-button" type="button" @click="openProperty(property, property.business_type === 'hotel' ? `/properties/${property.id}/profile` : '/store')">{{ propertyActionLabel(property) }}</button>
-                <button v-if="property.kyc_status === 1" class="dashboard-button" type="button" @click="openProperty(property, '/dashboard')">{{ t('dashboard.title') }}</button>
+                <button v-if="property.business_type === 'hotel' && property.kyc_status === 0" class="continue-button" type="button" @click="openProperty(property, '/properties/new')">{{ t('properties.continueEdit') }}</button>
+                <button v-else class="dashboard-button" type="button" :disabled="property.kyc_status !== 1" @click="openProperty(property, '/dashboard')">{{ t('dashboard.title') }}</button>
               </div>
             </div>
           </article>
@@ -161,7 +171,7 @@ onMounted(load);
         </div>
       </section>
     </template>
-    <div v-else class="empty-state" role="status">{{ t(searchKeyword ? 'properties.noSearchResults' : 'sidebar.noBusinesses') }}</div>
+    <div v-else class="empty-state" role="status">{{ t(searchKeyword ? 'properties.noSearchResults' : canAdd ? 'properties.empty' : 'sidebar.noBusinesses') }}</div>
   </main>
 </template>
 
@@ -169,7 +179,7 @@ onMounted(load);
 .properties-page { min-height: calc(100vh - 56px); padding: 24px 28px 56px; background: #f7f8fa; color: #1b1d30; }
 .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .page-heading h1 { margin: 0; font-size: 20px; line-height: 30px; font-weight: 700; }
-.page-heading p { margin: 0; color: #7b7d89; font-size: 12px; line-height: 22px; }
+.page-heading p { margin: 0; color: #7b7d89; font-size: 14px; line-height: 22px; }
 .page-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
 .tutorial-link,
 .add-button { min-height: 44px; }
@@ -197,13 +207,13 @@ onMounted(load);
 .summary-icon.blue { color: #4169ed; background: #ebf0ff; }
 .summary-icon.orange { color: #e17100; background: #fff2e7; }
 .summary-icon.green { color: #00a63e; background: #eaf8ef; }
-.summary-card strong { margin-top: 14px; font-size: 24px; line-height: 32px; }
+.summary-card strong { margin-top: 18px; font-size: 24px; line-height: 32px; }
 .summary-card small { color: #7b7d89; font-size: 12px; }
 .property-section { margin-top: 36px; }
 .section-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .section-heading h2 { flex-shrink: 0; margin: 0; font-size: 14px; line-height: 21px; font-weight: 700; text-transform: uppercase; }
 .section-heading span { width: 100%; border-top: 1px solid #e2e8f0; }
-.property-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.property-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
 .property-card { min-width: 0; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
 .property-image { position: relative; height: 140px; background: #ebf0ff; }
 .property-image img { width: 100%; height: 100%; object-fit: cover; }
@@ -213,19 +223,30 @@ onMounted(load);
 .property-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .property-title h3 { min-width: 0; margin: 0; overflow: hidden; font-size: 16px; line-height: 24px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .status-tag { flex-shrink: 0; padding: 2px 8px; border-radius: 30px; background: #eaf8ef; color: #00a63e; font-size: 12px; font-weight: 600; }
-.status-tag.pending { background: #fff7e6; color: #c26a00; }
-.property-location { margin: 4px 0 16px; overflow: hidden; color: #7b7d89; font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.status-tag.review { background: #ffedd5; color: #c2410c; }
+.status-tag.draft { background: #f1f2f4; color: #686974; }
+.status-tag.unpublished { background: #fef3c7; color: #b45309; }
+.property-location { display: flex; align-items: center; gap: 4px; margin: 4px 0 16px; overflow: hidden; color: #7b7d89; font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.property-location .address { overflow: hidden; text-overflow: ellipsis; }
 .property-location :deep(svg) { width: 10px; height: 10px; }
 .property-actions { display: flex; gap: 8px; }
 .property-actions button { flex: 1; min-height: 34px; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.manage-button { border: 1px solid #e2e8f0; background: #ebf0ff; color: #1b1d30; }
+.manage-button { border: 1px solid #e2e8f0; background: #fff; color: #1b1d30; }
 .manage-button:hover { background: #dce5ff; }
 .dashboard-button { border: 1px solid #4169ed; background: #4169ed; color: #fff; }
+.dashboard-button:disabled { background: #dbe2fd; border-color: #dbe2fd; cursor: not-allowed; }
+.continue-button { border: 0; background: #8c8d97; color: #fff; }
 .add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 265px; border: 1px dashed #d8e1f3; border-radius: 12px; background: #fff; color: #687084; font: inherit; font-size: 13px; cursor: pointer; }
-.add-card span { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #ebf0ff; color: #687084; font-size: 20px; }
+.add-card span { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e2e8f0; background: #fff; color: #687084; font-size: 20px; }
 .add-card:hover { border-color: #4169ed; color: #4169ed; }
 .empty-state { margin-top: 28px; padding: 64px 24px; border: 1px dashed #d8e1f3; border-radius: 12px; background: #fff; color: #7b7d89; text-align: center; }
 @media (max-width: 1200px) { .property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .properties-page { padding: 16px; } .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .page-heading { flex-direction: column; } .summary-grid, .property-grid { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .page-heading { flex-direction: column; } }
+@media (max-width: 820px) { .property-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .summary-grid, .page-actions { gap: 8px; }
+  .summary-card { padding: 12px; }
+  .tutorial-link, .add-button { padding: 0 10px; font-size: 12px; }
+}
 </style>

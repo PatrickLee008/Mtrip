@@ -28,10 +28,11 @@ const router = useRouter();
 const switcherOpen = ref(false);
 const mobileMenuOpen = ref(false);
 const isPropertyProfile = computed(() => /^\/properties\/\d+\/profile$/.test(route.path));
+const isPortfolio = computed(() => route.path === '/properties' || route.path === '/properties/new');
 const isDashboard = computed(() => route.path === '/dashboard');
 const isMessaging = computed(() => route.path === '/guest-messaging');
 const isNotifications = computed(() => route.path === '/notifications');
-const usesMobileNavigation = computed(() => isDashboard.value || isPropertyProfile.value || isMessaging.value || isNotifications.value || route.path.startsWith('/support') || route.path === '/settings' || route.path.startsWith('/promotions'));
+const usesMobileNavigation = computed(() => isPortfolio.value || isDashboard.value || isPropertyProfile.value || isMessaging.value || isNotifications.value || route.path.startsWith('/support') || route.path === '/settings' || route.path.startsWith('/promotions'));
 const currentProperty = computed(() => userStore.selectedProperty);
 const propertyGroups = computed(() => {
   const groups = new Map<string, MerchantProperty[]>();
@@ -100,7 +101,7 @@ function onLogout(): void {
 </script>
 
 <template>
-  <div :class="['layout-container', { 'dashboard-layout': isDashboard, 'property-profile-layout': isPropertyProfile, 'messaging-layout': isMessaging, 'notifications-layout': isNotifications, 'support-layout': route.path.startsWith('/support'), 'settings-layout': route.path === '/settings', 'promotions-layout': route.path.startsWith('/promotions'), 'mobile-menu-open': mobileMenuOpen }]" @keydown.esc="mobileMenuOpen = false">
+  <div :class="['layout-container', { 'dashboard-layout': isDashboard, 'portfolio-layout': isPortfolio, 'property-profile-layout': isPropertyProfile, 'messaging-layout': isMessaging, 'notifications-layout': isNotifications, 'support-layout': route.path.startsWith('/support'), 'settings-layout': route.path === '/settings', 'promotions-layout': route.path.startsWith('/promotions'), 'mobile-menu-open': mobileMenuOpen }]" @keydown.esc="mobileMenuOpen = false">
     <button v-if="usesMobileNavigation && mobileMenuOpen" class="mobile-menu-backdrop" :aria-label="t('properties.profile.closeNavigation')" @click="mobileMenuOpen = false" />
     <!-- 侧边栏:贯穿整个页面高度(原型 228px 白底) -->
     <aside class="layout-sidebar">
@@ -479,6 +480,19 @@ function onLogout(): void {
 }
 
 .mobile-menu-toggle, .mobile-menu-backdrop, .mobile-menu-close { display: none; }
+@media (max-width: 1080px) {
+  .portfolio-layout {
+    :deep(.lang-name), :deep(.user-name), :deep(.guide-label), :deep(.crumb-root), :deep(.crumb-arrow) { display: none; }
+    :deep(.app-header) { gap: 8px; padding: 0 10px; }
+    :deep(.header-search) { min-width: 0; flex-shrink: 1; }
+  }
+}
+@media (max-width: 760px) {
+  .portfolio-layout {
+    :deep(.app-header .breadcrumb), :deep(.header-space), :deep(.user-chevron), :deep(.lang-chevron) { display: none; }
+    :deep(.header-search) { flex: 1; }
+  }
+}
 @media (max-width: 1000px) {
   .dashboard-layout {
     :deep(.header-search), :deep(.lang-name), :deep(.user-name), :deep(.guide-label) { display: none; }
@@ -489,7 +503,7 @@ function onLogout(): void {
   .messaging-layout, .notifications-layout, .support-layout, .settings-layout, .promotions-layout {
     :deep(.lang-name), :deep(.user-name), :deep(.guide-label) { display: none; }
   }
-  .property-profile-layout, .messaging-layout, .notifications-layout, .support-layout, .settings-layout, .promotions-layout, .dashboard-layout {
+  .portfolio-layout, .property-profile-layout, .messaging-layout, .notifications-layout, .support-layout, .settings-layout, .promotions-layout, .dashboard-layout {
     .layout-sidebar { display: none; }
     &.mobile-menu-open .layout-sidebar { display: flex; position: fixed; inset: 0 auto 0 0; z-index: 1001; width: 228px; }
     .mobile-menu-backdrop { display: block; position: fixed; inset: 0; z-index: 1000; border: 0; background: rgb(15 23 42 / 35%); }
@@ -497,7 +511,7 @@ function onLogout(): void {
     .mobile-menu-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; margin-left: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--mtrip-text-main); cursor: pointer; }
     .mobile-menu-close { display: block; position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: var(--mtrip-bg-soft); cursor: pointer; }
     :deep(.app-header) { flex: 1; min-width: 0; padding: 0 10px; gap: 8px; }
-    :deep(.header-search), :deep(.crumb-root), :deep(.crumb-arrow) { display: none; }
+    &:not(.portfolio-layout) :deep(.header-search), :deep(.crumb-root), :deep(.crumb-arrow) { display: none; }
   }
 }
 </style>
