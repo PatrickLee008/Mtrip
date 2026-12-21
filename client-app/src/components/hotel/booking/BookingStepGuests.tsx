@@ -6,7 +6,7 @@
  *
  * 设计稿的「Save Info」出现了两次(卡内勾选框 + 卡外整宽主色按钮),这里照原样都留着:
  * 勾选框是「记住这份资料」的开关,按钮是显式保存动作(静态页阶段走 comingSoon)。
- * 「Select」跳已有的常用旅客页 `Travelers`;折叠卡展开后是「新增旅客」入口(路由 `AddGuest`)。
+ * 「Select」打开主要入住人选择面板;折叠卡展开后是「新增旅客」入口(路由 `AddGuest`)。
  */
 
 import React from 'react';
