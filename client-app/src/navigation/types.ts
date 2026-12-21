@@ -44,12 +44,12 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   SiteSelect: undefined;
   /** 酒店搜索页(Figma 91:200),首页快捷入口 hotels 的落地页 */
-  Hotels: { longStay?: boolean } | undefined;
+  Hotels: undefined;
   /**
    * 关怀模式酒店搜索页(Figma section `Hotel Search Lite` `2312:6435`),
    * liteMode 下首页 Hotels 卡的落地页;完整模式仍走 `Hotels`
    */
-  HotelsLite: { longStay?: boolean } | undefined;
+  HotelsLite: undefined;
   /**
    * 关怀模式酒店详情族(Figma section `Hotel Details Lite` `2352:5591`)。
    * 五页共用同一个商品 id;`checkIn/checkOut` 一路透传到订房向导,免得选完房日期跳回默认值。
@@ -72,7 +72,6 @@ export type RootStackParamList = {
   PropertyPreviewLite: { id: number };
   /** 关怀模式酒店搜索结果页(同上 section 的 Search Results `2312:6745`) */
   HotelResultsLite: {
-    longStay?: boolean;
     /** 与完整模式 `HotelResults` 同一套列表参数:两位用于按国家/城市圈定物业 */
     countryCode?: string;
     cityKey?: string;
@@ -88,7 +87,6 @@ export type RootStackParamList = {
   };
   /** 酒店搜索结果页(Figma 1695:6325),酒店搜索页 Search 的落地页 */
   HotelResults: {
-    longStay?: boolean;
     rooms?: number;
     adults?: number;
     children?: number;
@@ -134,7 +132,7 @@ export type RootStackParamList = {
   HotelBooking:
     | {
         roomKey?: string;
-        /** 搜索页选好的入离日期(`YYYY-MM-DD`),缺省时向导用今天起 2 晚(与搜索页默认口径一致) */
+        /** 搜索页选好的入离日期(`YYYY-MM-DD`),缺省时向导用今天起 2 晚 */
         checkIn?: string;
         checkOut?: string;
         /** 真实物业 id;带上即「真实模式」 */

@@ -27,19 +27,53 @@ final class LongStayOffer
         return $conflictId === null ? null : (int) $conflictId;
     }
 
-    public static function activeTiers(int $siteId, array $propertyIds): array
+    /** Null selects all active tiers on the given site for the search promotion. */
+    public static function activeTiers(int $siteId, ?array $propertyIds): array
     {
         if ($propertyIds === []) return [];
         $now = gmdate('Y-m-d H:i:s');
-        return Db::table('marketing_longstay_tier')->where('site_id', $siteId)
+        $query = Db::table('marketing_longstay_tier')->where('site_id', $siteId)
             ->where('status', 1)->whereNull('deleted_at')
-            ->whereIn('property_id', $propertyIds)
             ->where('min_nights', '>=', 1)
             ->where('discount_rate', '>', 0)->where('discount_rate', '<', 100)
             ->where(static fn ($query) => $query->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
-            ->where(static fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
-            ->orderByDesc('priority')->orderByDesc('min_nights')->orderBy('id')->get()
+            ->where(static fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now));
+        if ($propertyIds !== null) $query->whereIn('property_id', $propertyIds);
+        return $query->orderByDesc('priority')->orderByDesc('min_nights')->orderBy('id')->get()
             ->map(static fn ($row) => (array) $row)->all();
+    }
+
+    /**
+     * Homepage advertising only. The seven-night label does not override hotel pricing.
+     * @param array<int, int[]> $publishedRooms Eligible property ID => published room IDs.
+     */
+    public static function promotion(array $tiers, array $publishedRooms, int $nights): array
+    {
+        $peaks = $matching = [];
+        foreach ($tiers as $tier) {
+            $rooms = $publishedRooms[(int) $tier['property_id']] ?? [];
+            if (! $rooms) continue;
+            $restricted = self::roomTypes($tier);
+            if ($restricted && ! array_intersect($rooms, $restricted)) continue;
+
+            $min = max(7, (int) $tier['min_nights']);
+            $max = (int) ($tier['max_nights'] ?? self::ORDINARY_NIGHTS);
+            $rate = (float) $tier['discount_rate'];
+            if ($max < $min || $rate <= 0 || $rate >= 100) continue;
+            $peaks[$min] = max($peaks[$min] ?? 0, $rate);
+            if ($min <= $nights && $nights <= $max) {
+                $matching[$min] = max($matching[$min] ?? 0, $rate);
+            }
+        }
+
+        // The highest rate at a threshold may expire before another hotel's rate.
+        ksort($peaks);
+        $active = $matching ? max(array_keys($matching)) : null;
+        $rows = [];
+        foreach ($peaks as $min => $rate) {
+            $rows[] = ['minNights' => $min, 'rate' => $matching[$min] ?? $rate, 'active' => $active === $min];
+        }
+        return $rows;
     }
 
     public static function tier(array $tiers, int $propertyId, int $nights, ?int $roomTypeId = null): ?array

@@ -7,8 +7,7 @@
  * 四张是**同一页的四个状态**,所以落成一个组件 + 一个 `focused` 状态,不拆四个页面。
  *
  * 与完整模式 `HotelsScreen`(91:200)的关系:同一条搜索链路,但关怀版把每个元素放大一档
- * (标题 24→32、搜索框文字 16→24、CTA 16→24),并且**只留搜索卡** ——
- * 完整版卡下面的阶梯折扣卡 / 促销卡 / 广告位在关怀稿里全部没有,不要补。
+ * (标题 24→32、搜索框文字 16→24、CTA 16→24)。M2.1 复用长住档位，保留关怀版字号。
  *
  * 设计稿实测:
  *   页面   底色 --background;顶部大图 402x268 贴在状态栏下方,Main 自 y=174 起(与大图重叠)
@@ -31,12 +30,13 @@ import React, { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/common/LocalizedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import HomeIcon from '@/components/home/HomeIcon';
 import HotelGuideOverlay from '@/components/hotel/guide/HotelGuideOverlay';
+import LongStayDeals, { LongStayLabel } from '@/components/hotel/LongStayDeals';
 import DatePickerSheet, {
   DateRangeValue,
   defaultDateRange,
@@ -63,7 +63,6 @@ const RECENT_MAX = 3;
 export default function HotelsLiteScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const longStay = useRoute<RouteProp<RootStackParamList, 'HotelsLite'>>().params?.longStay;
   const showToast = useCommonStore((s) => s.showToast);
 
   const [keyword, setKeyword] = useState('');
@@ -91,7 +90,6 @@ export default function HotelsLiteScreen() {
     if (!key) return t('hotels.lite.pickDate');
     const [y, m, d] = key.split('-').map(Number);
     return formatCalendarDate(new Date(y, m - 1, d), i18n.language, {
-      weekday: 'short',
       month: 'short',
       day: 'numeric',
     });
@@ -120,7 +118,6 @@ export default function HotelsLiteScreen() {
       checkOut: range.checkOut,
       flexDays: range.flexDays,
       citizen,
-      longStay,
       rooms: guests.rooms,
       adults: guests.adults,
       children: guests.children,
@@ -159,7 +156,8 @@ export default function HotelsLiteScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>
-            <Text style={styles.title}>{t(longStay ? 'hotels.longStay.title' : 'hotels.lite.title')}</Text>
+            <Text style={styles.title}>{t('hotels.lite.title')}</Text>
+            <LongStayLabel range={range} lite />
 
             {/* 目的地:聚焦后卡片下方展开 Nearby / Search on Map / 最近搜索 */}
             <View style={styles.field}>
@@ -244,7 +242,7 @@ export default function HotelsLiteScreen() {
                 <HomeIcon name="calendar2" size={24} color={colors.primary} />
                 <View style={styles.flexCol}>
                   <Text style={styles.fieldLabel}>{t('hotels.lite.checkIn')}</Text>
-                  <Text style={styles.fieldValue} numberOfLines={1}>
+                  <Text style={styles.fieldValue}>
                     {formatDay(range.checkIn)}
                   </Text>
                 </View>
@@ -260,7 +258,7 @@ export default function HotelsLiteScreen() {
                 <HomeIcon name="calendar2" size={24} color={colors.primary} />
                 <View style={styles.flexCol}>
                   <Text style={styles.fieldLabel}>{t('hotels.lite.checkOut')}</Text>
-                  <Text style={styles.fieldValue} numberOfLines={1}>
+                  <Text style={styles.fieldValue}>
                     {formatDay(range.checkOut)}
                   </Text>
                 </View>
@@ -308,6 +306,7 @@ export default function HotelsLiteScreen() {
               <Text style={styles.ctaText}>{t('hotels.lite.search')}</Text>
             </Pressable>
           </View>
+          <LongStayDeals range={range} lite />
         </ScrollView>
       </SafeAreaView>
 
@@ -436,8 +435,8 @@ const styles = StyleSheet.create({
   recent: { gap: 12, paddingTop: 4 },
   recentTitle: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
 
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  dateField: { flex: 1, minWidth: 0, height: 60, gap: 8 },
+  dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  dateField: { flex: 1, minWidth: 134, height: 'auto', minHeight: 60, gap: 8 },
   guestField: { height: 60, gap: 8 },
   flexCol: { flex: 1, minWidth: 0 },
   fieldLabel: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.textSoft },

@@ -77,7 +77,7 @@ export const DEFAULT_HOTEL_FILTER: HotelFilterValue = {
 /** 列表接口的圈定范围(面板据此取计数与实时结果数) */
 export type HotelFilterScope = Pick<
   HotelListParams,
-  'countryCode' | 'cityKey' | 'keyword' | 'citizen' | 'checkIn' | 'checkOut' | 'flexDays'
+  'countryCode' | 'cityKey' | 'keyword' | 'citizen' | 'checkIn' | 'checkOut' | 'flexDays' | 'rooms' | 'adults' | 'children'
 >;
 
 const valuesOf = (checked: string[], group: string) =>
@@ -209,6 +209,9 @@ export default function HotelFilterSheet({
       checkIn: scope?.checkIn,
       checkOut: scope?.checkOut,
       flexDays: scope?.flexDays,
+      rooms: scope?.rooms,
+      adults: scope?.adults,
+      children: scope?.children,
     })
       .then((data) => {
         if (alive) setFacets(data);

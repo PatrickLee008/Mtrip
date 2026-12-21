@@ -89,6 +89,16 @@ export function fetchHotelList(params: HotelListParams, options?: RequestOptions
   return get('/api/v1/app/hotels/list', { ...params }, options);
 }
 
+export interface LongStayDeal {
+  minNights: number;
+  rate: number;
+  active: boolean;
+}
+
+export function fetchLongStayDeals(nights: number): Promise<{ tiers: LongStayDeal[] }> {
+  return get('/api/v1/app/hotels/long-stay-deals', { nights }, { silent: true });
+}
+
 export interface HotelFacetOption {
   key: string;
   label: string;
@@ -107,7 +117,7 @@ export interface HotelFacets {
 }
 
 export function fetchHotelFacets(
-  params: Pick<HotelListParams, 'countryCode' | 'cityKey' | 'keyword' | 'checkIn' | 'checkOut' | 'flexDays'>,
+  params: Pick<HotelListParams, 'countryCode' | 'cityKey' | 'keyword' | 'checkIn' | 'checkOut' | 'flexDays' | 'rooms' | 'adults' | 'children'>,
 ): Promise<HotelFacets> {
   return get('/api/v1/app/hotels/filters', { ...params });
 }

@@ -29,6 +29,26 @@ final class HotelController extends AbstractController
     /** 卧室数档位:1 / 2 / 3(=3 间及以上),物业任一在售房型命中即算 */
     private const BEDROOM_LEVELS = [1, 2, 3];
 
+    /** Aggregate public rates only, never return hotel IDs or funding terms. */
+    public function longStayDeals(): array
+    {
+        $siteId = $this->requireSiteId();
+        $tiers = LongStayOffer::activeTiers($siteId, null);
+        if (! $tiers) return Result::success(['tiers' => []]);
+
+        $ids = array_unique(array_column($tiers, 'property_id'));
+        $properties = MarketplaceReader::properties(['site_id' => $siteId], $ids);
+        $eligible = array_keys(array_filter($properties, [MarketplaceReader::class, 'qualified']));
+        if (! $eligible) return Result::success(['tiers' => []]);
+
+        $publishedRooms = [];
+        $rooms = Db::table('hotel_room_type')->where('site_id', $siteId)->whereIn('property_id', $eligible)
+            ->where('status', 1)->where('publish_status', 2)->where('approved_version', '>', 0)->whereNull('deleted_at')
+            ->get(['property_id', 'id']);
+        foreach ($rooms as $room) $publishedRooms[(int) $room->property_id][] = (int) $room->id;
+        return Result::success(['tiers' => LongStayOffer::promotion($tiers, $publishedRooms, $this->intInput('nights'))]);
+    }
+
     public function list(): array
     {
         $siteId = $this->requireSiteId();

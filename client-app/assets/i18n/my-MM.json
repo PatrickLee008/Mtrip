@@ -1831,6 +1831,8 @@
   },
   "hotels": {
     "longStay": {
+      "label": "ကာလရှည်တည်းခိုမှု",
+      "upTo": "{{percent, myDigits}}% အထိ",
       "maxNights": "{{nights, myDigits}} ညထက် မပိုသော တည်းခိုရက်ကို ရွေးပါ။",
       "title": "ရက်ရှည်တည်းခို အထူးအစီအစဉ်",
       "offer": "ရက်ရှည်တည်းခို · {{percent, myDigits}}% လျှော့စျေး",
@@ -1841,6 +1843,7 @@
     "checkIn": "စတည်းမည့် နေ့",
     "checkOut": "ထွက်မည့် နေ့",
     "guests": "တည်းခိုမည့်သူ",
+    "guestsWithChildren": "လူကြီး {{adults, myDigits}} ယောက်၊ ကလေး {{children, myDigits}} ယောက်၊ အခန်း {{rooms, myDigits}} ခန်း",
     "guestsValue": "လူကြီး {{adults, myDigits}} ယောက်၊ အခန်း {{rooms, myDigits}} ခန်း",
     "myanmarCitizen": "မြန်မာနိုင်ငံသား",
     "citizenTip": "မြန်မာနိုင်ငံသားများသည် ပြည်တွင်းနေထိုင်သူနှုန်းထားကို ရရှိနိုင်ပါသည်။ check-in ဝင်ရာတွင် မှတ်ပုံတင်ကတ် ပြသပေးပါ။",
@@ -1898,6 +1901,9 @@
       }
     },
     "results": {
+      "guestOne": "ဧည့်သည် ၁ ဦး",
+      "guests": "ဧည့်သည် {{guests, myDigits}} ဦး",
+      "foundOne": "ရွေးစရာ ၁ ခု တွေ့ရှိ",
       "found": "ရွေးစရာ {{total, myDigits}} ခု တွေ့ရှိ",
       "taxNote": "စျေးနှုန်းတွင် အခွန်အခများ ပါဝင်ပြီး",
       "viewMap": "မြေပုံကြည့်ရန်",

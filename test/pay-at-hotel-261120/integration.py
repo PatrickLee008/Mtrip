@@ -556,6 +556,13 @@ try:
         base=marketing,perms=['marketing:longstay:save']))['id']
     data(admin(funding_root+'decision',dict(id=request,action='approve'),base=marketing,site=7,super=False,actor=1002,perms=review_perms))
     data(save_tier(dict(funded_tier,id=funded_tier_id)))
+    def deals(nights):
+        return hotels(f'long-stay-deals?nights={nights}')['tiers']
+    check('long-stay search highlights only an active range, with no placeholder tiers',
+        deals(6)==[dict(minNights=7,rate=20,active=False),dict(minNights=31,rate=25,active=False)]
+        and deals(7)[0]['active'] and deals(60)[1]['active'] and not any(t['active'] for t in deals(61)))
+    check('site-wide promotions stay within the current site',
+        data(http(goods,'/api/v1/app/hotels/long-stay-deals?nights=7',dict(claims,site_id=6)))['tiers']==[])
     pending = []
     for min_nights in (10, 15):
         target = data(save_tier(dict(funded_tier,status=2,propertyId=82,roomTypeIds=[92],minNights=min_nights,maxNights=min_nights+2)))['id']

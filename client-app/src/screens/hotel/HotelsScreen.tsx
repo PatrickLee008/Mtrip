@@ -17,8 +17,8 @@
  * 结果页据此只列有房的酒店。
  *
  * 未实现的能力(设计稿有、当前没有对应依赖或接口),一律走 comingSoon:
- *   目的地定位、入住人选择
- * Search 提交后以结果页 HotelResults(设计稿 1695:6325)替换本页,带上关键词/日期/公民身份(返回直接回首页)。
+ *   目的地定位
+ * Search 提交后以结果页 HotelResults(设计稿 1695:6325)替换本页,带上关键词/日期/人数/公民身份(返回直接回首页)。
  * 顶部栏筛选按钮拉起 HotelFilterSheet(408:1824);点 Show Results 即带着当前搜索卡条件
  * 与所选筛选跳结果页,之后点 Search 也会带上同一份筛选。
  */
@@ -29,13 +29,14 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/common/LocalizedText';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import SupportChatFab from '@/components/chat/SupportChatFab';
 import HomeIcon from '@/components/home/HomeIcon';
 import PromoCard from '@/components/home/PromoCard';
+import LongStayDeals, { LongStayLabel } from '@/components/hotel/LongStayDeals';
 import DatePickerSheet, {
   DateRangeValue,
   defaultDateRange,
@@ -59,14 +60,10 @@ const HERO = require('../../../assets/images/hotels/hero.png');
 const HERO_HEIGHT = 268;
 const MAIN_OVERLAP = HERO_HEIGHT - 120;
 
-/** 设计稿示例是「今天 → 两天后」,先按同样的默认值展示 */
-const DEFAULT_NIGHTS = 2;
-
 export default function HotelsScreen() {
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const longStay = useRoute<RouteProp<RootStackParamList, 'Hotels'>>().params?.longStay;
   const showToast = useCommonStore((s) => s.showToast);
 
   const [keyword, setKeyword] = useState('');
@@ -77,7 +74,7 @@ export default function HotelsScreen() {
   const [dateOpen, setDateOpen] = useState(false);
   const [guests, setGuests] = useState(DEFAULT_GUEST_ROOM);
   const [guestOpen, setGuestOpen] = useState(false);
-  const [range, setRange] = useState<DateRangeValue>(() => defaultDateRange(DEFAULT_NIGHTS));
+  const [range, setRange] = useState<DateRangeValue>(() => defaultDateRange(1));
 
   const comingSoon = () => showToast(t('home.comingSoon'));
 
@@ -91,12 +88,7 @@ export default function HotelsScreen() {
     });
   };
 
-  /**
-   * 跳搜索结果页(设计稿 1695:6325),把当前搜索卡的条件一起带过去。
-   * 用 replace 而不是 navigate:结果页标题、大图、搜索卡都与本页相同且可继续改条件,
-   * 本页若留在栈里,结果页点返回会落回这页,看起来像返回键没反应(QA CA_TC_026);
-   * 替换后结果页返回直接回首页。
-   */
+  // 沿用 CA_TC_026 的返回路径，结果页返回直接回首页。
   const search = (next: HotelFilterValue = filter) => {
     const kw = keyword.trim();
     navigation.replace('HotelResults', {
@@ -105,8 +97,7 @@ export default function HotelsScreen() {
       checkOut: range.checkOut,
       flexDays: range.flexDays,
       citizen,
-      longStay,
-      ...(longStay ? guests : {}),
+      ...guests,
       filter: next,
     });
   };
@@ -125,7 +116,8 @@ export default function HotelsScreen() {
           <View style={styles.main}>
             {/* 01 搜索筛选卡 */}
             <View style={styles.searchCard}>
-              <Text style={styles.searchTitle}>{t(longStay ? 'hotels.longStay.title' : 'hotels.title')}</Text>
+              <Text style={styles.searchTitle}>{t('hotels.title')}</Text>
+              <LongStayLabel range={range} />
 
               <View style={[styles.field, styles.searchField]}>
                 <HomeIcon name="search" size={18} color={colors.primary} />
@@ -173,7 +165,7 @@ export default function HotelsScreen() {
                 <View style={styles.fieldCopy}>
                   <Text style={styles.fieldLabel}>{t('hotels.guests')}</Text>
                   <Text style={styles.fieldValue}>
-                    {t('hotels.guestsValue', { adults: guests.adults, rooms: guests.rooms })}
+                    {t(guests.children ? 'hotels.guestsWithChildren' : 'hotels.guestsValue', { ...guests })}
                   </Text>
                 </View>
               </Pressable>
@@ -187,6 +179,8 @@ export default function HotelsScreen() {
                 <Text style={styles.ctaText}>{t('hotels.search')}</Text>
               </Pressable>
             </View>
+
+            <LongStayDeals range={range} />
 
             {/* 03 新用户促销(与首页同一张卡) */}
             <PromoCard
@@ -266,6 +260,7 @@ export default function HotelsScreen() {
         visible={filterOpen}
         value={filter}
         scope={{
+          ...guests,
           keyword: keyword.trim() || undefined,
           citizen: citizen ? 1 : undefined,
           checkIn: range.checkIn,

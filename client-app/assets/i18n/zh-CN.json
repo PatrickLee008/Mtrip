@@ -1831,6 +1831,8 @@
   },
   "hotels": {
     "longStay": {
+      "label": "长住",
+      "upTo": "最高优惠 {{percent}}%",
       "maxNights": "请选择不超过 {{nights}} 晚的住宿。",
       "title": "长住优惠",
       "offer": "长住优惠 · 立减 {{percent}}%",
@@ -1841,6 +1843,7 @@
     "checkIn": "入住",
     "checkOut": "离店",
     "guests": "入住人",
+    "guestsWithChildren": "{{adults}} 位成人，{{children}} 位儿童，{{rooms}} 间房",
     "guestsValue": "{{adults}} 位成人,{{rooms}} 间房",
     "myanmarCitizen": "缅甸公民",
     "citizenTip": "缅甸公民可享受本地居民价格,入住时请出示有效 NRC 身份证。",
@@ -1898,6 +1901,9 @@
       }
     },
     "results": {
+      "guestOne": "1 位住客",
+      "guests": "{{guests}} 位住客",
+      "foundOne": "找到 1 家住宿",
       "found": "找到 {{total}} 家住宿",
       "taxNote": "价格含税费",
       "viewMap": "查看地图",

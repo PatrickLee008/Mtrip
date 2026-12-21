@@ -1,7 +1,7 @@
 /**
  * 酒店搜索结果页(Figma M-Trip / Long Stay Search Results 1695:6325)
  *
- * 结构:顶部大图 → 悬浮顶部栏(返回 / 筛选)→ 搜索卡(回显并可改条件)
+ * 标准版默认显示可展开的搜索摘要。长住和展开编辑时:顶部大图 → 悬浮顶部栏(返回 / 筛选)→ 搜索卡(回显并可改条件)
  *      → 筛选 chips(横滑)→ 结果头(总数 / 含税说明 / View map)→ 酒店卡列表。
  *
  * 设计稿实测:
@@ -16,7 +16,7 @@
  * 数据:`/api/v1/app/hotels/list`。chips 与排序都落到真实查询参数上——
  *   Rating 4+ → reviewScore=4、Free Cancellation → freeCancel=1、Breakfast → breakfast=1、
  *   Free Wifi → amenities=Wifi(按物业 facilities 的 JSON 值匹配),Sort by → sortBy 白名单。
- *   搜索卡里改目的地/公民身份后要点 Search 才生效(设计稿有 CTA);日期在选择器里点 Confirm 即生效,
+ *   搜索卡里改目的地/公民身份后要点 Search 才生效(设计稿有 CTA);长住日期在选择器里点 Confirm 即生效,
  *   chips 与排序即时生效。日期连同弹性天数进查询,只列这段日期有房的酒店;
  *   弹性日期命中的实际日期与所选不同时,卡片上提示并以它进详情页。
  *
@@ -24,7 +24,7 @@
  *   点卡片带物业 id 进入酒店详情并渲染接口房型。
  *
  * 未实现的能力(设计稿有、当前没有对应依赖或接口),一律走 comingSoon:
- *   入住人选择、View map(未引入地图)。
+ *   View map(未引入地图)。
  * 顶部栏筛选按钮复用 `HotelFilterSheet`:面板结果经 filterToParams 并入查询,与 chips 取交集
  *   (同一维度两边都选时取更严的一侧,如评分取较高下限、设施两边都要具备)。
  * 从酒店搜索页的筛选面板点 Show Results 进来时,params.filter 带着已选条件。
@@ -51,6 +51,7 @@ import { TEMP_HOTEL_COVERS, tempCoverFor } from '@/assets/tempImages';
 import { addFavorite, fetchFavoriteList, removeFavorite } from '@/api/user';
 import { LoadingView, EmptyView, ErrorView } from '@/components/common/StateViews';
 import HomeIcon from '@/components/home/HomeIcon';
+import LongStayDeals, { LongStayLabel } from '@/components/hotel/LongStayDeals';
 import DatePickerSheet, {
   DateRangeValue,
   defaultDateRange,
@@ -62,6 +63,7 @@ import HotelFilterSheet, {
 } from '@/components/hotel/HotelFilterSheet';
 import HotelGuideOverlay from '@/components/hotel/guide/HotelGuideOverlay';
 import { CitizenCheck, GuidePill } from '@/components/hotel/HotelSearchBits';
+import GuestRoomSheet, { DEFAULT_GUEST_ROOM } from '@/components/hotel/lite/GuestRoomSheet';
 import HotelResultCard from '@/components/hotel/HotelResultCard';
 import SortSheet, { sortLabelKey, type SortAnchor } from '@/components/hotel/SortSheet';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
@@ -99,15 +101,22 @@ export default function HotelResultsScreen() {
   const [range, setRange] = useState<DateRangeValue>(() =>
     params.checkIn && params.checkOut
       ? { checkIn: params.checkIn, checkOut: params.checkOut, flexDays: params.flexDays ?? 0 }
-      : defaultDateRange(),
+      : defaultDateRange(1),
   );
+  const [editing, setEditing] = useState(false);
+  const [guestOpen, setGuestOpen] = useState(false);
+  const [guests, setGuests] = useState({
+    rooms: params.rooms ?? DEFAULT_GUEST_ROOM.rooms,
+    adults: params.adults ?? DEFAULT_GUEST_ROOM.adults,
+    children: params.children ?? DEFAULT_GUEST_ROOM.children,
+  });
   const [citizen, setCitizen] = useState(Boolean(params.citizen));
 
   /** 已提交的查询条件(chips 与排序即时改这里) */
   const [applied, setApplied] = useState(() => ({
     keyword: params.keyword ?? '',
     citizen: Boolean(params.citizen),
-    range,
+    range, guests,
   }));
   const [chips, setChips] = useState<ChipKey[]>([]);
   const [sortBy, setSortBy] = useState<GoodsSortBy>('default');
@@ -147,9 +156,9 @@ export default function HotelResultsScreen() {
       checkIn: applied.range.checkIn,
       checkOut: applied.range.checkOut,
       flexDays: applied.range.flexDays || undefined,
-      rooms: params.rooms, adults: params.adults, children: params.children,
+      ...applied.guests,
     }),
-    [applied, params?.countryCode, params?.cityKey, params.rooms, params.adults, params.children],
+    [applied, params?.countryCode, params?.cityKey],
   );
 
   const query = useMemo(() => {
@@ -253,13 +262,24 @@ export default function HotelResultsScreen() {
   const toggleChip = (key: ChipKey) =>
     setChips((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
 
-  const submit = () => setApplied({ keyword: keyword.trim(), citizen, range });
+  const submit = () => {
+    setApplied({ keyword: keyword.trim(), citizen, range, guests });
+    setEditing(false);
+  };
+
+  const editSearch = () => {
+    setKeyword(applied.keyword);
+    setCitizen(applied.citizen);
+    setRange(applied.range);
+    setGuests(applied.guests);
+    setEditing(true);
+  };
 
   /* 设计稿的日期形如 Wed, Jun 3;跟随当前语言 */
-  const formatDay = (key: string) => {
+  const formatDay = (key: string, compact = false) => {
     const [y, m, d] = key.split('-').map(Number);
     return formatCalendarDate(new Date(y, m - 1, d), i18n.language, {
-      weekday: 'short',
+      weekday: compact ? undefined : 'short',
       month: 'short',
       day: 'numeric',
     });
@@ -278,65 +298,71 @@ export default function HotelResultsScreen() {
 
   const data = loading ? [] : items;
 
+  const guestCount = applied.guests.adults + applied.guests.children;
   const header = (
     <View>
-      <Image source={HERO} style={styles.hero} resizeMode="cover" />
+      {editing && <Image source={HERO} style={styles.hero} resizeMode="cover" />}
 
-      <View style={styles.main}>
+      <View style={[styles.main, !editing && styles.compactMain]}>
         {/* 01 搜索卡(回显当前条件,可改后重查) */}
-        <View style={styles.searchCard}>
-          <Text style={styles.searchTitle}>{t(params.longStay ? 'hotels.longStay.title' : 'hotels.title')}</Text>
+        {editing && (
+          <View style={styles.searchCard}>
+            <Text style={styles.searchTitle}>{t('hotels.title')}</Text>
+            <LongStayLabel range={range} />
 
-          <View style={[styles.field, styles.searchField]}>
-            <HomeIcon name="search" size={18} color={colors.primary} />
-            <TextInput
-              style={styles.searchInput}
-              value={keyword}
-              onChangeText={setKeyword}
-              placeholder={t('hotels.searchPlaceholder')}
-              placeholderTextColor={colors.textSoft}
-              returnKeyType="search"
-              onSubmitEditing={submit}
-            />
-          </View>
-
-          <View style={[styles.dateRow, i18n.language === 'my-MM' && styles.wrapDates]}>
-            {(['checkIn', 'checkOut'] as const).map((field) => (
-              <Pressable
-                key={field}
-                style={({ pressed }) => [styles.field, styles.dateField, i18n.language === 'my-MM' && styles.myanmarDate, pressed && styles.pressed]}
-                onPress={() => setDateOpen(true)}
-              >
-                <HomeIcon name="calendar" size={20} color={colors.primary} />
-                <View style={styles.fieldCopy}>
-                  <Text style={styles.fieldLabel}>
-                    {t(field === 'checkIn' ? 'hotels.checkIn' : 'hotels.checkOut')}
-                  </Text>
-                  <Text style={styles.fieldValue}>{formatDay(range[field])}</Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [styles.field, styles.guestField, pressed && styles.pressed]}
-            onPress={comingSoon}
-          >
-            <HomeIcon name="travelers" size={22} color={colors.primary} />
-            <View style={styles.fieldCopy}>
-              <Text style={styles.fieldLabel}>{t('hotels.guests')}</Text>
-              <Text style={styles.fieldValue}>
-                {t('hotels.guestsValue', { adults: params.adults ?? 2, rooms: params.rooms ?? 1 })}
-              </Text>
+            <View style={[styles.field, styles.searchField]}>
+              <HomeIcon name="search" size={18} color={colors.primary} />
+              <TextInput
+                style={styles.searchInput}
+                value={keyword}
+                onChangeText={setKeyword}
+                placeholder={t('hotels.searchPlaceholder')}
+                placeholderTextColor={colors.textSoft}
+                returnKeyType="search"
+                onSubmitEditing={submit}
+              />
             </View>
-          </Pressable>
 
-          <CitizenCheck value={citizen} onChange={setCitizen} />
+            <View style={[styles.dateRow, i18n.language === 'my-MM' && styles.wrapDates]}>
+              {(['checkIn', 'checkOut'] as const).map((field) => (
+                <Pressable
+                  key={field}
+                  style={({ pressed }) => [styles.field, styles.dateField, i18n.language === 'my-MM' && styles.myanmarDate, pressed && styles.pressed]}
+                  onPress={() => setDateOpen(true)}
+                >
+                  <HomeIcon name="calendar" size={20} color={colors.primary} />
+                  <View style={styles.fieldCopy}>
+                    <Text style={styles.fieldLabel}>
+                      {t(field === 'checkIn' ? 'hotels.checkIn' : 'hotels.checkOut')}
+                    </Text>
+                    <Text style={styles.fieldValue}>{formatDay(range[field])}</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
 
-          <Pressable style={({ pressed }) => [styles.cta, pressed && styles.pressed]} onPress={submit}>
-            <Text style={styles.ctaText}>{t('hotels.search')}</Text>
-          </Pressable>
-        </View>
+            <Pressable
+              style={({ pressed }) => [styles.field, styles.guestField, pressed && styles.pressed]}
+              onPress={() => setGuestOpen(true)}
+            >
+              <HomeIcon name="travelers" size={22} color={colors.primary} />
+              <View style={styles.fieldCopy}>
+                <Text style={styles.fieldLabel}>{t('hotels.guests')}</Text>
+                <Text style={styles.fieldValue}>
+                  {t(guests.children ? 'hotels.guestsWithChildren' : 'hotels.guestsValue', { ...guests })}
+                </Text>
+              </View>
+            </Pressable>
+
+            <CitizenCheck value={citizen} onChange={setCitizen} />
+
+            <Pressable style={({ pressed }) => [styles.cta, pressed && styles.pressed]} onPress={submit}>
+              <Text style={styles.ctaText}>{t('hotels.search')}</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {editing && <LongStayDeals range={range} />}
 
         {/* 02 筛选 chips(设计稿一排排满,窄屏可横滑) */}
         <ScrollView
@@ -388,7 +414,7 @@ export default function HotelResultsScreen() {
         <View style={styles.resultHeader}>
           <View style={styles.resultHeaderLeft}>
             <Text style={styles.resultCount}>
-              {t('hotels.results.found', { total })}
+              {t(total === 1 ? 'hotels.results.foundOne' : 'hotels.results.found', { total })}
             </Text>
             <Text style={styles.resultNote}>{t('hotels.results.taxNote')}</Text>
           </View>
@@ -410,13 +436,37 @@ export default function HotelResultsScreen() {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
+        {!editing && (
+          <View style={styles.summaryBar}>
+            <Pressable onPress={() => navigation.goBack()} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('hotels.booking.back')}>
+              <HomeIcon name="arrowLeft" size={24} color={colors.heading} />
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={editSearch} style={styles.summary}>
+              <HomeIcon name="search" size={18} color={colors.primary} />
+              <View style={styles.fieldCopy}>
+                <Text style={styles.fieldValue} numberOfLines={1}>
+                  {applied.keyword || params.cityKey || t('hotels.title')}
+                </Text>
+                <Text style={styles.summaryMeta}>
+                  {formatDay(applied.range.checkIn, true)} – {formatDay(applied.range.checkOut, true)}
+                  {' · '}{t(guestCount === 1 ? 'hotels.results.guestOne' : 'hotels.results.guests', { guests: guestCount })}
+                </Text>
+              </View>
+            </Pressable>
+            <Pressable onPress={() => setFilterOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('hotels.filter.title')}>
+              <HomeIcon name="filter" size={24} color={colors.heading} />
+            </Pressable>
+          </View>
+        )}
         <FlatList
+          key={editing ? 'edit' : 'results'}
           data={data}
           keyExtractor={(item) => String(item.id)}
           ListHeaderComponent={header}
           renderItem={({ item, index }) => (
             <HotelResultCard
               goods={item}
+              rooms={applied.guests.rooms}
               /* 接口暂时没有可用封面,轮流用设计稿临时图兜底(与我的精选同一套,见 tempCoverFor) */
               coverSource={tempCoverFor(index)}
               favorite={favorites.includes(item.id)}
@@ -428,7 +478,8 @@ export default function HotelResultsScreen() {
                   propertyId: g.id,
                   checkIn: g.availableCheckIn ?? applied.range.checkIn,
                   checkOut: g.availableCheckOut ?? applied.range.checkOut,
-                  citizen: applied.citizen, rooms: params.rooms, adults: params.adults, children: params.children,
+                  citizen: applied.citizen,
+                  ...applied.guests,
                 })
               }
               onToggleFavorite={toggleFavorite}
@@ -455,38 +506,42 @@ export default function HotelResultsScreen() {
         />
 
         {/* 顶部栏悬浮在大图上,不随内容滚动 */}
-        <View style={styles.topBar} pointerEvents="box-none">
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-            <Defs>
-              <LinearGradient id="hotelResultsTopBar" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={colors.primary} stopOpacity={0.5} />
-                <Stop offset="1" stopColor={colors.primary} stopOpacity={0} />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#hotelResultsTopBar)" />
-          </Svg>
+        {editing && (
+          <View style={styles.topBar} pointerEvents="box-none">
+            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+              <Defs>
+                <LinearGradient id="hotelResultsTopBar" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={colors.primary} stopOpacity={0.5} />
+                  <Stop offset="1" stopColor={colors.primary} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100%" height="100%" fill="url(#hotelResultsTopBar)" />
+            </Svg>
 
-          <Pressable
-            style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}
-            onPress={() => navigation.goBack()}
-            hitSlop={8}
-          >
-            <HomeIcon name="arrowLeft" size={20} color="#FFFFFF" />
-          </Pressable>
-          <View style={styles.topRight}>
-            {/* 用户指引:「how do I book ?」胶囊(Coach mark 2150:4865) */}
-            <GuidePill onPress={() => setGuideOpen(true)} />
             <Pressable
-              style={({ pressed }) => [styles.roundBtn, styles.filterBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}
               accessibilityRole="button"
-              accessibilityLabel={t('hotels.filter.title')}
-              onPress={() => setFilterOpen(true)}
+              accessibilityLabel={t('common.cancel')}
+              onPress={() => setEditing(false)}
               hitSlop={8}
             >
-              <HomeIcon name="filter" size={20} color="#FFFFFF" />
+              <HomeIcon name="arrowLeft" size={20} color="#FFFFFF" />
             </Pressable>
+            <View style={styles.topRight}>
+              {/* 用户指引:「how do I book ?」胶囊(Coach mark 2150:4865) */}
+              <GuidePill onPress={() => setGuideOpen(true)} />
+              <Pressable
+                style={({ pressed }) => [styles.roundBtn, styles.filterBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={t('hotels.filter.title')}
+                onPress={() => setFilterOpen(true)}
+                hitSlop={8}
+              >
+                <HomeIcon name="filter" size={20} color="#FFFFFF" />
+              </Pressable>
+            </View>
           </View>
-        </View>
+        )}
       </SafeAreaView>
 
       <HotelGuideOverlay visible={guideOpen} onClose={() => setGuideOpen(false)} />
@@ -503,14 +558,21 @@ export default function HotelResultsScreen() {
         onUnavailable={comingSoon}
       />
 
+      <GuestRoomSheet
+        visible={guestOpen}
+        value={guests}
+        onClose={() => setGuestOpen(false)}
+        onConfirm={(next) => {
+          setGuests(next);
+          setGuestOpen(false);
+        }}
+      />
       <DatePickerSheet
-
         visible={dateOpen}
         value={range}
         onClose={() => setDateOpen(false)}
         onConfirm={(next) => {
           setRange(next);
-          setApplied((a) => ({ ...a, range: next }));
           setDateOpen(false);
         }}
       />
@@ -557,6 +619,17 @@ const styles = StyleSheet.create({
   },
   main: { marginTop: -MAIN_OVERLAP, paddingBottom: 24, gap: 24 },
 
+  compactMain: { marginTop: 0 },
+  summaryBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: PAGE_PADDING, paddingVertical: 16,
+  },
+  summary: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: colors.surface, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 10,
+    ...shadows.subtle,
+  },
+  summaryMeta: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18, color: colors.muted },
   topBar: {
     position: 'absolute',
     top: 0,
@@ -671,8 +744,8 @@ const styles = StyleSheet.create({
   },
   chipTextActive: { color: '#FFFFFF' },
 
-  resultHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  resultHeaderLeft: { flexShrink: 1 },
+  resultHeader: { gap: 8, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  resultHeaderLeft: { flex: 1, minWidth: 0 },
   resultCount: {
     fontFamily: fonts.outfitSemi,
     fontSize: 24,

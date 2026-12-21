@@ -1831,6 +1831,8 @@
   },
   "hotels": {
     "longStay": {
+      "label": "Long Stay",
+      "upTo": "Up to {{percent}}%",
       "maxNights": "Choose a stay of up to {{nights}} nights.",
       "title": "Long Stay Deals",
       "offer": "Long Stay · {{percent}}% off",
@@ -1841,6 +1843,7 @@
     "checkIn": "Check In",
     "checkOut": "Check Out",
     "guests": "Guests",
+    "guestsWithChildren": "{{adults}} Adults, {{children}} Children, {{rooms}} room(s)",
     "guestsValue": "{{adults}} Adults, {{rooms}} room",
     "myanmarCitizen": "Myanmar Citizen",
     "citizenTip": "Myanmar citizens enjoy local resident rates. Please bring a valid NRC for check-in.",
@@ -1898,6 +1901,9 @@
       }
     },
     "results": {
+      "guestOne": "1 Guest",
+      "guests": "{{guests}} Guests",
+      "foundOne": "1 Property Found",
       "found": "{{total}} Properties Found",
       "taxNote": "Prices include taxes and fees",
       "viewMap": "View map",

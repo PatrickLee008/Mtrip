@@ -48,7 +48,7 @@ import type { GoodsItem } from '@/types/models';
 import { resolveMediaUri } from '@/utils/media';
 import { reviewLabelKey } from '@/utils/reviewLabel';
 import { formatMoney } from '@/utils/format';
-import LongStayPrice from '@/components/hotel/LongStayPrice';
+import LongStayPrice, { longStayNightly } from '@/components/hotel/LongStayPrice';
 
 const COVER_HEIGHT = 176;
 /** 卡片圆角(设计稿 20,比首页卡的 32 小) */
@@ -70,7 +70,7 @@ export interface CardPromo {
 }
 
 type CardHotel = Pick<GoodsItem, 'id' | 'goods_name' | 'cover_image' | 'address' | 'star_level' |
-  'is_recommend' | 'is_hot' | 'minPrice' | 'minPriceCitizen' | 'rating' | 'reviewCount' | 'longStay'>;
+  'is_recommend' | 'is_hot' | 'minPrice' | 'minPriceCitizen' | 'rating' | 'reviewCount' | 'longStay' | 'currency'>;
 
 interface Props<T extends CardHotel> {
   goods: T;
@@ -82,6 +82,7 @@ interface Props<T extends CardHotel> {
   coverSource?: ImageSourcePropType;
   /** 是否已收藏(页面统一维护,未登录时恒 false) */
   favorite?: boolean;
+  rooms?: number;
   /** 勾了 Myanmar Citizen:有公民价时按公民价展示 */
   citizen?: boolean;
   /** 封面右下角的评价档徽章文案;不传时按 rating ≥ 4.5 显示 EXCELLENT */
@@ -100,6 +101,7 @@ export default function HotelResultCard<T extends CardHotel>({
   goods,
   coverSource,
   favorite = false,
+  rooms = 1,
   unavailable = false,
   hidePrice = false,
   priceCurrency,
@@ -115,7 +117,7 @@ export default function HotelResultCard<T extends CardHotel>({
   const { t, i18n } = useTranslation();
   const { width: winW } = useWindowDimensions();
   const siteCurrency = useSiteStore((s) => s.currency);
-  const currency = priceCurrency || siteCurrency;
+  const currency = priceCurrency || goods.longStay?.currency || goods.currency || siteCurrency;
   const coverUri = unavailable ? resolveMediaUri(goods.cover_image) : null;
   const maskId = 'savedHotelGray' + goods.id;
 
@@ -124,7 +126,7 @@ export default function HotelResultCard<T extends CardHotel>({
 
   const citizenPrice = goods.minPriceCitizen ?? 0;
   const hasCitizenPrice = citizen && citizenPrice > 0 && citizenPrice < goods.minPrice;
-  const price = citizen ? goods.minPriceCitizen ?? goods.minPrice : goods.minPrice;
+  const price = longStayNightly(goods.longStay, rooms) ?? (citizen ? goods.minPriceCitizen ?? goods.minPrice : goods.minPrice);
 
   /* 促销小行:调用方没给就按公民价推导 */
   const shownPromo: CardPromo | undefined =

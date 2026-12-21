@@ -81,12 +81,12 @@ export default function HotelResultsLiteScreen() {
       checkIn: params.checkIn,
       checkOut: params.checkOut,
       flexDays: params.flexDays || undefined,
-      rooms: params.longStay ? params.rooms : undefined,
-      adults: params.longStay ? params.adults : undefined,
-      children: params.longStay ? params.children : undefined,
+      rooms: params.rooms,
+      adults: params.adults,
+      children: params.children,
     }),
     [params.countryCode, params.cityKey, params.keyword, params.citizen, params.checkIn, params.checkOut,
-      params.flexDays, params.longStay, params.rooms, params.adults, params.children],
+      params.flexDays, params.rooms, params.adults, params.children],
   );
   const query = useMemo(() => ({ ...scope, ...filterToParams(filter) }), [scope, filter]);
 
@@ -189,7 +189,7 @@ export default function HotelResultsLiteScreen() {
             <HomeIcon name="location" size={18} color={colors.primary} />
             <View style={styles.flexCol}>
               <Text style={styles.destName} numberOfLines={1}>
-                {params.keyword || t(params.longStay ? 'hotels.longStay.title' : 'hotels.lite.anywhere')}
+                {params.keyword || t('hotels.lite.anywhere')}
               </Text>
               {dateLabel ? (
                 <Text style={styles.destDates} numberOfLines={1}>
@@ -233,6 +233,7 @@ export default function HotelResultsLiteScreen() {
             renderItem={({ item, index }) => (
               <LiteHotelCard
                 goods={item}
+                rooms={scope.rooms}
                 /* 接口暂时没有可用封面,轮流用设计稿临时图兜底(与完整模式同一套) */
                 coverSource={tempCoverFor(index)}
                 favorite={favorites.includes(item.id)}

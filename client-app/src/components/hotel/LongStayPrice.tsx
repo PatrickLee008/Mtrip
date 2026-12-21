@@ -7,6 +7,12 @@ import { fonts } from '@/config/typography';
 import type { LongStayQuote } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 
+/** The quote covers all selected rooms for the entire stay. Never use the advertised rate here. */
+export function longStayNightly(quote: LongStayQuote | null | undefined, rooms: number) {
+  if (!quote || quote.nights < 1 || rooms < 1) return undefined;
+  return quote.total / (quote.nights * rooms);
+}
+
 export default function LongStayPrice({ quote }: { quote: LongStayQuote }) {
   const { t, i18n } = useTranslation();
   return (

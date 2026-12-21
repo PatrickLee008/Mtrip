@@ -29,7 +29,7 @@ import { useSiteStore } from '@/store/siteStore';
 import type { GoodsItem } from '@/types/models';
 import { reviewLabelKey } from '@/utils/reviewLabel';
 import { formatMoney } from '@/utils/format';
-import LongStayPrice from '@/components/hotel/LongStayPrice';
+import LongStayPrice, { longStayNightly } from '@/components/hotel/LongStayPrice';
 
 /** 设计稿封面高 */
 const COVER_HEIGHT = 176;
@@ -39,6 +39,7 @@ interface Props {
   /** `goods.cover_image` 为空时的本地兜底图(设计稿临时素材) */
   coverSource?: ImageSourcePropType;
   favorite?: boolean;
+  rooms?: number;
   /** 勾了 Myanmar Citizen:有公民价时按公民价展示,并把原价划掉 */
   citizen?: boolean;
   onPress: (goods: GoodsItem) => void;
@@ -49,20 +50,22 @@ export default function LiteHotelCard({
   goods,
   coverSource,
   favorite = false,
+  rooms = 1,
   citizen = false,
   onPress,
   onToggleFavorite,
 }: Props) {
   const { t } = useTranslation();
   const { width: winW } = useWindowDimensions();
-  const currency = useSiteStore((s) => s.currency);
+  const siteCurrency = useSiteStore((s) => s.currency);
+  const currency = goods.longStay?.currency || goods.currency || siteCurrency;
 
   /* 封面按像素宽给 CoverImage:整宽 − 页面左右内边距 − 1px 描边 ×2 − 1px 内边距 ×2 */
   const coverWidth = winW - PAGE_PADDING * 2 - 4;
 
   const citizenPrice = goods.minPriceCitizen ?? 0;
   const hasCitizenPrice = citizen && citizenPrice > 0 && citizenPrice < goods.minPrice;
-  const price = citizen ? goods.minPriceCitizen ?? goods.minPrice : goods.minPrice;
+  const price = longStayNightly(goods.longStay, rooms) ?? (citizen ? goods.minPriceCitizen ?? goods.minPrice : goods.minPrice);
   /* 后端 rating 是 5 分制,×2 即 PRD 的 10 分制;档位按 PRD 表(与完整模式同一口径) */
   const tierKey = reviewLabelKey((goods.rating ?? 0) * 2);
   const tier = tierKey ? t(`hotels.reviewLabel.${tierKey}`).toUpperCase() : null;
