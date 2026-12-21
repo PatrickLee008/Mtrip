@@ -28,11 +28,10 @@ class KbzPayException extends BusinessException
     public const KIND_PROTOCOL = 'protocol';
     public const KIND_CONFIG = 'config';
 
-    /**
-     * 「订单不存在 / 查单失败」类错误码 —— 连通性测试用随机单号查单时,KBZ 回这些码即代表
-     * 网络与签名均已通过。KBZ 文档错误码表未能在线核实,以下取自方案 §7 与常见命名,联调时需校准。
-     */
+    /** MMQR 查单示例、错误码表及旧版本别名。此分类也参与过期关单，不能模糊匹配。 */
     private const ORDER_NOT_FOUND_CODES = [
+        'AOP14505',
+        'AOP18034',
         'QUERYORDER_FAIL',
         'QUERY_ORDER_FAIL',
         'ORDER_NOT_EXIST',
@@ -78,13 +77,13 @@ class KbzPayException extends BusinessException
     /**
      * 是否「签名错误 / AppKey 错误 / 商户鉴权失败」一类
      *
-     * 判定为启发式(错误码表未能在线核实):code 含 SIGN / APPKEY / APP_KEY / AUTH,
+     * 兼容官方示例中 ATHENTICATION_FAIL 的拼写，以及 SIGN / APPKEY / APP_KEY / AUTH，
      * 或 msg 以整词形式提到 sign / signature / app key。
      */
     public static function isSignError(string $kbzCode, string $kbzMsg = ''): bool
     {
         $code = strtoupper($kbzCode);
-        foreach (['SIGN', 'APPKEY', 'APP_KEY', 'AUTH'] as $needle) {
+        foreach (['SIGN', 'APPKEY', 'APP_KEY', 'AUTH', 'ATHENTICATION_FAIL'] as $needle) {
             if (str_contains($code, $needle)) {
                 return true;
             }
@@ -96,12 +95,6 @@ class KbzPayException extends BusinessException
     public static function isOrderNotFound(string $kbzCode): bool
     {
         $code = strtoupper(trim($kbzCode));
-        if ($code === '') {
-            return false;
-        }
-        if (in_array($code, self::ORDER_NOT_FOUND_CODES, true)) {
-            return true;
-        }
-        return str_contains($code, 'NOT_EXIST') || str_contains($code, 'NOT_FOUND');
+        return in_array($code, self::ORDER_NOT_FOUND_CODES, true);
     }
 }

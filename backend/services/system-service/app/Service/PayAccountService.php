@@ -11,6 +11,7 @@ use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Context\AdminContext;
 use Mtrip\Shared\Exception\BusinessException;
+use Mtrip\Shared\Pay\KbzPay\KbzAccountConfig;
 use Mtrip\Shared\Payment\PaymentCenterClient;
 
 /**
@@ -259,6 +260,13 @@ class PayAccountService
             throw new BusinessException(ErrorCode::PARAM_ERROR, '环境仅支持 uat / prod');
         }
         $account->env = $env;
+        $relay = $env === KbzAccountConfig::ENV_UAT
+            ? rtrim(trim((string) ($input['uatRelayUrl'] ?? $account->uat_relay_url ?? '')), '/')
+            : '';
+        if (! in_array($relay, ['', KbzAccountConfig::UAT_RELAY], true)) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '请选择有效的 KBZ UAT 中转地址');
+        }
+        $account->uat_relay_url = $relay;
         $account->app_id = $this->text($input, 'appId', (string) $account->app_id, 64, true);
         $account->merch_code = $this->text($input, 'merchCode', (string) $account->merch_code, 64, true);
 

@@ -11,7 +11,7 @@ use Mtrip\Shared\Pay\KbzPay\KbzPayClient;
  *
  * 依据:官方 PHP SDK `QueryOrderRequest` 的 biz_content 除 merch_order_id 外还支持
  * `refund_request_no`(与 `mm_order_id`),即退款状态复用 kbz.payment.queryorder(version 3.0)查询,
- * KBZ 没有独立的退款查询接口。返回字段名未能在线核实,由 KbzMmqrChannel::extractRefund 防御式解析。
+ * MMQR 专用查单返回 refund_info。独立 queryrefund 的 MMQR 适用性仍待银行确认。
  */
 class KbzMmqrClient extends KbzPayClient
 {

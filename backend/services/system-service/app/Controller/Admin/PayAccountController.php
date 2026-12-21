@@ -19,7 +19,7 @@ class PayAccountController extends AbstractController
     /** 写接口接受的入参(驼峰) */
     private const INPUT_KEYS = [
         'siteId', 'channelCode', 'accountName', 'mode', 'env', 'appId', 'merchCode', 'appKey',
-        'certPem', 'keyPem', 'keyPwd', 'caPem', 'notifyBaseUrl', 'remark', 'status',
+        'certPem', 'keyPem', 'keyPwd', 'caPem', 'notifyBaseUrl', 'uatRelayUrl', 'remark', 'status',
     ];
 
     #[Inject]

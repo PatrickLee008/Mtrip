@@ -17,6 +17,7 @@ final class KbzAccountConfig
 {
     public const ENV_UAT = 'uat';
     public const ENV_PROD = 'prod';
+    public const UAT_RELAY = 'https://tapi.myanmartrip.com';
 
     public function __construct(
         public readonly string $env,
@@ -29,9 +30,13 @@ final class KbzAccountConfig
         public readonly string $keyPem = '',
         public readonly string $keyPwd = '',
         public readonly string $caPem = '',
+        public readonly string $uatRelayUrl = '',
     ) {
         if ($env !== self::ENV_UAT && $env !== self::ENV_PROD) {
             throw new \InvalidArgumentException('KBZPay env 只能是 uat 或 prod');
+        }
+        if ($env === self::ENV_UAT && ! in_array($uatRelayUrl, ['', self::UAT_RELAY], true)) {
+            throw new \InvalidArgumentException('KBZ UAT 中转地址无效');
         }
     }
 

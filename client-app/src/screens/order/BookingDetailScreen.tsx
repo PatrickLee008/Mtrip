@@ -352,7 +352,10 @@ export default function BookingDetailScreen() {
     (worst, row) => (orderStatusRank(row.order_status) < orderStatusRank(worst) ? row.order_status : worst),
     rows[0].order_status,
   );
-  const confirmed = groupStatus !== ORDER_STATUS.PENDING;
+  const awaitingPayment = groupStatus === ORDER_STATUS.PENDING;
+  const closed = groupStatus === ORDER_STATUS.EXPIRED || groupStatus === ORDER_STATUS.CANCELLED;
+  const unpaid = awaitingPayment || (closed && !order.pay_time);
+  const confirmed = !awaitingPayment && !closed;
   const tone = confirmed ? colors.statusPaid : colors.orange;
 
   const roomCount = rows.reduce((sum, row) => sum + row.quantity, 0);
@@ -400,24 +403,19 @@ export default function BookingDetailScreen() {
               <HomeIcon name={confirmed ? 'checkmarkCircle' : 'clock'} size={40} color={tone} />
             </View>
             <Text style={styles.resultTitle}>
-              {t(
-                confirmed
-                  ? 'hotels.booking.success.confirmedTitle'
-                  : 'hotels.booking.success.confirmingTitle',
-              )}
+              {t(confirmed ? 'hotels.booking.success.confirmedTitle' : ORDER_STATUS_I18N[groupStatus])}
             </Text>
-            <Text style={styles.resultDesc}>
-              {t(
-                confirmed
-                  ? 'hotels.booking.success.confirmedDesc'
-                  : 'hotels.booking.success.confirmingDesc',
-              )}
-            </Text>
+            {!closed && (
+              <Text style={styles.resultDesc}>
+                {t(awaitingPayment ? 'hotels.booking.payment.roomNotice' : 'hotels.booking.success.confirmedDesc')}
+              </Text>
+            )}
             <Text style={styles.voucherHotel}>{hotelName}</Text>
 
             <BookingStatusRows
               paymentLabel={t('hotels.booking.success.paymentStatus')}
-              paymentBadge={t('hotels.booking.success.paid')}
+              unpaid={unpaid}
+              paymentBadge={t(unpaid ? 'order.status.pending' : 'hotels.booking.success.paid')}
               bookingLabel={t('hotels.booking.success.bookingStatus')}
               /* 一行一个预订:多房间标房号,单房间不标(与结果页同一口径) */
               rows={rows.map((row, i) => ({

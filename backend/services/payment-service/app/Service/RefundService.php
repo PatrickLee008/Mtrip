@@ -26,13 +26,14 @@ use Psr\Log\LoggerInterface;
  * - 终态写 outbox(refunded / refund_failed)。
  *
  * 退款状态查询协议依据:官方 SDK QueryOrderRequest 支持 refund_request_no,故用 queryorder(v3)+ refund_request_no,
- * 从响应顶层 refund_status 或 refund_info 数组中按 refund_request_no 匹配(字段名为推断,联调校准)。
+ * 从响应顶层 refund_status 或 refund_info 数组中按 refund_request_no 匹配。
  */
 class RefundService
 {
     /** 创建时 KBZ 结果未知(网络 / 验签 / 协议),refund-sync 查不到时允许以同一 refund_request_no 重发一次 */
     public const REASON_UNCONFIRMED = 'UNCONFIRMED_SEND';
     public const REASON_RESENT = 'RESENT';
+    private const REASON_REVIEW = 'KBZ_REVIEW_REQUIRED';
 
     /** 处理中超过该时长仍查不到的退款不再自动处理,只告警(秒) */
     private const GIVE_UP_AFTER = 86400;
@@ -148,9 +149,15 @@ class RefundService
                 'refundNo' => (string) $refund['refund_no'],
                 'orderNo' => (string) $tx['pay_no'],
                 'amount' => PaymentRules::fromCents((int) PaymentRules::toCents((string) $refund['amount'])),
+                'currency' => (string) $refund['currency'],
                 'reason' => (string) $refund['reason'],
             ]);
         } catch (KbzPayException $e) {
+            if ($e->kind() === KbzPayException::KIND_PROTOCOL || in_array($e->kbzCode(), ['REFUND_ALREADY_SUCCESS', 'REFUND_DUPLICATED'], true)) {
+                // 已收到冲突结果，允许后续查单，但不按网络超时自动重发。
+                $this->flagReview($refundId, $e->kbzCode() ?: 'INVALID_RESPONSE');
+                return;
+            }
             if ($this->isUnknownOutcome($e)) {
                 Db::table('pay_refund')->where('id', $refundId)->where('status', PaymentRules::REFUND_PROCESSING)
                     ->where('fail_reason', '')->update(['fail_reason' => self::REASON_UNCONFIRMED]);
@@ -171,6 +178,10 @@ class RefundService
             return;
         }
 
+        if ($result['refundStatus'] === 'REFUND_DUPLICATED') {
+            $this->flagReview($refundId, 'REFUND_DUPLICATED');
+            return;
+        }
         $raw = json_encode(['source' => 'refund', 'refund_status' => $result['refundStatus'],
             'channel_refund_no' => $result['channelRefundNo']], JSON_UNESCAPED_SLASHES) ?: null;
         if ($result['localStatus'] === PaymentRules::REFUND_PROCESSING) {
@@ -185,11 +196,20 @@ class RefundService
         $this->finalize($refundId, (int) $result['localStatus'], $result['channelRefundNo'], $failReason, $raw);
     }
 
-    /** 网络 / 协议 / 响应验签失败(KBZ 未返回错误码)= KBZ 是否受理未知 */
+    /** 保留退款占额，避免误报退款失败后再次退款。仅首次告警，后续仍可通过明确查单结果收敛。 */
+    private function flagReview(int $id, string $reason): void
+    {
+        $changed = Db::table('pay_refund')->where('id', $id)->where('status', PaymentRules::REFUND_PROCESSING)
+            ->where('fail_reason', '<>', self::REASON_REVIEW)->update(['fail_reason' => self::REASON_REVIEW]);
+        if ($changed === 1) {
+            $this->logger()->error('kbz_refund_review_required', ['refundId' => $id, 'reason' => $reason]);
+        }
+    }
+
+    /** 网络 / 响应验签失败(KBZ 未返回错误码)= KBZ 是否受理未知 */
     private function isUnknownOutcome(KbzPayException $e): bool
     {
         return $e->kind() === KbzPayException::KIND_NETWORK
-            || $e->kind() === KbzPayException::KIND_PROTOCOL
             || ($e->kind() === KbzPayException::KIND_SIGN && $e->kbzCode() === '');
     }
 
@@ -270,8 +290,12 @@ class RefundService
         $age = time() - (int) PaymentRules::parseUtc((string) $refund['created_at']);
         try {
             $found = (new KbzMmqrChannel($this->resolver->configForTransaction($tx)))
-                ->queryRefund((string) $tx['pay_no'], (string) $refund['refund_no']);
+                ->queryRefund((string) $tx['pay_no'], (string) $refund['refund_no'], (string) $refund['amount'], (string) $refund['currency']);
         } catch (KbzPayException $e) {
+            if ($e->kind() === KbzPayException::KIND_PROTOCOL || $e->kbzCode() === 'REFUND_DUPLICATED') {
+                $this->flagReview((int) $refund['id'], $e->kbzCode() ?: 'INVALID_QUERY_RESPONSE');
+                return;
+            }
             $this->logger()->warning('refund_query_failed', ['refundNo' => $refund['refund_no'], 'kind' => $e->kind(), 'code' => $e->kbzCode()]);
             return;
         } catch (BusinessException $e) {
@@ -287,10 +311,13 @@ class RefundService
             return;
         }
         if ($found['found']) {
-            return; // REFUNDING
+            if ($found['localStatus'] === null || $age > self::GIVE_UP_AFTER) {
+                $this->flagReview((int) $refund['id'], $found['refundStatus'] === 'REFUND_DUPLICATED' ? 'REFUND_DUPLICATED' : 'UNRESOLVED');
+            }
+            return; // 仍在处理或等待人工核对
         }
         if ($age > self::GIVE_UP_AFTER) {
-            $this->logger()->error('refund_unresolved 退款超过 24 小时未能在 KBZ 查到,需人工核对', ['refundNo' => $refund['refund_no']]);
+            $this->flagReview((int) $refund['id'], 'NOT_FOUND_AFTER_24H');
             return;
         }
         if ((string) $refund['fail_reason'] === self::REASON_UNCONFIRMED && $age > 120) {
