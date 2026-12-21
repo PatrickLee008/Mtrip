@@ -2034,6 +2034,9 @@
           "pool": "Indoor Pool",
           "breakfast": "Good Breakfast"
         },
+        "viewRates": "View nightly rates",
+        "rateNote": "Rates can vary by date. The average is the room subtotal divided by the number of nights. Prices are for one room before discounts and fees.",
+        "roomSubtotal": "Room subtotal",
         "averageNight": "Average per night",
         "estimate": "Estimated {{amount}}",
         "perNight": "/ night",

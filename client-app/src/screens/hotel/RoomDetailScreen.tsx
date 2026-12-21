@@ -43,6 +43,7 @@ import { useTranslation } from 'react-i18next';
 import { cancellationPolicyText } from '@/components/hotel/booking/bookingFormat';
 import { fetchHotelDetail } from '@/api/goods';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
+import NightlyRates from '@/components/hotel/NightlyRates';
 import HomeIcon from '@/components/home/HomeIcon';
 import { roomFacility } from '@/components/hotel/hotelInfoIcons';
 import { realRoomCartEntry, realRoomCover } from '@/components/hotel/HotelRoomsTab';
@@ -110,7 +111,7 @@ export default function RoomDetailScreen() {
   /** 与购物车/详情页底栏同口径:缺日期按 1 晚 */
   const nights = nightsBetween(params.checkIn, params.checkOut);
   const hasDates = Boolean(params.checkIn && params.checkOut);
-  const total = price * nights;
+  const total = sku.stay_total_price ?? price * nights;
 
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
   const images = (sku.images ?? [])
@@ -193,7 +194,7 @@ export default function RoomDetailScreen() {
               {sku.room_name ?? `#${sku.id}`}
             </Text>
             <View style={styles.priceRow}>
-              <Text style={styles.startsAt}>{t('hotels.detail.roomDetail.startsAt')}</Text>
+              <Text style={styles.startsAt}>{t(sku.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.detail.roomDetail.startsAt')}</Text>
               <Text style={styles.startsAtPrice}>{formatMoney(price, currency)}</Text>
             </View>
             <View style={styles.divider} />
@@ -261,6 +262,7 @@ export default function RoomDetailScreen() {
                   <Text style={styles.summaryValue}>{nights}</Text>
                 </View>
               ) : null}
+              <NightlyRates room={sku} />
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>{t('hotels.detail.totalPrice')}</Text>
                 <Text style={styles.totalValue}>{formatMoney(total, currency)}</Text>
@@ -421,6 +423,7 @@ const styles = StyleSheet.create({
   },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   startsAt: {
+    flexShrink: 1,
     fontFamily: fonts.interSemi,
     fontSize: 12,
     lineHeight: 16,
@@ -428,7 +431,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.muted,
   },
-  startsAtPrice: { fontFamily: fonts.interBold, fontSize: 16, lineHeight: 24, color: colors.primary },
+  startsAtPrice: { flexShrink: 0, maxWidth: '65%', textAlign: 'right', fontFamily: fonts.interBold, fontSize: 16, lineHeight: 24, color: colors.primary },
   divider: { height: 1, backgroundColor: colors.softBlue },
   specRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   spec: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -494,10 +497,12 @@ const styles = StyleSheet.create({
   priceCard: { padding: 25, ...shadows.raised },
   summary: { gap: 12, paddingBottom: 8 },
   summaryRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  summaryLabel: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: colors.textSoft },
-  summaryValue: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.heading },
+  summaryLabel: { flexShrink: 1, fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: colors.textSoft },
+  summaryValue: { flexShrink: 0, maxWidth: '65%', textAlign: 'right', fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.heading },
   totalRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 4,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
@@ -550,9 +555,11 @@ const styles = StyleSheet.create({
   barLabel: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.heading },
   barPrice: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
   reserveBtn: {
+    flexShrink: 1,
+    marginLeft: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: 20,
     paddingVertical: 16,
     borderRadius: radius.btn,
     backgroundColor: colors.primary,

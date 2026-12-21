@@ -117,7 +117,10 @@ export function fetchHotelDetail(
   propertyId: number,
   dates?: { checkIn?: string; checkOut?: string; citizen?: number; rooms?: number; adults?: number; children?: number },
 ): Promise<GoodsDetail> {
-  return get('/api/v1/app/hotels/detail', { propertyId, ...dates });
+  return get('/api/v1/app/hotels/detail', {
+    propertyId, ...dates,
+    includeNightlyRates: dates?.checkIn && dates.checkOut ? 1 : undefined,
+  });
 }
 
 /**

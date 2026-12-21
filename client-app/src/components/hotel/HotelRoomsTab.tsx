@@ -16,7 +16,8 @@
  */
 
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
@@ -24,6 +25,7 @@ import { TEMP_ROOM_COVERS } from '@/assets/tempImages';
 import { EmptyView } from '@/components/common/StateViews';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import HotelRoomCard from '@/components/hotel/HotelRoomCard';
+import { estimatedNightlyPrice } from '@/components/hotel/booking/bookingFormat';
 import { detailShared } from '@/components/hotel/detailShared';
 import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -88,7 +90,7 @@ export function realRoomCover(room: GoodsSku, index: number): ImageSourcePropTyp
 export function realRoomCartEntry(room: GoodsSku, index: number, t: TFunction) {
   return {
     roomKey: `room-${room.id}`,
-    price: Number(room.stay_nightly_price ?? room.base_price),
+    price: estimatedNightlyPrice(room),
     sku: room,
     extra: {
       name: room.room_name ?? `#${room.id}`,
@@ -150,6 +152,7 @@ export default function HotelRoomsTab({
             return (
               <HotelRoomCard
                 key={room.id}
+                room={room}
                 gradientKey={`room-${room.id}`}
                 cover={realRoomCover(room, index)}
                 photoCount={t('hotels.detail.photoCount', { index: Math.min(1, images.length || 1), total: Math.max(1, images.length || 1) })}
@@ -256,7 +259,7 @@ export default function HotelRoomsTab({
 
 const styles = StyleSheet.create({
   root: { gap: 24 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  head: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
 
   unitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   unitLabel: {

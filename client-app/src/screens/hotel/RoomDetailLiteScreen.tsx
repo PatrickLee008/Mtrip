@@ -61,6 +61,7 @@ import { fetchHotelDetail } from '@/api/goods';
 import { TEMP_HOTEL_COVERS } from '@/assets/tempImages';
 import EdgeGradient from '@/components/common/EdgeGradient';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
+import NightlyRates from '@/components/hotel/NightlyRates';
 import HomeIcon from '@/components/home/HomeIcon';
 import { roomFacility } from '@/components/hotel/hotelInfoIcons';
 import { nightsBetween } from '@/components/hotel/booking/bookingFormat';
@@ -127,7 +128,7 @@ export default function RoomDetailLiteScreen() {
     : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
   const amenities = (sku.facilities ?? []).map(value => roomFacility(value, t));
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
-  const total = nights > 0 ? price * nights : price;
+  const total = sku.stay_total_price ?? (nights > 0 ? price * nights : price);
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
   const images = (sku.images ?? [])
     .map((uri) => resolveMediaUri(uri))
@@ -267,7 +268,7 @@ export default function RoomDetailLiteScreen() {
                 <Text style={styles.sectionTitle}>{t('hotels.lite.room.priceSummary')}</Text>
 
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>{t('hotels.lite.room.pricePerNightPlain')}</Text>
+                  <Text style={styles.summaryLabel}>{t(sku.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.lite.room.pricePerNightPlain')}</Text>
                   <Text style={styles.summaryValue}>{formatMoney(price, currency)}</Text>
                 </View>
                 {nights > 0 ? (
@@ -277,6 +278,7 @@ export default function RoomDetailLiteScreen() {
                   </View>
                 ) : null}
 
+                <NightlyRates room={sku} />
                 <View style={styles.totalRow}>
                   <Text style={styles.totalLabel}>{t('hotels.lite.totalPrice')}</Text>
                   <Text style={styles.totalValue}>{formatMoney(total, currency)}</Text>
@@ -384,6 +386,7 @@ const styles = StyleSheet.create({
   },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   priceLabel: {
+    flexShrink: 1,
     fontFamily: fonts.interSemi,
     fontSize: 12,
     lineHeight: 16,
@@ -391,7 +394,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.textSoft,
   },
-  priceValue: { fontFamily: fonts.interBold, fontSize: 20, lineHeight: 24, color: colors.primary },
+  priceValue: { flexShrink: 0, maxWidth: '65%', textAlign: 'right', fontFamily: fonts.interBold, fontSize: 20, lineHeight: 24, color: colors.primary },
   divider: { height: 1, backgroundColor: colors.softBlue },
 
   metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
@@ -441,10 +444,12 @@ const styles = StyleSheet.create({
      与 theme 的 `shadows.raised` 规格逐字一致(覆盖共用 card 的 subtle) */
   priceCard: { borderRadius: 20, padding: 24, ...shadows.raised },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  summaryLabel: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: colors.textSoft },
-  summaryValue: { fontFamily: fonts.interSemi, fontSize: 20, lineHeight: 24, color: colors.heading },
+  summaryLabel: { flexShrink: 1, fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: colors.textSoft },
+  summaryValue: { flexShrink: 0, maxWidth: '65%', textAlign: 'right', fontFamily: fonts.interSemi, fontSize: 20, lineHeight: 24, color: colors.heading },
   totalRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 4,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,

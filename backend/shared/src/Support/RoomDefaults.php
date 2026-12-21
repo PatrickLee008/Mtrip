@@ -7,6 +7,28 @@ namespace Mtrip\Shared\Support;
 /** Used only when a date has no explicit inventory record. */
 final class RoomDefaults
 {
+    /** 入住日计价，退房日不计。每间未折扣金额，合计不从已四舍五入的均价反推。 */
+    public static function stayPrices(array $room, array $dailyStock, string $checkIn, int $nights, bool $citizen, bool $breakdown): array
+    {
+        if ($nights < 1) return [];
+        $day = new \DateTimeImmutable($checkIn);
+        $total = 0.0;
+        $rates = [];
+        for ($i = 0; $i < $nights; ++$i) {
+            $date = $day->format('Y-m-d');
+            $price = self::nightlyPrice($room, $date, $citizen, $dailyStock[$date] ?? null);
+            $total += $price;
+            if ($breakdown) $rates[] = ['date' => $date, 'price' => $price];
+            $day = $day->modify('+1 day');
+        }
+        $result = ['stay_nightly_price' => round($total / $nights, 2)];
+        if ($breakdown) {
+            $result['stay_total_price'] = round($total, 2);
+            $result['stay_rates'] = $rates;
+        }
+        return $result;
+    }
+
     public static function nightlyPrice(array $room, string $date, bool $citizen, ?array $stock = null): float
     {
         $citizenPrice = (float) ($stock === null ? ($room['base_price_citizen'] ?? 0) : ($stock['price_citizen'] ?? 0));

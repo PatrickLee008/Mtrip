@@ -2034,6 +2034,9 @@
           "pool": "室内泳池",
           "breakfast": "优质早餐"
         },
+        "viewRates": "查看每晚房价",
+        "rateNote": "不同日期的房价可能不同。每晚均价为房费小计除以入住晚数。以下为一间房的价格，未计优惠和手续费。",
+        "roomSubtotal": "房费小计",
         "averageNight": "平均每晚",
         "estimate": "预估 {{amount}}",
         "perNight": "/ 晚",

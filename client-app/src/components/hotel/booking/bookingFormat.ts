@@ -10,6 +10,14 @@
  */
 
 import type { TFunction } from 'i18next';
+import type { GoodsSku } from '@/types/models';
+
+/** 购物车与预订页按晚预估，保留精度到合计后再显示，最终以服务端试算为准。 */
+export function estimatedNightlyPrice(room: GoodsSku): number {
+  return room.stay_total_price != null && room.stay_rates?.length
+    ? room.stay_total_price / room.stay_rates.length
+    : Number(room.stay_nightly_price ?? room.base_price);
+}
 
 /** `YYYY-MM-DD` → Date(本地时区,避免 UTC 解析导致差一天) */
 export function parseDateKey(key: string): Date {

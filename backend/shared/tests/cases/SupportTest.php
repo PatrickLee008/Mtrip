@@ -202,6 +202,28 @@ MiniTest::add('OrderNoGenerator 连续生成不重复(1000次)', static function
 });
 
 // ---------- RoomDefaults ----------
+MiniTest::add('RoomDefaults: legacy average, daily overrides, checkout exclusion and exact stay total', static function (): void {
+    $room = ['base_price' => 50000, 'weekend_price' => 50000, 'base_price_citizen' => 40000];
+    $stock = [
+        '2026-12-18' => ['price' => 60000, 'price_citizen' => 45000],
+        '2026-12-19' => ['price' => 60000],
+        '2026-12-23' => ['price' => 90000],
+    ];
+    foreach ([2 => 55000.0, 5 => 54000.0, 6 => 53333.33] as $nights => $avg) {
+        $old = RoomDefaults::stayPrices($room, $stock, '2026-12-17', $nights, false, false);
+        MiniTest::assertSame(['stay_nightly_price' => $avg], $old);
+        $new = RoomDefaults::stayPrices($room, $stock, '2026-12-17', $nights, false, true);
+        MiniTest::assertSame($avg, $new['stay_nightly_price']);
+        MiniTest::assertSame($nights, count($new['stay_rates']));
+        MiniTest::assertSame([2 => 110000.0, 5 => 270000.0, 6 => 320000.0][$nights], $new['stay_total_price']);
+    }
+    $local = RoomDefaults::stayPrices($room, $stock, '2026-12-17', 3, true, true);
+    MiniTest::assertSame([40000.0, 45000.0, 60000.0], array_column($local['stay_rates'], 'price'));
+    $dates = RoomDefaults::stayPrices($room, [], '2026-12-31', 2, false, true);
+    MiniTest::assertSame(['2026-12-31', '2027-01-01'], array_column($dates['stay_rates'], 'date'));
+    MiniTest::assertSame([], RoomDefaults::stayPrices($room, [], '2026-12-17', 0, false, true));
+});
+
 MiniTest::add('RoomDefaults::stock 显式配额优先,0 视为未设置回退物理房量', static function (): void {
     // 显式设置(> 0):无日历记录时按它作为默认可售配额
     MiniTest::assertSame(3, RoomDefaults::stock(['launch_stock' => 3, 'base_stock' => 8]), '显式配额优先');

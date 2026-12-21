@@ -26,6 +26,8 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
+import type { GoodsSku } from '@/types/models';
+import NightlyRates from './NightlyRates';
 import RoomStepper from '@/components/hotel/RoomStepper';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -63,6 +65,7 @@ interface Props {
   /** 促销小字,不传就不渲染 */
   promo?: string | null;
   price: string;
+  room?: GoodsSku;
   perNightLabel?: string | null;
   /** 未选态的按钮文案(Choose);已选态是加减器,没有文案 */
   selectLabel: string;
@@ -101,6 +104,7 @@ export default function HotelRoomCard({
   strike,
   promo,
   price,
+  room,
   perNightLabel,
   selectLabel,
   maxQuantity,
@@ -199,7 +203,7 @@ export default function HotelRoomCard({
         {/* 标题行 */}
         <View style={styles.row}>
           <View style={styles.titleGroup}>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={2}>
               {name}
             </Text>
             {leftLabel ? (
@@ -215,20 +219,20 @@ export default function HotelRoomCard({
           </Pressable>
         </View>
 
-        {/* 参数行(与设施行的图标设计稿是实色 #191A25,比同排文字深,不跟文字共用 --text-2) */}
+        {/* 参数与设施图标跟随说明文字使用次要色 */}
         <View style={styles.row}>
           <View style={styles.spec}>
-            <HomeIcon name="guests" size={9.333} color={colors.body} />
+            <HomeIcon name="guests" size={9.333} color={colors.textSoft} />
             <Text style={styles.specText}>{guestsLabel}</Text>
           </View>
           <View style={styles.spec}>
             {Array.from({ length: bedCount }, (_, i) => (
-              <HomeIcon key={i} name="bedSize" width={11.667} height={8.167} color={colors.body} />
+              <HomeIcon key={i} name="bedSize" width={11.667} height={8.167} color={colors.textSoft} />
             ))}
             <Text style={styles.specText}>{bedLabel}</Text>
           </View>
           <View style={styles.spec}>
-            <HomeIcon name="roomArea" size={12.763} color={colors.body} />
+            <HomeIcon name="roomArea" size={12.763} color={colors.textSoft} />
             <Text style={styles.specText}>{areaLabel}</Text>
           </View>
         </View>
@@ -240,7 +244,7 @@ export default function HotelRoomCard({
             <View style={styles.facilityRow}>
               {facilities.map((f) => (
                 <View key={f.key} style={[styles.facility, f.icon === 'airConditioning' && styles.wideFacility]}>
-                  <HomeIcon name={f.icon} size={f.size} color={colors.body} />
+                  <HomeIcon name={f.icon} size={f.size} color={colors.textSoft} />
                   <Text style={styles.facilityText}>{f.label}</Text>
                 </View>
               ))}
@@ -251,7 +255,7 @@ export default function HotelRoomCard({
 
         {/* 价格行 */}
         <View style={styles.row}>
-          <View>
+          <View style={styles.priceBlock}>
             {strike || promo ? (
               <View style={styles.promoRow}>
                 {strike ? <Text style={styles.strike}>{strike}</Text> : null}
@@ -281,6 +285,7 @@ export default function HotelRoomCard({
             </Pressable>
           )}
         </View>
+        {room && <NightlyRates room={room} />}
       </View>
     </View>
   );
@@ -377,8 +382,9 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 12, backgroundColor: colors.surface },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
 
-  titleGroup: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  titleGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, flex: 1, minWidth: 0 },
   name: {
+    minWidth: 0,
     fontFamily: fonts.outfitSemi,
     fontSize: 16,
     lineHeight: 24,
@@ -386,12 +392,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   leftBadge: {
+    maxWidth: '100%',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: radius.card,
     backgroundColor: colors.softBlue,
   },
   leftBadgeText: {
+    lineHeight: 16,
     fontFamily: fonts.interSemi,
     fontSize: 14,
     color: colors.textSoft,
@@ -416,7 +424,7 @@ const styles = StyleSheet.create({
   /* 设施行上下两条线取导出资产 Line 3 的实际描边 #D9E1FB(= --secondary),不是通用的浅灰分隔线 */
   divider: { height: 1, backgroundColor: colors.softBlue },
   facilityRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  facility: { flex: 1, alignItems: 'center' },
+  facility: { flex: 1, minWidth: 0, alignItems: 'center' },
   wideFacility: { minWidth: 66 },
   facilityText: {
     maxWidth: '100%',
@@ -427,7 +435,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  promoRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  promoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   strike: {
     fontFamily: fonts.interSemi,
     fontSize: 10,
@@ -439,7 +447,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: colors.primary,
   },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  priceBlock: { maxWidth: '100%' },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 4 },
   price: {
     fontFamily: fonts.interSemi,
     fontSize: 16,

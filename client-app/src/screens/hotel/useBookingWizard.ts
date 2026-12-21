@@ -45,6 +45,7 @@ import { apiTripCreate, apiTripPay } from '@/api/trip';
 import { API_CODE, type PriceChangeDetail } from '@/api/types';
 import { fetchTravelerList } from '@/api/user';
 import {
+  estimatedNightlyPrice,
   formatDayMonth,
   nightsBetween,
   nightsLabel,
@@ -371,7 +372,7 @@ export function useBookingWizard({
    * 真实模式:房型卡带 `propertyId` / `roomTypeId` 进来时,拉一次 `/hotels/detail`,
    * 用真实酒店名、房型名与 `base_price` 覆盖演示数据。
    *
-   * 价格口径按后端来:房费 = `base_price × 晚数 × 间数`;**不加税费、不加加购**
+   * 价格口径按后端来:房费按入住区间逐晚合计，缺少报价时回退基础价;**不加税费、不加加购**
    *   —— 后端 `OrderController::create` 的价钱来自锁库存的日历价,再减长住折扣与优惠券,
    *      没有税费概念;加购(早餐/接送/保险)后端也没有价目表,本次只在页面内展示、不提交。
    * 最终实付以 `create` 返回的 `priceDetail.payAmount` 为准。
@@ -400,7 +401,7 @@ export function useBookingWizard({
         const sku = (detail.skus ?? []).find((r) => r.id === roomTypeId);
         if (!sku) return;
         setRefundRules(detail.refundRules ?? []);
-        const unit = Number(sku.stay_nightly_price ?? sku.base_price) || 0;
+        const unit = estimatedNightlyPrice(sku) || 0;
         setStays([
           scaleStay({
             key: `property-${propertyId}-room-${roomTypeId}`,

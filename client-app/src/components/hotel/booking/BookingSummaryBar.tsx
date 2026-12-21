@@ -10,7 +10,8 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import HomeIcon from '@/components/home/HomeIcon';
@@ -43,7 +44,7 @@ export default function BookingSummaryBar({
           <Text style={bookingShared.overline}>{t('hotels.booking.dates.duration')}</Text>
           <View style={styles.chipRow}>
             <View style={[styles.chip, styles.flex]}>
-              <Text style={styles.chipText} numberOfLines={1}>
+              <Text style={styles.chipText}>
                 {checkInLabel}
               </Text>
             </View>
@@ -51,7 +52,7 @@ export default function BookingSummaryBar({
               <HomeIcon name="arrowLeft" size={20} color={colors.primary} />
             </View>
             <View style={[styles.chip, styles.flex]}>
-              <Text style={styles.chipText} numberOfLines={1}>
+              <Text style={styles.chipText}>
                 {checkOutLabel}
               </Text>
             </View>
@@ -92,7 +93,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.pageBg,
   },
-  chipText: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 24, color: colors.heading },
+  chipText: { textAlign: 'center', fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 24, color: colors.heading },
   chipMuted: {
     fontFamily: fonts.interSemi,
     fontSize: 12,

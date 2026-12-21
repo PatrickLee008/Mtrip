@@ -209,17 +209,13 @@ final class HotelController extends AbstractController
             || LongStayOffer::tier($tiers, $propertyId, $nights));
         $citizen = $this->intInput('citizen') === 1;
         $stocks = $eligible ? self::stockMap($siteId, [$propertyId], $checkIn, self::shiftDate($checkOut, -1)) : null;
-        return array_map(static function (array $room) use ($valid, $stocks, $checkIn, $nights, $citizen, $tiers, $propertyId): array {
+        $breakdown = $this->intInput('includeNightlyRates') === 1;
+        return array_map(static function (array $room) use ($valid, $stocks, $checkIn, $nights, $citizen, $tiers, $propertyId, $breakdown): array {
             if ($valid) $room['available'] = 0;
             if ($stocks !== null && ($nights <= LongStayOffer::ORDINARY_NIGHTS
                 || LongStayOffer::tier($tiers, $propertyId, $nights, (int) $room['id']))) {
                 $room['available'] = self::minAvailable($room, $stocks, $checkIn, $nights);
-                $total = 0.0;
-                for ($i = 0; $i < $nights; $i++) {
-                    $day = self::shiftDate($checkIn, $i);
-                    $total += RoomDefaults::nightlyPrice($room, $day, $citizen, $stocks[$room['id']][$day] ?? null);
-                }
-                $room['stay_nightly_price'] = round($total / $nights, 2);
+                $room += RoomDefaults::stayPrices($room, $stocks[$room['id']] ?? [], $checkIn, $nights, $citizen, $breakdown);
             }
             unset($room['base_stock'], $room['launch_stock']);
             return $room;

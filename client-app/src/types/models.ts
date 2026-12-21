@@ -171,6 +171,9 @@ export interface GoodsSku {
   goods_id: number;
   base_price: string;
   stay_nightly_price?: number;
+  /** 每间折扣前的逐晚报价和准确合计。无日期或旧服务端不返回。 */
+  stay_total_price?: number;
+  stay_rates?: { date: string; price: number }[];
   base_stock: number;
   status: number;
   sort: number;

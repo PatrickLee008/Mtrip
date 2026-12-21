@@ -27,6 +27,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import NightlyRates from '@/components/hotel/NightlyRates';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -191,6 +192,7 @@ export default function LiteRoomCard({
           </Pressable>
         )}
       </View>
+      <NightlyRates room={sku} />
     </View>
   );
 }
@@ -279,7 +281,7 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   promo: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.primary },
-  priceLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  priceLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   price: { fontFamily: fonts.interSemi, fontSize: 20, lineHeight: 24, color: colors.primary },
   perNight: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 20, color: colors.textSoft },
 
