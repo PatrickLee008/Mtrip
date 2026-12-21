@@ -232,6 +232,58 @@ try {
     check($names === ['Dashboard Property One', 'Dashboard Property One B'],
         'G recent bookings join the property name and stay inside the merchant scope');
     check($earnings['startDate'] !== '' && $earnings['endDate'] === $today, 'G dashboard echoes the applied date range');
+
+    // 首页使用今日房量，不复用收益页的区间均值。B 没有日库存，入住覆盖查询末日。
+    Db::table('merchant_store')->where('id', $propertyOneB)->update([
+        'kyc_status' => 1, 'content_status' => 2, 'content_approved_version' => 1, 'publish_status' => 1,
+    ]);
+    $orders[] = $stay = $flowOrder([
+        'property_id' => $propertyOneB, 'room_type_id' => $roomTypes[0], 'quantity' => 2,
+        'use_date' => $today, 'end_date' => date('Y-m-d', strtotime('+2 days')),
+        'total_amount' => 1234.56, 'pay_method' => 4, 'payment_status' => 1, 'booking_status' => 2,
+    ]);
+    $home = dashboardFor($one)['data'];
+    check($home['kpi']['totalRooms'] === 20 && $home['kpi']['availableRooms'] === 13
+        && $home['kpi']['occupancyToday'] === 35.0, 'Dashboard aggregates occupied and available rooms across properties');
+    $hotels = array_column($home['propertyPerformance'], null, 'propertyId');
+    check($hotels[$propertyOne]['occupancyRate'] === 50.0 && $hotels[$propertyOneB]['occupancyRate'] === 20.0,
+        'Property occupancy includes the last night in the window and excludes departures');
+    check($hotels[$propertyOne]['publicationStatus'] === 'draft' && $hotels[$propertyOneB]['publicationStatus'] === 'published',
+        'Publication differs for hotels with identical operating status');
+    check($home['kpi']['pendingBookingCount'] === 1, 'Pending bookings exclude confirmed reservations');
+    check($home['trend'][6]['createdBookingCount'] === $home['kpi']['todayBookingCount']
+        && $home['trend'][6]['createdBookingCount'] === array_sum(array_column($hotels, 'todayBookings')),
+        'New booking trend agrees with hotel counts while paid volume retains the payment date');
+    $filtered = dashboardForProperties($one, [$propertyOne, $propertyOneB], $propertyOneB)['data'];
+    check($filtered['kpi']['totalRooms'] === 10 && $filtered['kpi']['availableRooms'] === 8
+        && $filtered['kpi']['occupancyToday'] === 20.0 && $filtered['kpi']['pendingBookingCount'] === 0,
+        'Selected property filters room and booking totals');
+    $operation = array_column($filtered['todayOperations'], null, 'orderId')[$stay];
+    check($operation['totalAmount'] === 1234.56 && $operation['currency'] === 'MMK'
+        && $operation['payMethod'] === 4 && $operation['paymentStatus'] === 1 && $operation['bookingStatus'] === 2,
+        'Today operations expose the booking amount, room currency and both status axes');
+    check($empty['data']['kpi']['totalRooms'] === 0 && $empty['data']['kpi']['occupancyToday'] === null,
+        'No inventory does not cause division by zero');
+    $roomTypes[] = $extraRoom = (int) Db::table('hotel_room_type')->insertGetId([
+        'site_id' => 991, 'property_id' => $propertyOneB, 'room_name' => 'Partial inventory',
+        'base_stock' => 5, 'status' => 1, 'currency' => 'MMK',
+    ]);
+    $stocks[] = (int) Db::table('goods_daily_stock')->insertGetId([
+        'site_id' => 991, 'property_id' => $propertyOneB, 'sku_type' => 1, 'sku_id' => $extraRoom,
+        'stock_date' => $today, 'price' => 100, 'stock_total' => 3, 'stock_sold' => 1,
+    ]);
+    $orders[] = $flowOrder([
+        'property_id' => $propertyOneB, 'room_type_id' => $extraRoom, 'use_date' => $today,
+        'end_date' => date('Y-m-d', strtotime('+1 day')),
+    ]);
+    Db::table('merchant_store')->where('id', $propertyOneB)->update(['publish_status' => 2]);
+    Db::table('merchant_store')->where('id', $propertyOne)->update(['kyc_status' => 3]);
+    $partial = dashboardFor($one)['data'];
+    $hotels = array_column($partial['propertyPerformance'], null, 'propertyId');
+    check($partial['kpi']['totalRooms'] === 25 && $partial['kpi']['availableRooms'] === 17
+        && $hotels[$propertyOneB]['occupancyRate'] === 20.0, 'Partial room inventory neither drops unscheduled rooms nor double counts stays');
+    check($hotels[$propertyOne]['publicationStatus'] === 'review' && $hotels[$propertyOneB]['publicationStatus'] === 'unpublished',
+        'Review and unpublished are distinct from active and draft');
 } finally {
     if ($syncLogs) Db::table('order_sync_log')->whereIn('id', $syncLogs)->delete();
     if ($stocks) Db::table('goods_daily_stock')->whereIn('id', $stocks)->delete();

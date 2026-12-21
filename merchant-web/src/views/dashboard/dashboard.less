@@ -1,0 +1,175 @@
+@import '../earnings/tokens.less';
+.dashboard {
+  color: @ea-ink;
+  font-family: @ea-font-body;
+  :deep(.page-body) { background: var(--mtrip-bg-page); }
+}
+header, .filters, .hotel-select, .hotel, .rate, .kpi-top, .sync-error, header a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header, .kpi-top { justify-content: space-between; }
+header, .filters { flex-wrap: wrap; }
+h1, h2, p { margin: 0; }
+h1 { font: 700 20px/30px @ea-font-display; }
+h2, .kpi-top { font: 700 14px/21px @ea-font-display; }
+p, .filters, .panel header a { color: #737584; font-size: 12px; line-height: 18px; }
+.dash-head {
+  margin-bottom: 24px;
+  p { font-size: 14px; line-height: 22px; }
+}
+.tutorial, .hotel-select {
+  background: white;
+  border: 1px solid @ea-line;
+  border-radius: @ea-radius-control;
+  box-shadow: var(--mtrip-shadow-card);
+  color: @ea-ink;
+  font: 600 14px/21px @ea-font-body;
+}
+.tutorial { padding: 9px 16px; &:hover { color: @ea-primary; } }
+.filters {
+  gap: 10px;
+  margin-bottom: 36px;
+  label { letter-spacing: 1px; text-transform: uppercase; }
+}
+.hotel-select {
+  position: relative;
+  min-width: 0;
+  width: 250px;
+  max-width: 100%;
+  .hotel-icon, :deep(.ea-icon) { position: absolute; pointer-events: none; }
+  .hotel-icon { left: 14px; }
+  :deep(.ea-icon) { right: 14px; }
+  select {
+    width: 100%;
+    appearance: none;
+    color: inherit;
+    font: inherit;
+    padding: 19px 38px 19px 50px;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+}
+.sync-error { background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 12px; color: @ea-warn; }
+.overview {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  > * { grid-column: span 4; min-width: 0; }
+  > :nth-child(-n+4) { grid-column: span 3; }
+  :deep(.chart-head > div) { display: flex; width: 100%; align-items: center; justify-content: space-between; }
+  :deep(.chart-subtitle) { margin: 0; padding: 2px 8px; border-radius: 20px; background: #f0f1f4; color: #737584; font-size: 12px; }
+}
+.kpi-card, .panel {
+  border: 1px solid @ea-line;
+  border-radius: @ea-radius-card;
+  background: #fff;
+  box-shadow: var(--mtrip-shadow-card);
+}
+.kpi-card {
+  padding: 19px;
+  color: inherit;
+  &:hover { border-color: @ea-primary; }
+  strong { display: block; margin: 16px 0 2px; font: 700 24px/32px @ea-font-display; overflow-wrap: anywhere; }
+}
+.kpi-icon, .hotel-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: @ea-primary;
+  background: @ea-primary-soft;
+  font-size: 16px;
+  &.green { color: #16a34a; background: #ecf9f2; }
+  &.orange { color: #d97706; background: #fff7ed; }
+}
+.hotel-icon { font-size: 13px; }
+.panel {
+  margin-top: 36px;
+  overflow: hidden;
+  header { min-height: 72px; padding: 14px 20px; }
+  header a { white-space: nowrap; }
+  header a:hover { color: @ea-primary; }
+}
+.table-scroll { overflow-x: auto; }
+table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+}
+th, td { padding: 11px 16px; border-top: 1px solid @ea-line; overflow-wrap: anywhere; }
+th {
+  background: @ea-soft;
+  color: #737584;
+  font-size: 10px;
+  text-transform: uppercase;
+  &:first-child { width: 29%; }
+  &:last-child { width: 16%; }
+}
+.empty { text-align: center; color: @ea-ink-sub; }
+progress {
+  width: 80px;
+  height: 6px;
+  border: none;
+  background: #f1f3f7;
+  border-radius: 6px;
+  accent-color: @ea-primary;
+  &::-webkit-progress-bar { background: #f1f3f7; border-radius: 6px; }
+  &::-webkit-progress-value { background: @ea-primary; border-radius: 6px; }
+}
+.publication {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: #eef0f3;
+  color: #646773;
+  &.published { color: #108542; background: #ecf9f2; }
+  &.review { color: @ea-warn; background: @ea-warn-soft; }
+  &.unpublished { color: #996300; background: #fff7d6; }
+}
+.panel.operations {
+  padding: 0;
+  :deep(.settlement-table) { min-width: 1040px; }
+  :deep(.table-row) {
+    grid-template-columns: 1fr 1fr 1fr 1fr 1fr .9fr 1.1fr;
+    gap: 16px;
+    padding: 12px 24px;
+    min-height: 54px;
+    &:last-child { border-bottom: none; }
+  }
+  :deep(.table-head) { min-height: 44px; }
+  :deep(.cell) { white-space: normal; overflow-wrap: anywhere; }
+  :deep(.cell-ref a) { display: block; color: @ea-primary; }
+  :deep(.cell-ref a:hover) { text-decoration: underline; }
+  :deep(.badge) { padding: 3px 6px; }
+  :deep(.tone-success) { color: #108542; }
+}
+@media (max-width: 1120px) {
+  .overview {
+    > :nth-child(-n+4) { grid-column: span 6; }
+    > .chart-card { grid-column: 1 / -1; }
+  }
+}
+@media (max-width: 740px) {
+  .overview { gap: 12px; }
+  .overview > .kpi-card { grid-column: span 6; padding: 13px; }
+  .overview > .kpi-card:nth-child(7) { grid-column: 1 / -1; }
+  .kpi-card strong { font-size: 19px; line-height: 26px; }
+  .kpi-top { font-size: 12px; }
+  .hotel-select { width: 100%; }
+  .panel { margin-top: 20px; }
+  .filters { margin-bottom: 20px; }
+}
+@media (max-width: 375px) {
+  .overview > .kpi-card { grid-column: 1 / -1; }
+}

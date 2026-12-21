@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Merchant;
 
+use App\Constants\BookingConst;
 use App\Controller\Admin\AbstractAdminController;
 use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Context\MerchantContext;
@@ -19,7 +20,6 @@ class StatsController extends AbstractAdminController
     /** 工作台聚合:KPI / 趋势 / 物业表现 / 今日运营 */
     public function dashboard(): array
     {
-        $merchantIds = $this->scopeMerchantIds();
         $propertyIds = $this->scopePropertyIds();
         $today = date('Y-m-d');
         [$startDate, $endDate] = $this->dateRange();
@@ -45,24 +45,48 @@ class StatsController extends AbstractAdminController
             ->whereIn('property_id', $propertyIds)
             ->whereIn('status', [0, 1]);
 
-        $occupancyTrend = $this->occupancyTrend($propertyIds, $startDate, $endDate);
+        // 首页使用今日快照，收益页和 App 仍使用所选区间的日均值。
+        $fortnight = $this->occupancyWindow($propertyIds, date('Y-m-d', strtotime("{$today} -13 days")), $today);
+        $inventory = $fortnight['lastDay'];
+        $recent = array_slice($fortnight['trend'], -7);
+        $prior = $this->occupancyAverage(array_slice($fortnight['trend'], 0, 7));
+        $average = $this->occupancyAverage($recent);
+        $occupancyTrend = $startDate === $recent[0]['date'] && $endDate === $today
+            ? $recent : $this->occupancyWindow($propertyIds, $startDate, $endDate)['trend'];
+        $currency = (string) Db::connection('system')->table('sys_site')->where('id', MerchantContext::siteId())->value('currency');
+        $roomCurrencies = array_unique(array_filter(array_column($inventory, 'currency')));
+        if (count($roomCurrencies) === 1) {
+            $currency = reset($roomCurrencies);
+        }
+        $settlementCurrency = Db::table('merchant_account')->whereNull('deleted_at')
+            ->where('site_id', MerchantContext::siteId())->whereIn('merchant_id', MerchantContext::scopeMerchantIds() ?: [-1])
+            ->where('currency', '<>', '')->orderByDesc('is_default')->orderBy('id')->value('currency');
+        $properties = $this->propertyPerformance($propertyIds, $today, $inventory, $currency);
         $arrivals = $this->guestFlow($propertyIds, 'use_date', $today, 3);
         $departures = $this->guestFlow($propertyIds, 'end_date', $today, 4);
 
         return Result::success([
+            'currency' => $currency,
+            'settlementCurrency' => $settlementCurrency ?: $currency,
             'updatedAt' => date('Y-m-d H:i:s'),
             'startDate' => $startDate,
             'endDate' => $endDate,
             'kpi' => [
-                'totalPropertyCount' => $this->propertyCount($propertyIds),
+                'totalPropertyCount' => count($properties),
+                'totalRooms' => array_sum(array_column($inventory, 'total')),
+                'availableRooms' => array_sum(array_column($inventory, 'available')),
+                'occupancyToday' => $recent[6]['occupancyRate'],
+                'pendingBookingCount' => Db::table('order_main')->whereNull('deleted_at')
+                    ->where('site_id', MerchantContext::siteId())->where('order_type', 1)
+                    ->whereIn('property_id', $propertyIds)->where('booking_status', BookingConst::STATUS_PENDING_PAYMENT)->count(),
                 'todayBookingCount' => (clone $todayOrders)->count(),
                 'todayCheckInCount' => $this->dateOrderCount($propertyIds, 'use_date', $today),
                 'todayCheckOutCount' => $this->dateOrderCount($propertyIds, 'end_date', $today),
                 'currentGuestCount' => $this->currentGuestCount($propertyIds, $today),
-                // 区间日均入住率;无日库存时回退房型基础库存,两者都取不到才为 null
+                // 区间日均入住率；无库存时为 null
                 'occupancyRate' => $this->occupancyAverage($occupancyTrend),
                 // 近 7 日均值 − 前 7 日均值(百分点)
-                'occupancyWeekDelta' => $this->occupancyWeekDelta($propertyIds),
+                'occupancyWeekDelta' => $average === null || $prior === null ? null : round($average - $prior, 1),
                 'todayArrivalGuestCount' => $arrivals['guests'],
                 'todayArrivalGroupCount' => $arrivals['groups'],
                 'todayArrivalRemainingCount' => $arrivals['pending'],
@@ -78,17 +102,11 @@ class StatsController extends AbstractAdminController
             'trend' => $this->trend($propertyIds, $startDate, $endDate),
             'occupancyTrend' => $occupancyTrend,
             'roomTypePerformance' => $this->roomTypePerformance($propertyIds, $startDate, $endDate),
-            'propertyPerformance' => $this->propertyPerformance($propertyIds, $today),
-            'todayOperations' => $this->todayOperations($propertyIds, $today),
+            'propertyPerformance' => $properties,
+            'todayOperations' => $this->todayOperations($propertyIds, $today, $currency),
             'recentBookings' => $this->recentBookings($propertyIds),
             'alerts' => $this->alerts(),
         ]);
-    }
-
-    private function scopeMerchantIds(): array
-    {
-        $ids = MerchantContext::scopeMerchantIds();
-        return $ids === [] ? [0] : $ids;
     }
 
     private function scopePropertyIds(): array
@@ -110,13 +128,6 @@ class StatsController extends AbstractAdminController
             [$start, $end] = [$end, $start];
         }
         return [$start, $end];
-    }
-
-    private function propertyCount(array $propertyIds): int
-    {
-        return Db::table('merchant_store')->whereNull('deleted_at')
-            ->where('site_id', MerchantContext::siteId())->where('business_type', 'hotel')
-            ->whereIn('id', $propertyIds)->count();
     }
 
     private function dateOrderCount(array $propertyIds, string $column, string $date): int
@@ -183,19 +194,17 @@ class StatsController extends AbstractAdminController
             ->whereBetween('pay_time', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
             ->groupBy(Db::raw('DATE(pay_time)'))
             ->selectRaw('DATE(pay_time) AS day, COUNT(*) AS booking_count, COALESCE(SUM(pay_amount),0) AS sales_amount')
-            ->pluck('sales_amount', 'day')
-            ->all();
+            ->get()->keyBy('day');
 
-        $counts = Db::table('order_main')
+        // 首页预订趋势按创建日统计，与物业表一致。收益页 bookingCount 仍按支付日统计。
+        $created = Db::table('order_main')
             ->whereNull('deleted_at')
             ->where('site_id', MerchantContext::siteId())->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
-            ->whereIn('order_status', [1, 2, 3])
-            ->whereBetween('pay_time', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
-            ->groupBy(Db::raw('DATE(pay_time)'))
-            ->selectRaw('DATE(pay_time) AS day, COUNT(*) AS booking_count')
-            ->pluck('booking_count', 'day')
-            ->all();
+            ->whereBetween('created_at', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
+            ->groupBy(Db::raw('DATE(created_at)'))
+            ->selectRaw('DATE(created_at) AS day, COUNT(*) AS booking_count')
+            ->pluck('booking_count', 'day');
 
         $list = [];
         $cursor = strtotime($startDate);
@@ -204,21 +213,26 @@ class StatsController extends AbstractAdminController
             $day = date('Y-m-d', $cursor);
             $list[] = [
                 'date' => $day,
-                'bookingCount' => (int) ($counts[$day] ?? 0),
-                'salesAmount' => round((float) ($rows[$day] ?? 0), 2),
+                'bookingCount' => (int) ($rows[$day]->booking_count ?? 0),
+                'createdBookingCount' => (int) ($created[$day] ?? 0),
+                'salesAmount' => round((float) ($rows[$day]->sales_amount ?? 0), 2),
             ];
             $cursor = strtotime('+1 day', $cursor);
         }
         return $list;
     }
 
-    private function propertyPerformance(array $propertyIds, string $today): array
+    private function propertyPerformance(array $propertyIds, string $today, array $inventory, string $currency): array
     {
         $properties = Db::table('merchant_store')
             ->whereNull('deleted_at')
             ->where('site_id', MerchantContext::siteId())->where('business_type', 'hotel')
             ->whereIn('id', $propertyIds)
-            ->get(['id', 'store_name', 'operating_status'])
+            ->select(['id', 'store_name', 'operating_status', 'kyc_status', 'publish_status', 'content_status', 'content_approved_version'])
+            ->selectRaw('(SELECT v.status FROM merchant_property_content_revision v
+                WHERE v.property_id=merchant_store.id AND v.site_id=merchant_store.site_id
+                ORDER BY v.version DESC, v.id DESC LIMIT 1) AS review_status')
+            ->get()
             ->map(static fn ($row) => (array) $row)
             ->all();
 
@@ -243,23 +257,43 @@ class StatsController extends AbstractAdminController
             ->pluck('total', 'property_id')
             ->all();
 
-        return array_map(static function (array $property) use ($bookingRows, $revenueRows) {
+        return array_map(static function (array $property) use ($bookingRows, $revenueRows, $inventory, $currency) {
             $id = (int) $property['id'];
             return [
                 'propertyId' => $id,
                 'propertyName' => (string) $property['store_name'],
                 'todayBookings' => (int) ($bookingRows[$id] ?? 0),
-                'occupancyRate' => null,
+                'occupancyRate' => $inventory[$id]['rate'] ?? null,
+                'currency' => $inventory[$id]['currency'] ?: $currency,
+                'publicationStatus' => self::publicationStatus($property),
                 'revenueToday' => round((float) ($revenueRows[$id] ?? 0), 2),
                 'status' => (int) $property['operating_status'],
             ];
         }, $properties);
     }
 
-    private function todayOperations(array $propertyIds, string $today): array
+    /** 物业发布进度独立于营业状态。已发布的版本在下一版审核期间仍然生效。 */
+    private static function publicationStatus(array $property): string
+    {
+        return match (true) {
+            in_array((int) $property['kyc_status'], [2, 3], true) => 'review',
+            (int) $property['kyc_status'] === 0 => 'draft',
+            (int) $property['kyc_status'] !== 1 => 'unpublished',
+            (int) $property['publish_status'] === 1 => 'published',
+            (int) $property['content_approved_version'] > 0 => 'unpublished',
+            (int) ($property['review_status'] ?? $property['content_status']) === 1 => 'review',
+            (int) $property['content_status'] === 3 => 'unpublished',
+            default => 'draft',
+        };
+    }
+
+    private function todayOperations(array $propertyIds, string $today, string $currency): array
     {
         return Db::table('order_main as o')
             ->leftJoin('merchant_store as p', 'p.id', '=', 'o.property_id')
+            ->leftJoin('hotel_room_type as r', static function ($join) {
+                $join->on('r.id', '=', 'o.room_type_id')->on('r.site_id', '=', 'o.site_id')->on('r.property_id', '=', 'o.property_id');
+            })
             ->whereNull('o.deleted_at')
             ->where('o.site_id', MerchantContext::siteId())->where('o.order_type', 1)
             ->whereIn('o.property_id', $propertyIds)
@@ -272,9 +306,10 @@ class StatsController extends AbstractAdminController
             ->limit(12)
             ->get([
                 'o.id', 'o.order_no', 'o.contact_name', 'o.contact_phone', 'o.sku_name',
-                'o.use_date', 'o.end_date', 'o.order_status', 'p.store_name',
+                'o.use_date', 'o.end_date', 'o.order_status', 'p.store_name', 'o.total_amount',
+                'o.payment_status', 'o.booking_status', 'o.pay_method', 'r.currency',
             ])
-            ->map(function ($row) {
+            ->map(function ($row) use ($currency) {
                 $row = (array) $row;
                 return [
                     'orderId' => (int) $row['id'],
@@ -286,72 +321,73 @@ class StatsController extends AbstractAdminController
                     'checkIn' => (string) ($row['use_date'] ?? ''),
                     'checkOut' => (string) ($row['end_date'] ?? ''),
                     'status' => (int) $row['order_status'],
+                    'totalAmount' => round((float) $row['total_amount'], 2),
+                    'currency' => $row['currency'] ?: $currency,
+                    'paymentStatus' => (int) $row['payment_status'],
+                    'bookingStatus' => (int) $row['booking_status'],
+                    'payMethod' => (int) $row['pay_method'],
                 ];
             })
             ->all();
     }
 
     /**
-     * 区间内每日入住率(口径见 README/HANDOFF):
-     * 逐物业计算后汇总 —— 该物业该日有 goods_daily_stock 行时取 已售/总量,
-     * 没有日库存行时回退「房型基础库存为分母 + 在住间夜数为分子」。
-     * 混合组合(部分物业有日库存、部分没有)下两侧都能计入,不会漏掉无日库存的物业。
-     * 全部物业都取不到库存时该日返回 null,前端显示占位。
+     * 按房型补齐稀疏日库存。总房量取在管房型基础库存，已售取日库存，
+     * 未生成日库存的房型按在住订单间数计算；历史上只有日库存的物业沿用日库存总量。
+     * 只保留末日分物业快照，趋势按组合总间数加权。
      */
     private function occupancyWindow(array $propertyIds, string $startDate, string $endDate): array
     {
-        $stockRows = Db::table('goods_daily_stock')
-            ->whereNull('deleted_at')
-            ->where('site_id', MerchantContext::siteId())
-            ->where('sku_type', 1)
-            ->whereIn('property_id', $propertyIds)
-            ->whereBetween('stock_date', [$startDate, $endDate])
-            ->groupBy('property_id', 'stock_date')
-            ->selectRaw('property_id, stock_date AS day, COALESCE(SUM(stock_sold),0) AS sold, COALESCE(SUM(stock_total),0) AS total')
-            ->get();
-
         $stock = [];
+        $stockRows = Db::table('goods_daily_stock')
+            ->whereNull('deleted_at')->where('site_id', MerchantContext::siteId())
+            ->where('sku_type', 1)->whereIn('property_id', $propertyIds)
+            ->whereBetween('stock_date', [$startDate, $endDate])
+            ->get(['property_id', 'sku_id', 'stock_date', 'stock_sold', 'stock_total']);
         foreach ($stockRows as $row) {
-            $row = (array) $row;
-            $stock[(int) $row['property_id']][substr((string) $row['day'], 0, 10)] = [(int) $row['sold'], (int) $row['total']];
+            $stock[$row->property_id][$row->stock_date][$row->sku_id] = $row;
         }
 
-        $baseStock = [];
-        foreach (Db::table('hotel_room_type')
-            ->whereNull('deleted_at')
-            ->where('site_id', MerchantContext::siteId())
-            ->whereIn('property_id', $propertyIds)
-            ->where('status', 1)
-            ->groupBy('property_id')
-            ->selectRaw('property_id, COALESCE(SUM(base_stock),0) AS total')
-            ->get() as $row) {
-            $row = (array) $row;
-            $baseStock[(int) $row['property_id']] = (int) $row['total'];
+        $baseStock = $currencies = [];
+        $roomTypes = Db::table('hotel_room_type')
+            ->whereNull('deleted_at')->where('site_id', MerchantContext::siteId())
+            ->whereIn('property_id', $propertyIds)->where('status', 1)
+            ->orderBy('id')->get(['property_id', 'base_stock', 'currency']);
+        foreach ($roomTypes as $room) {
+            $id = (int) $room->property_id;
+            $baseStock[$id] = ($baseStock[$id] ?? 0) + (int) $room->base_stock;
+            $currencies[$id] ??= $room->currency;
         }
-
         $occupied = $this->occupiedRoomNights($propertyIds, $startDate, $endDate);
-
-        $result = [];
-        $cursor = strtotime($startDate);
+        $trend = $lastDay = [];
         $end = strtotime($endDate);
-        while ($cursor !== false && $cursor <= $end) {
+        for ($cursor = strtotime($startDate); $cursor !== false && $cursor <= $end; $cursor = strtotime('+1 day', $cursor)) {
             $day = date('Y-m-d', $cursor);
-            $sold = 0;
-            $total = 0;
-            foreach ($propertyIds as $propertyId) {
-                $propertyId = (int) $propertyId;
-                if (isset($stock[$propertyId][$day])) {
-                    $sold += $stock[$propertyId][$day][0];
-                    $total += $stock[$propertyId][$day][1];
-                } else {
-                    $total += $baseStock[$propertyId] ?? 0;
-                    $sold += $occupied[$propertyId][$day] ?? 0;
+            $sold = $total = 0;
+            foreach ($propertyIds as $id) {
+                $daily = $stock[$id][$day] ?? [];
+                $rooms = $baseStock[$id] ?? array_sum(array_column($daily, 'stock_total'));
+                $used = array_sum(array_column($daily, 'stock_sold'));
+                foreach ($occupied[$id][$day] ?? [] as $roomId => $quantity) {
+                    // 旧订单缺少房型 ID 时无法去重，仅在整家酒店没有日库存时回退。
+                    if ($daily === [] || ($roomId > 0 && ! isset($daily[$roomId]) && isset($baseStock[$id]))) {
+                        $used += $quantity;
+                    }
+                }
+                $used = min($used, $rooms);
+                $sold += $used;
+                $total += $rooms;
+                if ($day === $endDate) {
+                    $lastDay[$id] = [
+                        'total' => $rooms, 'available' => $rooms - $used,
+                        'rate' => $rooms > 0 ? round($used / $rooms * 100, 1) : null,
+                        'currency' => $currencies[$id] ?? '',
+                    ];
                 }
             }
-            $result[$day] = $total > 0 ? round($sold / $total * 100, 1) : null;
-            $cursor = strtotime('+1 day', $cursor);
+            $trend[] = ['date' => $day, 'occupancyRate' => $total > 0 ? round($sold / $total * 100, 1) : null];
         }
-        return $result;
+        return compact('trend', 'lastDay');
     }
 
     /** 区间内每日在住间夜数(use_date ≤ 当日 < end_date),按物业分组;用于日库存缺失时的分子 */
@@ -367,37 +403,26 @@ class StatsController extends AbstractAdminController
             ->where(static function ($query) use ($startDate) {
                 $query->whereNull('end_date')->orWhere('end_date', '>', $startDate);
             })
-            ->get(['property_id', 'use_date', 'end_date', 'quantity']);
+            ->get(['property_id', 'room_type_id', 'use_date', 'end_date', 'quantity']);
 
         $counts = [];
+        $exclusiveEnd = date('Y-m-d', strtotime("{$endDate} +1 day"));
         foreach ($rows as $row) {
             $row = (array) $row;
             $propertyId = (int) $row['property_id'];
             $from = max($startDate, (string) $row['use_date']);
-            $to = (string) ($row['end_date'] ?? '');
-            if ($to === '' || $to > $endDate) {
-                $to = $endDate;
-            }
+            $to = min($exclusiveEnd, $row['end_date'] ?: $exclusiveEnd);
+            $roomId = (int) $row['room_type_id'];
             $qty = max(1, (int) $row['quantity']);
             $cursor = strtotime($from);
             $limit = strtotime($to);
             while ($cursor !== false && $limit !== false && $cursor < $limit) {
                 $day = date('Y-m-d', $cursor);
-                $counts[$propertyId][$day] = ($counts[$propertyId][$day] ?? 0) + $qty;
+                $counts[$propertyId][$day][$roomId] = ($counts[$propertyId][$day][$roomId] ?? 0) + $qty;
                 $cursor = strtotime('+1 day', $cursor);
             }
         }
         return $counts;
-    }
-
-    private function occupancyTrend(array $propertyIds, string $startDate, string $endDate): array
-    {
-        $window = $this->occupancyWindow($propertyIds, $startDate, $endDate);
-        $list = [];
-        foreach ($window as $day => $rate) {
-            $list[] = ['date' => $day, 'occupancyRate' => $rate];
-        }
-        return $list;
     }
 
     /** 区间日均入住率(null 值不参与平均;全为 null 时返回 null) */
@@ -410,26 +435,6 @@ class StatsController extends AbstractAdminController
             }
         }
         return $values === [] ? null : round(array_sum($values) / count($values), 1);
-    }
-
-    /** 近 7 日均值 − 前 7 日均值(百分点) */
-    private function occupancyWeekDelta(array $propertyIds): ?float
-    {
-        $today = date('Y-m-d');
-        $recent = $this->occupancyAverage($this->occupancyTrend(
-            $propertyIds,
-            date('Y-m-d', strtotime("{$today} -6 days")),
-            $today,
-        ));
-        $prior = $this->occupancyAverage($this->occupancyTrend(
-            $propertyIds,
-            date('Y-m-d', strtotime("{$today} -13 days")),
-            date('Y-m-d', strtotime("{$today} -7 days")),
-        ));
-        if ($recent === null || $prior === null) {
-            return null;
-        }
-        return round($recent - $prior, 1);
     }
 
     /**

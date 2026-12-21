@@ -8,10 +8,10 @@
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { RecentBookingItem } from '@/api/stats';
+import type { RecentBookingItem, TodayOperationItem } from '@/api/stats';
 import { bookingBadge, bookingRef, moneyText, paymentBadge, stayRangeLabel } from '../helpers';
 
-const props = defineProps<{ rows: RecentBookingItem[]; currency: string }>();
+const props = defineProps<{ rows: (RecentBookingItem | TodayOperationItem)[]; currency: string }>();
 
 const { t } = useI18n();
 
@@ -30,31 +30,39 @@ const items = computed(() =>
     id: row.orderId,
     ref: bookingRef(row.orderNo),
     guest: row.guest || '—',
-    roomType: row.roomType || '—',
+    roomType: ('room' in row ? row.room : row.roomType) || '—',
     stay: stayRangeLabel(row.checkIn, row.checkOut),
-    amount: moneyText(row.totalAmount, props.currency),
-    payment: paymentBadge(row),
-    booking: bookingBadge(row),
+    amount: row.totalAmount == null ? '—' : moneyText(row.totalAmount,
+      ('currency' in row && row.currency) || props.currency, Number.isInteger(row.totalAmount) ? 0 : 2),
+    payment: row.paymentStatus == null ? null : paymentBadge({
+      paymentStatus: row.paymentStatus,
+      // 今日运营与预订管理一致，到店收款完成或退款后显示最新支付状态。
+      payMethod: 'status' in row && row.paymentStatus !== 1 ? 0 : row.payMethod ?? 0,
+    }),
+    booking: bookingBadge({ bookingStatus: row.bookingStatus ?? 0, orderStatus: 'status' in row ? row.status : row.orderStatus }),
   })),
 );
 </script>
 
 <template>
   <section class="settlements-card">
-    <h3 class="card-title">{{ t('earnings.settlements.title') }}</h3>
+    <slot name="header">
+      <h3 class="card-title">{{ t('earnings.settlements.title') }}</h3>
+    </slot>
     <div class="table-scroll">
       <div class="settlement-table">
         <div class="table-row table-head">
           <span v-for="column in columns" :key="column.key" class="cell">{{ column.label }}</span>
         </div>
         <div v-for="item in items" :key="item.id" class="table-row">
-          <span class="cell cell-ref" :title="item.ref">{{ item.ref }}</span>
+          <span class="cell cell-ref" :title="item.ref"><slot name="reference" :id="item.id" :label="item.ref">{{ item.ref }}</slot></span>
           <span class="cell cell-strong">{{ item.guest }}</span>
           <span class="cell cell-muted">{{ item.roomType }}</span>
           <span class="cell cell-muted">{{ item.stay }}</span>
           <span class="cell cell-strong">{{ item.amount }}</span>
           <span class="cell">
-            <span class="badge" :class="`tone-${item.payment.tone}`">{{ t(`earnings.badge.${item.payment.key}`) }}</span>
+            <span v-if="item.payment" class="badge" :class="`tone-${item.payment.tone}`">{{ t(`earnings.badge.${item.payment.key}`) }}</span>
+            <template v-else>—</template>
           </span>
           <span class="cell">
             <span class="badge" :class="`tone-${item.booking.tone}`">{{ t(`earnings.badge.${item.booking.key}`) }}</span>

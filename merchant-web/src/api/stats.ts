@@ -2,6 +2,10 @@ import { get } from '@/utils/http';
 
 export interface DashboardKpi {
   totalPropertyCount: number;
+  totalRooms?: number;
+  availableRooms?: number;
+  occupancyToday?: number | null;
+  pendingBookingCount?: number;
   todayBookingCount: number;
   todayCheckInCount: number;
   todayCheckOutCount: number;
@@ -28,6 +32,7 @@ export interface DashboardKpi {
 export interface DashboardTrendItem {
   date: string;
   bookingCount: number;
+  createdBookingCount?: number;
   salesAmount: number;
 }
 
@@ -62,6 +67,8 @@ export interface RecentBookingItem {
 
 export interface PropertyPerformanceItem {
   propertyId: number;
+  publicationStatus?: 'published' | 'unpublished' | 'draft' | 'review';
+  currency?: string;
   propertyName: string;
   todayBookings: number;
   occupancyRate: number | null;
@@ -73,6 +80,11 @@ export interface TodayOperationItem {
   orderId: number;
   orderNo: string;
   hotel: string;
+  currency?: string;
+  totalAmount?: number;
+  paymentStatus?: number;
+  bookingStatus?: number;
+  payMethod?: number;
   guest: string;
   guestPhone: string;
   room: string;
@@ -89,6 +101,8 @@ export interface DashboardAlertItem {
 }
 
 export interface DashboardStats {
+  currency?: string;
+  settlementCurrency?: string;
   updatedAt: string;
   startDate: string;
   endDate: string;

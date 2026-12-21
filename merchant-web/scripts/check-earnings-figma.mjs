@@ -56,6 +56,7 @@ import ExportReportModal from '../../src/views/earnings/components/ExportReportM
 import EaIcon from '../../src/views/earnings/components/EaIcon.vue';
 import EarningsPage from '../../src/views/earnings/index.vue';
 import * as eaHelpers from '../../src/views/earnings/helpers.ts';
+export { trendOption } from '../../src/views/dashboard/trends.ts';
 
 const noop = { mounted() {}, updated() {} };
 
@@ -440,6 +441,26 @@ async function main() {
   const emptyTable = strip(await bundle.renderSettlements({ rows: [], currency: 'MMK' }));
   check('空列表显示占位文案', emptyTable.includes('>No bookings in this period<'));
   check('SSR 渲染无未解析插值(不出现 undefined)', !emptyTable.includes('undefined'));
+
+  // Dashboard 使用同一张表，但今日运营的房型、币种、订单状态来自另一组字段。
+  const operation = {
+    orderId: 1, orderNo: '0007202609176285607783000', room: 'Twin Room', guest: 'Guest',
+    checkIn: '2026-07-23', checkOut: '2026-07-25', currency: 'MMK', totalAmount: 1234567.89,
+    payMethod: 4, bookingStatus: 2, status: 1,
+  };
+  const operations = strip(await bundle.renderSettlements({
+    rows: [1, 2, 4].map(paymentStatus => ({ ...operation, orderId: paymentStatus, paymentStatus })),
+    currency: 'THB',
+  }));
+  for (const text of ['#' + operation.orderNo, 'Twin Room', 'Jul 23 - Jul 25', 'MMK 1,234,567.89', 'Pay at Hotel', 'Paid', 'Refund', 'Confirmed']) {
+    check(`今日运营「${text}」`, operations.includes(`>${text}<`));
+  }
+  const chart = (kind, values) => bundle.trendOption(kind, kind, ['Fri', 'Sat'], values, 'No data');
+  check('首页营收使用平滑面积图', chart('revenue', [0, 1]).series[0].smooth && !!chart('revenue', [0, 1]).series[0].areaStyle);
+  check('入住率空值不显示成零', chart('occupancy', [null, null]).title.text === 'No data');
+  check('零入住率保留折线', chart('occupancy', [0, 0]).series[0].type === 'line');
+  check('首页预订按日绘制柱状图', chart('bookings', [1, 2]).series[0].type === 'bar');
+  check('全零预订显示空态', chart('bookings', [0, 0]).title.text === 'No data');
 
   // ---------- 导出弹窗 ----------
   console.log('\nExportReportModal(Figma 1493:16429 Export Report Dialog)');
