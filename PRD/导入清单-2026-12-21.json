@@ -1,0 +1,39 @@
+{
+  "imported_on": "2026-12-21",
+  "report": "../obsidian/mTrip_obsidian/2026-12-21-机场接送与取消政策差异及跨端影响.md",
+  "documents": [
+    {
+      "product": "消费者 App",
+      "version": "1.0.11",
+      "version_date": "2026-12-09",
+      "source_revision": "2026-12-18",
+      "source": "F:/tesa/translate/mTrip_ Consumer App PRD_v1.0.11 9 Dec (1).docx",
+      "target": "mTrip_ Consumer App PRD_v1.0.11 9 Dec (1).docx",
+      "sha256": "2b19183daa8bc846347ea02ac38b5a89ccddebd0b692d6e9defe0a462875ee46",
+      "action": "added",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 消费者 App 知识库/09-导入记录/导入清单-v1.0.11-2026-12-18.json"
+    },
+    {
+      "product": "商户 App / Web",
+      "version": "1.0.16",
+      "version_date": "2026-12-18",
+      "source_revision": "2026-12-18",
+      "source": "F:/tesa/translate/mTrip_Merchant App PRD_v1.0.16.docx",
+      "target": "mTrip_Merchant App PRD_v1.0.16.docx",
+      "sha256": "a378219e84c21c30ece5fe24b62aebe72a0d6f81aba7b16b5986be6f475dc550",
+      "action": "added",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 商户 App 知识库/09-导入记录/导入清单-v1.0.16.json"
+    },
+    {
+      "product": "超级管理后台",
+      "version": "1.0.22",
+      "version_date": "2026-12-18",
+      "source_revision": "2026-12-18",
+      "source": "F:/tesa/translate/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.22.docx",
+      "target": "mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.22.docx",
+      "sha256": "9945dc16d40775694be1ebca3b9870c1159df59d3067098619be60c3d877faca",
+      "action": "added",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/导入清单-v1.0.22.json"
+    }
+  ]
+}

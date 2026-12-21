@@ -1,26 +1,26 @@
 ---
 type: "prd-extract"
 product: "mTrip Super Admin Portal"
-prd_version: "1.0.21"
+prd_version: "1.0.22"
 imported_on: "2026-10-25"
-source: "[[mTrip 超级管理后台知识库/08-原始资料/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21_中文版|完整 PRD 原文]]"
-tags: ["mtrip/super-admin", "prd/v1-0-21"]
+source: "[[mTrip 超级管理后台知识库/08-原始资料/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.22_中文版|完整 PRD 原文]]"
+tags: ["mtrip/super-admin", "prd/v1-0-22"]
 source_lines: "1-18"
-source_sha256: "f86a64a8f16e931849526bd56337b9961bb9c4eb55afe0f50e76b90381b5db11"
-updated_on: "2026-12-17"
-source_revision: "2026-12-16"
+source_sha256: "50c5066de367ee41fdbcf9ccb9123559ee95e5d0f1ec405a99f399b7a73c4e14"
+updated_on: "2026-12-21"
+source_revision: "2026-12-18"
 ---
 
 # PRD 文档信息
 
 > [!info] 原文摘录
-> 来源：[[mTrip 超级管理后台知识库/08-原始资料/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21_中文版|mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21_中文版]]，第 1–18 行（按导入快照计）。
+> 来源：[[mTrip 超级管理后台知识库/08-原始资料/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.22_中文版|mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.22_中文版]]，第 1–18 行（按导入快照计）。
 > 下方保留原文措辞、条目、表格和状态，仅调整图片路径。模块笔记包含其原有验收条款；文末验收汇总另行保留。
 
 <!-- PRD_SOURCE_START:1-18 -->
 # mTrip 产品需求文档（PRD）
 
-## 超级管理员 - v1.0.21
+## 超级管理员 - v1.0.22
 
 作者：Ms. May Shoon Lett Zaw
 
@@ -35,7 +35,6 @@ source_revision: "2026-12-16"
 PM 冲刺规划：mTrip 冲刺计划
 
 PRD 状态：
-
 <!-- PRD_SOURCE_END -->
 
 ---

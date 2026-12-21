@@ -1,0 +1,67 @@
+--- mTrip_Merchant App PRD_v1.0.15.docx
++++ mTrip_Merchant App PRD_v1.0.16.docx
+@@ -6,3 +6,3 @@
+ 
+-Merchant App -  v 1.0.15
++Merchant App -  v 1.0.16
+ 
+@@ -444,2 +444,3 @@
+ Booking Configuration Snapshot: At confirmation, capture Pay at Hotel eligibility and selection, merchant no-show fee enabled/disabled status, applicable merchant pre-collection percentage (0% when there’s no-show fee), room-fee calculation base, commission and transaction fee rates, and configuration version. Later changes apply only to new bookings.
++For each confirmed booking, the system shall retain the effective cancellation policy, approved cancellation duration, scheduled check-in date and time, property time zone, calculated free-cancellation deadline and applicable fee rules disclosed at checkout. Later property or room-policy changes shall not affect that booking. 
+ Pay at Hotel Upfront Deposit: When Pay at Hotel is disabled,  merchant no-show pre-collection will not be applied; use the normal payment flow. When enabled with No-Show Fee, collect only the applicable mTrip commission upfront (plus any separately applicable customer-payable transaction fee). When enabled with a merchant no-show fee, collect mTrip commission plus the merchant-selected room-fee percentage, capped at maximum 30%, as one customer-facing upfront deposit (plus any applicable customer-payable transaction fee). Internal accounting must separate each component. No part of the merchant amount comes from mTrip commission.
+@@ -594,2 +595,5 @@
+ Merchants shall be able to configure hotel policies, including check-in/check-out time, children policy, smoking policy, pet policy, extra bed policy, breakfast policy, cancellation policy, and house rules.
++Authorized merchants shall be able to configure the Cancellation Duration (HH:MM) and Cancellation Description for each hotel property from the Merchant Web Portal under Hotel Profile > Hotel Policies > Cancellation. The duration represents the minimum notice required before the scheduled check-in time for free cancellation, subject to confirmation of the timing basis (see Open Issues).
++Cancellation Duration shall accept a valid non-negative duration in hours and minutes (minutes 00–59). The system shall validate the value before submission. The permitted maximum and meaning of 00:00 shall be confirmed before implementation.
++Changes to the cancellation policy shall follow the existing Submit Review and Super Admin approval workflow. The latest approved configuration shall apply to new bookings only; the previous approved configuration shall remain effective until approval.
+ Merchants shall be able to create, edit, duplicate, delete, and manage room types for each hotel property, including room name, room description, room size, bed type, occupancy, room facilities, room images, room lifecycle status, and room availability configuration.
+@@ -597,3 +601,3 @@
+ For 360-degree hotel and room media, the Merchant Web Portal shall allow the merchant to upload a compatible 360-degree image from a computer. The Merchant Mobile App shall allow the merchant to capture a 360-degree image using the phone camera through the supported in-app guided capture flow or select a compatible image from the device gallery. The system shall provide an interactive 360-degree preview before submission and display approved 360-degree media to customers. Merchants shall be able to optionally configure a room-level VR/360 Tour using a supported secure tour URL or embed link and a cover thumbnail. A phone-captured 360-degree image and an externally hosted VR tour shall be treated as separate supported media sources. Merchants shall also be able to configure an optional interactive 3D Floor Plan by uploading a base floor-plan image and managing hotspots with a title, short description, and optional close-up image. VR/360 Tours and 3D Floor Plans shall support preview, enable or disable status, review, and customer display only after approval. 
+-Merchants shall be able to configure optional value-added services, including breakfast packages, spa & wellness, laundry service, room service, extra bed, and late check-out. (Airport Transfer = Future Phase.)
++Hotel Add-on Services: Merchants shall be able to configure Airport Transfer as the only supported optional hotel add-on service. Breakfast, Laundry Service, Spa and Room Service shall not be available as hotel add-on services in the current stage. Existing hotel amenities, breakfast policies, and room-related configurations are not affected by this change. 
+ Merchants shall be able to save hotel and room information as a draft, preview changes, submit updates for review, monitor review status, view rejection reasons, review approval history, and resubmit rejected information. Previously approved information shall remain visible to customers until the latest submitted changes are approved.
+@@ -610,3 +614,3 @@
+ Merchants shall be able to configure room inventory, including total physical rooms and initial available rooms at launch.
+-Merchants shall be able to configure room-specific policies, including cancellation policy, meal plan, and check-in notes.
++Cancellation Fee and Cancellation Duration shall be configured at the hotel property level and applied to all room types within the respective hotel.
+ Merchants shall be able to save room information as a draft, submit room types for review, monitor approval status, view rejection reasons, and resubmit rejected room information. Previously approved room information shall remain visible to customers until the latest submitted changes are approved.
+@@ -829,6 +833,10 @@
+ 4.8  Cancellation Management 
+-Merchant can configure cancellation policies for each room type.
+-Merchant receives cancellation notifications.
++The merchant shall configure the hotel-level Cancellation Fee toggle and Cancellation Duration as defined in Module 2 – Hotel & Room Management. Any room-specific cancellation override requires separate confirmation. 
++The merchant receives cancellation notifications.
+ Booking status is updated automatically after cancellation.
+ Free cancellation and non-refundable outcomes follow the captured booking policy. 
++For eligible customer-initiated cancellations, the proposed free-cancellation deadline shall be calculated as the scheduled check-in date and time minus the booking-specific Cancellation Duration, using the hotel property’s local time zone.
++If the cancellation request is received at or before the calculated deadline, no cancellation penalty shall be deducted under an eligible free-cancellation policy. If received after the deadline, the platform shall automatically apply the applicable cancellation fee or non-refundable outcome according to the captured booking policy. Existing non-refundable booking restrictions and separately non-refundable transaction fees shall continue to apply.
++Example: For a scheduled check-in at 14:00 and a Cancellation Duration of 06:00, the proposed free-cancellation deadline is 08:00 on the check-in date. An eligible cancellation received at or before 08:00 is free of cancellation penalty; a later cancellation follows the applicable fee rules.
++Merchant booking details shall display the captured cancellation duration, cancellation deadline, actual cancellation timestamp, applicable fee, and refund outcome. These details shall be retained in Booking History for audit and reconciliation.
+ Cancellation records are available in Booking History.
+@@ -910,3 +918,3 @@
+ 5.3 Refund Rules 
+-Refund amount is determined according to the configured cancellation policy.
++Refund amount is determined according to the captured cancellation policy. The platform shall determine the applicable fee using the captured Cancellation Fee ON/OFF status and duration rules in Section 4.8. Where applicable, deduct the fee from the refundable amount and calculate the refund in accordance with existing payment, Pay at Hotel, transaction fee, and refund rules. Merchants shall not manually override the calculated fee or refund. 
+ Merchants can view refund status but cannot directly initiate wallet refunds.
+@@ -1188,2 +1196,4 @@
+ Merchants can create and manage room types with complete room information, media, policies, and amenities.
++An authorized merchant can enter and update a valid Cancellation Duration (HH:MM) and description for the selected hotel, submit the update for review, and see the approved policy take effect for new bookings only. Invalid duration values are rejected. 
++Merchants can configure Airport Transfer as the sole Hotel Add-on Service. Breakfast, Laundry Service, Spa and Room Service are not available for configuration as hotel add-on services in the current. Existing hotel amenities and room-related configurations remain unchanged. 
+ On the Merchant Web Portal, an eligible merchant can upload compatible 360-degree hotel and room images from a computer.
+@@ -1229,2 +1239,4 @@
+ Booking status updates follow defined business rules.
++The system calculates and retains the booking-specific free-cancellation deadline and correctly applies the captured policy for eligible cancellations before, at, and after the deadline. Changes to the merchant configuration do not alter existing confirmed bookings.
++Booking details and history display the cancellation duration, deadline, actual cancellation timestamp, fee, and refund outcome.
+ Booking information remains synchronized with connected PMS, Channel Manager, Customer App, and Admin Portal where applicable.
+@@ -1236,3 +1248,3 @@
+ Financial information displays booking amount, discounts, commission, deductions, taxes (if applicable), and net settlement.
+-Authorized staff can confirm, cancel, check in, check out and mark eligible bookings as No-show. 
++The platform deducts the applicable cancellation fee from the refundable amount where applicable and displays the resulting refund outcome without changing the existing commercial or no-show rules. . 
+ Merchants can export settlement reports and submit reconciliation discrepancies for review.
+@@ -1662,2 +1674,5 @@
+ Aligned Modules 3, 4, 5 and 8 and related acceptance criteria with Super Admin PRD v1.0.20. Updated cancellation and refund rules, clarified settlement and payout statuses, and aligned Long Stay approval requirements with the existing promotion workflow. Existing commercial settings remain unchanged. 
+-
++1.0.16
++Dec 18, 2026
++Added hotel-level Cancellation Fee ON/OFF toggle and configurable Cancellation Duration (HH:MM). Defined free cancellation when OFF, cancellation fees from booking confirmation when ON with 00:00, and free cancellation at or before the configured deadline when ON with a positive duration. Updated booking policy snapshots, refund rules and acceptance criteria. Revised Hotel Add-on Services to retain Airport Transfer only and remove Breakfast, Laundry Service, Spa and Room Service. Existing commercial and no-show rules remain unchanged. 
++

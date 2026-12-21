@@ -3,28 +3,27 @@ type: "prd-extract"
 product: "mTrip Consumer App"
 prd_version: "1.0.11"
 imported_on: "2026-10-25"
-updated_on: "2026-12-09"
-source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|完整 PRD 原文]]"
+updated_on: "2026-12-21"
+source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版|完整 PRD 原文]]"
 tags: ["mtrip/consumer", "prd/v1-0-11"]
-source_lines: "2758-2764"
-source_sha256: "a93d820c753255bcbf6b91885fed3ca12d816496fa06cb2cd033ab835b115bd6"
-source_revision: "2026-12-09"
+source_lines: "2839-2845"
+source_sha256: "59cb9ea89bab700c1add6188bd76acf1712f1982b843b7b7eaf3418832b8d195"
+source_revision: "2026-12-18"
 ---
 
 # P1-01-入驻与 KYC
 
 > [!info] 原文摘录
-> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|mTrip_ Consumer App PRD_v1.0.11_中文版]]，第 2758–2764 行（按导入快照计）。
+> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版|mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版]]，第 2839–2845 行（按导入快照计）。
 > 下方保留原文措辞、表格、状态与重复条款，仅调整图片路径；整理标题与关联阅读置于摘录区外。
 
-<!-- PRD_SOURCE_START:2758-2764 -->
+<!-- PRD_SOURCE_START:2839-2845 -->
 ### 1. 入驻与实名认证（KYC）（P1-01）
 
 - 注册：一次性验证码（OTP）必须在 30 秒内收到；无效号码显示错误；已验证用户跳转至资料设置。
 - SSO：完成 Google OAuth；关联既有账户；首次登录时创建新账户。
 - 实名认证（KYC）二级：身份证件上传成功；自拍活体检测通过；二级状态在 24 小时内生效。
 - 供应商提交：文件上传流程；状态跟踪（审核中/已通过/已驳回）；显示驳回原因。
-
 <!-- PRD_SOURCE_END -->
 
 ---

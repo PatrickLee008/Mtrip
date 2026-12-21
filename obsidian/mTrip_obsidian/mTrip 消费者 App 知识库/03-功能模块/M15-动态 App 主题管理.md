@@ -3,18 +3,18 @@ type: "prd-extract"
 product: "mTrip Consumer App"
 prd_version: "1.0.11"
 imported_on: "2026-10-25"
-updated_on: "2026-12-09"
-source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|完整 PRD 原文]]"
+updated_on: "2026-12-21"
+source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版|完整 PRD 原文]]"
 tags: ["mtrip/consumer", "prd/v1-0-11"]
 source_lines: "1548-1618"
-source_sha256: "a93d820c753255bcbf6b91885fed3ca12d816496fa06cb2cd033ab835b115bd6"
-source_revision: "2026-12-09"
+source_sha256: "59cb9ea89bab700c1add6188bd76acf1712f1982b843b7b7eaf3418832b8d195"
+source_revision: "2026-12-18"
 ---
 
 # M15-动态 App 主题管理
 
 > [!info] 原文摘录
-> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|mTrip_ Consumer App PRD_v1.0.11_中文版]]，第 1548–1618 行（按导入快照计）。
+> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版|mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版]]，第 1548–1618 行（按导入快照计）。
 > 下方保留原文措辞、表格、状态与重复条款，仅调整图片路径；整理标题与关联阅读置于摘录区外。
 
 <!-- PRD_SOURCE_START:1548-1618 -->
@@ -88,7 +88,6 @@ source_revision: "2026-12-09"
 - App Store 与 Play Store 图标变更时可能需要发布新版本应用；其他所有主题素材通过配置的主题动态更新。
 
 —-----------—-----------—-----------—-----------—-----------—-----------—-----------—-----------—-----------—-----
-
 <!-- PRD_SOURCE_END -->
 
 ---

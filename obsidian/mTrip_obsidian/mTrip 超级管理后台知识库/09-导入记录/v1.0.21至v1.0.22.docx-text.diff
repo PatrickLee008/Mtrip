@@ -1,0 +1,110 @@
+--- mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21.docx
++++ mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.22.docx
+@@ -5,3 +5,3 @@
+ 
+-Super Admin-  v 1.0.21
++Super Admin-  v 1.0.22
+ 
+@@ -285,5 +285,5 @@
+ •    Administrator reviews the Merchant Directory and opens a merchant profile.
+-•    Administrator reviews merchant documents, monitors merchant activities, and reviews any recorded violations or warnings.
+-•    Administrator suspends the merchant, issues a warning, or impersonates the merchant account to investigate or resolve a reported issue.
+-•    Administrators can also send the merchant a direct notification (for example, about a policy update or a resolved issue) using the built-in notification composer.
++•   Administrator reviews merchant documents, monitors merchant activities, and reviews any recorded violations or warnings.
++•  Administrator reviews a submitted hotel cancellation policy update, compares the current and proposed Cancellation Duration and Cancellation Description, then approves or rejects the update. Only the approved version applies to new bookings; the merchant receives the decision. 
++•   Administrators can also send the merchant a direct notification (for example, about a policy update or a resolved issue) using the built-in notification composer.
+ •    All actions are recorded so they can be reviewed later through Merchant Activities and Compliance History.
+@@ -398,2 +398,3 @@
+ Approved applications cannot return directly to Pending Verification unless a new re-verification process is initiated. Post-approval property/profile update requests must not be reviewed as part of initial merchant Pending Verification. 
++Review post-approval hotel cancellation policy updates through Module 12 – Property Update Review, not the initial registration or KYC queues. 
+ All onboarding stage changes, assignments, KYC requests, document reviews, resubmission requests, approvals, and rejections must be recorded in the activity/audit history.
+@@ -496,2 +497,9 @@
+ Review supporting documents.
++Property Update Review – Hotel Cancellation Policy
++Review hotel-level Cancellation Duration (HH:MM) and Cancellation Description changes submitted by authorized merchants via Hotel Profile > Hotel Policies > Cancellation > Submit Review (Merchant PRD v1.0.16, Module 2).
++Provide a review list of submitted property updates accessible from Merchant Management. Display merchant, hotel/property, request type, request date/time, review status and submitter. Allow authorized administrators to open the selected request and review its details.
++Display the currently approved Cancellation Duration and Cancellation Description alongside the proposed values for the selected hotel property; distinguish the property from other hotels under the same merchant.
++Allow an authorized Super Administrator to approve or reject the submitted request. Require a rejection reason and make it visible to the merchant for correction and resubmission. Record the decision and notify the merchant through supported channels.
++Display review and approval history, including the property, previous approved and submitted values, submitter, reviewer, decision, rejection reason where applicable, and submission/decision timestamps.
++
+ Merchant Status Management
+@@ -610,2 +618,7 @@
+ Business Rules
++Only authorized administrators with the relevant property-update approval permission may approve or reject submitted hotel cancellation policy changes. Review applies to the selected hotel property, not the entire merchant account; it does not change the merchant's registration or KYC status.
++Cancellation Duration must be a non-negative duration in hours and minutes (HH:MM); minutes must be 00–59. Reject invalid input and revalidate the submitted values before approval. The maximum permitted duration and meaning of 00:00 remain subject to confirmation (see Open Issues).
++Submission, review or rejection must not publish the proposed cancellation policy. The previous approved configuration remains effective until approval. After approval, synchronize the new version with the Merchant and Consumer platforms and apply it only to bookings confirmed under the new approved policy. Previously confirmed bookings retain their captured cancellation policies.
++The approved hotel-level Cancellation Duration is the default where no approved room-specific cancellation policy applies. Confirm room-specific policy precedence before implementation. Review of the hotel policy is independent of other properties and does not change existing Pay at Hotel or no-show commercial settings.
++Retain the request status (Pending Review, Approved or Rejected), versions, decision history and audit records. A corrected resubmission must be reviewed before publication; previous decisions remain available for audit.
+ Only authorized Super Administrators can impersonate merchants.
+@@ -698,10 +711,4 @@
+ All 2FA reset actions must be audit logged, including administrator, merchant, date/time, and action.
+-
+-
+-
+-
+-
+-
+-
+ Merchant Impersonation Diagram 
++
+ 
+@@ -711,6 +718,5 @@
+ Super Administrator can view merchant profile information, including business details, verification status, commission plan, contact information, banking details, and associated business entities.
+-Authorized Super Admin can view and edit merchant-specific commercial settings (commission plan/rate, transaction fee, Pay at Hotel eligibility and no-show/pre-collection controls) with effective date, reason, audit history and RBAC.
+-Merchant no-show pre-collection is 0% when Pay at Hotel is disabled or when the merchant does not charge no-show fees. For enabled Pay at Hotel bookings with merchant no-show fees, merchant room-fee pre-collection may be set up to 30% of room price; mTrip commission is not shared.
+-Super Administrator can view, download, review, and replace merchant documents where applicable.
+-Merchant document verification and replacement history remains available for audit purposes.
++An authorized Super Administrator can locate a submitted hotel cancellation policy update, see the selected property, current and proposed duration and description, and approve or reject the request; unauthorized administrators cannot decide it.
++Invalid Cancellation Duration values are rejected. Rejection requires a reason, is visible to the merchant, and allows correction and resubmission without changing the currently approved policy.
++Approval publishes the new property-specific policy for new bookings only; pending or rejected requests and other properties remain unaffected, and previously confirmed bookings retain their captured policy. Decision, previous/new values, timestamps and reviewer are auditable; the merchant is notified.
+ Authorized Super Administrator can activate, suspend, reactivate, blacklist, and restore merchant accounts according to permitted account status transitions.
+@@ -782,2 +788,3 @@
+ View customer and merchant information related to a booking
++View the captured cancellation policy and approved Cancellation Duration, scheduled check-in date/time, hotel time zone, free-cancellation deadline, actual cancellation timestamp, applicable cancellation fee, and refund outcome in Booking Details and Booking History. 
+ Refund Management 
+@@ -953,2 +960,5 @@
+ Booking information is synchronized between the Merchant App and Customer App.
++At booking confirmation, retain the effective approved cancellation policy and description, duration, scheduled check-in date/time, property time zone, free-cancellation deadline and applicable fee rules disclosed at checkout. Do not recalculate a confirmed booking using subsequent property or room policy changes.
++For eligible customer-initiated cancellations, the proposed deadline is scheduled check-in date/time minus the captured Cancellation Duration, using the property local time zone (timing basis subject to confirmation). At or before the deadline, no cancellation penalty applies under an eligible free-cancellation policy. After the deadline, automatically apply the captured cancellation fee or non-refundable outcome. Preserve existing non-refundable booking restrictions and separately non-refundable transaction fee rules.
++Example: scheduled check-in 14:00 and Cancellation Duration 06:00 gives a proposed free-cancellation deadline of 08:00 on the check-in date. An eligible cancellation received at or before 08:00 incurs no cancellation penalty; later requests follow the captured fee rules. Commercial, refund and no-show rules in this module remain unchanged.
+ Manual booking actions are restricted to authorized administrators based on assigned roles and permissions.
+@@ -985,2 +995,4 @@
+ Commission collected upfront for Pay at Hotel bookings is not deducted again during merchant settlement.
++For an eligible cancellation, verify the captured deadline and property time zone before, exactly at and after the deadline (including deadlines on an earlier calendar date). Verify approved policy changes do not alter existing bookings.
++Booking details and history display the captured Cancellation Duration, deadline, actual cancellation timestamp, applicable fee and refund outcome consistently across Super Admin and Merchant platforms. Non-refundable bookings and existing Pay at Hotel/no-show outcomes retain their rules.
+ Verify the five Pay at Hotel outcomes in Section 6, including refund amounts, transaction fee treatment, merchant settlement and refund destination. Confirm that partial cancellation and partial refund actions are unavailable.
+@@ -1419,2 +1431,3 @@
+ Configure cancellation policy templates.
++Platform cancellation policy templates do not bypass the hotel-level cancellation policy review and approval in Module 12 or retrospectively change captured booking policies in Module 13. 
+ Configure refund policy templates.
+@@ -1810,2 +1823,3 @@
+ View refund details including Refund ID, Booking ID, customer, merchant, business domain, refund/adjustment type, original amount, refund amount, merchant impact, and status.
++View the captured cancellation deadline, actual cancellation timestamp, applicable cancellation fee and calculated eligible refund for each cancellation refund. Use the booking policy captured at confirmation; retain the fee and refund calculation breakdown for reconciliation. 
+ View booking-level cancellation refunds, chargebacks and authorized manual adjustments. Partial cancellation and partial refund within a booking are not supported in MVP.
+@@ -1841,2 +1855,3 @@
+ Refunds and adjustments must be linked to the relevant financial transaction or booking where applicable.
++Calculate the eligible refund using the captured booking policy and cancellation timestamp in Module 13. Deduct an applicable cancellation fee from the refundable amount only where the existing payment and refund rules permit it. No merchant manual override is allowed. Preserve existing Pay at Hotel, non-refundable transaction fee, cancellation/no-show, refund destination and settlement rules; do not introduce an additional Pay at Hotel fee or manual partial-refund action. 
+ Financial transaction records must maintain their transaction history for audit and reconciliation purposes.
+@@ -1862,2 +1877,3 @@
+ Evaluate cancellation eligibility using the policy, deadline and time zone recorded at booking. Apply the refund and settlement rules in Modules 13 and 24. 
++The Finance view shows the applied cancellation fee and calculated eligible refund traceable to the booking-specific deadline and actual cancellation timestamp; refund execution and reconciliation follow existing Module 24 rules. 
+ Admin can reconcile combined Pay at Hotel deposits and distinguish mTrip commission from merchant’s no-show pre-collection. No double collection occurs; refund/no-show events update ledgers consistently. 
+@@ -1996,2 +2012,4 @@
+ Module 12: Merchant Management
++
++Authorized administrators can review and approve/reject submitted property-specific Cancellation Duration and description changes with rejection reason, decision history, merchant notification and prospective-only publication. Existing bookings and other properties are unaffected. 
+ Super Administrator can view marketplace listings by supported business type.
+@@ -2025,2 +2043,3 @@
+ Booking information remains synchronized across the Merchant App and Customer App.
++Booking cancellation eligibility is determined using the captured approved duration, deadline, property time zone and cancellation timestamp; booking history shows the fee and refund outcome and confirmed bookings retain their original policy.
+ 
+@@ -2148,2 +2167,3 @@
+ SuperAdministrator can view the financial impact of a refund or adjustment.
++Financial records reconcile the applicable time-based cancellation fee and eligible refund with the captured booking policy, without changing existing Pay at Hotel, no-show, transaction fee or refund destination rules. 
+ Super Administrator can generate Revenue & Commission, Merchant Settlement, Refund & Adjustment, and Transaction reports.
+@@ -2288,2 +2308,5 @@
+ Updated Module 14: Campaign & Promotion Management to clarify promotion code length validation (minimum 3 characters and maximum 32 characters). Aligned business rules and acceptance criteria with the Consumer App for QA and Development (P_TC_029). 
++1.0.22
++Dec18,2026
++Aligned with Merchant App PRD v1.0.16. Added property-level Cancellation Duration (HH:MM) and Cancellation Description review/approval in Module 12, post-approval routing in Module 11, booking-specific deadline and audit visibility in Module 13, refund calculation and reconciliation in Module 24, platform template clarification in Module 18, related scenario and acceptance criteria, and pending Product/Finance decisions. Existing commercial and no-show rules remain unchanged. 
+ 

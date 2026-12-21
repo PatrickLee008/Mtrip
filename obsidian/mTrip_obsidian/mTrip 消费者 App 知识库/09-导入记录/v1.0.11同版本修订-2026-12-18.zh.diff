@@ -1,0 +1,255 @@
+--- mTrip_ Consumer App PRD_v1.0.11_中文版.md
++++ mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版.md
+@@ -70,3 +70,3 @@
+ 
+-![](images_consumer_v111/img_001.png)
++![](images_consumer_v111b/img_001.png)
+ 
+@@ -74,3 +74,3 @@
+ 
+-![](images_consumer_v111/img_002.png)
++![](images_consumer_v111b/img_002.png)
+ 
+@@ -78,5 +78,5 @@
+ 
+-![](images_consumer_v111/img_003.png)
+-
+-![](images_consumer_v111/img_004.png)
++![](images_consumer_v111b/img_003.png)
++
++![](images_consumer_v111b/img_004.png)
+ 
+@@ -189,3 +189,3 @@
+ 
+-![](images_consumer_v111/img_005.png)
++![](images_consumer_v111b/img_005.png)
+ 
+@@ -222,3 +222,3 @@
+ 
+-![](images_consumer_v111/img_006.png)
++![](images_consumer_v111b/img_006.png)
+ 
+@@ -277,3 +277,3 @@
+ 
+-![](images_consumer_v111/img_007.png)
++![](images_consumer_v111b/img_007.png)
+ 
+@@ -294,3 +294,3 @@
+ 
+-![](images_consumer_v111/img_008.png)
++![](images_consumer_v111b/img_008.png)
+ 
+@@ -566,3 +566,3 @@
+ 
+-![](images_consumer_v111/img_009.png)
++![](images_consumer_v111b/img_009.png)
+ 
+@@ -624,3 +624,3 @@
+ 
+-![](images_consumer_v111/img_010.png)
++![](images_consumer_v111b/img_010.png)
+ 
+@@ -795,3 +795,3 @@
+ 
+-![](images_consumer_v111/img_011.png)
++![](images_consumer_v111b/img_011.png)
+ 
+@@ -803,3 +803,3 @@
+ 
+-![](images_consumer_v111/img_012.png)
++![](images_consumer_v111b/img_012.png)
+ 
+@@ -1043,3 +1043,3 @@
+ 
+-![](images_consumer_v111/img_013.png)
++![](images_consumer_v111b/img_013.png)
+ 
+@@ -1074,3 +1074,3 @@
+ 
+-![](images_consumer_v111/img_014.png)
++![](images_consumer_v111b/img_014.png)
+ 
+@@ -1105,3 +1105,3 @@
+ 
+-![](images_consumer_v111/img_015.png)
++![](images_consumer_v111b/img_015.png)
+ 
+@@ -1141,3 +1141,3 @@
+ 
+-![](images_consumer_v111/img_016.png)
++![](images_consumer_v111b/img_016.png)
+ 
+@@ -1274,3 +1274,3 @@
+ 
+-![](images_consumer_v111/img_017.png)
++![](images_consumer_v111b/img_017.png)
+ 
+@@ -1315,3 +1315,3 @@
+ 
+-![](images_consumer_v111/img_018.png)
++![](images_consumer_v111b/img_018.png)
+ 
+@@ -1414,3 +1414,3 @@
+ 
+-![](images_consumer_v111/img_019.png)
++![](images_consumer_v111b/img_019.png)
+ 
+@@ -1448,3 +1448,3 @@
+ 
+-![](images_consumer_v111/img_020.png)
++![](images_consumer_v111b/img_020.png)
+ 
+@@ -1493,3 +1493,3 @@
+ 
+-![](images_consumer_v111/img_021.png)
++![](images_consumer_v111b/img_021.png)
+ 
+@@ -1510,3 +1510,3 @@
+ 
+-![](images_consumer_v111/img_022.png)
++![](images_consumer_v111b/img_022.png)
+ 
+@@ -1661,3 +1661,3 @@
+ 
+-![](images_consumer_v111/img_023.png)
++![](images_consumer_v111b/img_023.png)
+ 
+@@ -2182,5 +2182,5 @@
+ 
+-## 模块 19：附加功能：mTrip 账号注销
+-
+-![](images_consumer_v111/img_024.png)
++## 模块 19：附加功能：mTrip 账号注销、附加服务
++
++![](images_consumer_v111b/img_024.png)
+ 
+@@ -2204,3 +2204,3 @@
+ 
+-![](images_consumer_v111/img_025.png)
++![](images_consumer_v111b/img_025.png)
+ 
+@@ -2208,3 +2208,3 @@
+ 
+-![](images_consumer_v111/img_026.png)
++![](images_consumer_v111b/img_026.png)
+ 
+@@ -2339,3 +2339,3 @@
+ 
+-![](images_consumer_v111/img_027.png)
++![](images_consumer_v111b/img_027.png)
+ 
+@@ -2343,3 +2343,3 @@
+ 
+-![](images_consumer_v111/img_028.png)
++![](images_consumer_v111b/img_028.png)
+ 
+@@ -2643,3 +2643,84 @@
+ 
+-![](images_consumer_v111/img_029.png)
++![](images_consumer_v111b/img_029.png)
++
++### 19.7 提升住宿体验（第 1 步，共 3 步：日期与旅客信息）
++
++### 酒店预订附加服务（机场接送）
++
++#### 1. 概述
++
++在 MVP 阶段，mTrip 将仅支持一种酒店附加服务：机场接送。
++
++用户可选择为其酒店预订添加机场接送服务。酒店商户可通过商户门户分别为单程和往返接送配置价格。
++
++#### 机场接送服务的 Figma UI 流程（详情请参见原型 🔗）
++
++![](images_consumer_v111b/img_030.png)
++
++#### 2. 范围
++
++| 附加服务 | MVP 范围 |
++|---|---|
++| 机场接送 | 包含 |
++| 早餐 | 不包含 |
++| 洗衣服务 | 不包含 |
++| 水疗 | 不包含 |
++| 客房送餐 | 不包含 |
++
++#### 3. 商户配置
++
++酒店商户可配置以下机场接送选项：
++
++| 配置项 | 说明 |
++|---|---|
++| 单程价格 | 单程机场接送的价格 |
++| 往返价格 | 往返机场接送的价格 |
++| 可用性 | 启用或停用机场接送服务 |
++
++- 价格必须由酒店商户配置。
++- 仅当酒店商户启用该服务时，才应向用户展示该服务。
++- 价格应以 MMK 显示。
++
++#### 4. 用户端 App 对机场接送附加服务的要求
++
++**AR-01：显示机场接送选项**
++
++- 在酒店预订流程中将机场接送作为可选附加服务展示。
++- 展示可用的接送选项：单程和往返。
++- 展示酒店商户配置的对应价格。
++- 若酒店未启用机场接送，则不得展示该选项。
++
++**AR-02：选择机场接送**
++
++- 用户可选择单程或往返。
++- 机场接送为可选项，默认不得选中。
++- 用户可在支付前移除或更改其选择。
++
++**AR-03：价格计算**
++
++- 所选机场接送的价格必须计入酒店预订总额。
++- 选择单程：加上已配置的单程价格。
++- 选择往返：加上已配置的往返价格。
++- 除引入单独定价规则外，不得按每间客房或每位住客应用接送价格。
++
++**AR-04：预订价格明细**
++
++- 在支付前的预订价格明细中展示所选的机场接送服务及其价格。
++- 若未选择机场接送，则不得包含该项费用。
++
++示例：
++
++| 价格明细 | 金额 |
++|---|---|
++| 酒店房费 | MMK 150,000 |
++| 机场接送（单程） | MMK 30,000 |
++| 总额 | MMK 180,000 |
++
++#### 5. 业务规则
++
++- MVP 阶段酒店附加服务范围仅包含机场接送。
++- 机场接送的可用性与定价由酒店商户管理。
++- 每次预订用户只能选择一种接送选项：单程或往返。
++- 所选接送价格必须在支付前计入最终预订金额。
++- 所选接送选项及价格必须随预订记录保存。
+ 
+@@ -2720,3 +2801,3 @@
+ 
+-![](images_consumer_v111/img_030.png)
++![](images_consumer_v111b/img_031.png)
+ 
+@@ -2839,2 +2920,3 @@
+ | 模块 19：附加功能 |  | 2026年9月24日 |
++| 19.7 提升住宿体验（第 1 步，共 3 步：日期与旅客信息） |  | 2026年12月18日 |
+ 
+@@ -2895,3 +2977,3 @@
+ 
+-![](images_consumer_v111/img_031.png)
++![](images_consumer_v111b/img_032.png)
+ 
+@@ -2910,3 +2992,3 @@
+ 
+-![](images_consumer_v111/img_032.png)
++![](images_consumer_v111b/img_033.png)
+ 
+@@ -3208,3 +3290,3 @@
+ 
+-![](images_consumer_v111/img_033.png)
++![](images_consumer_v111b/img_034.png)
+ 

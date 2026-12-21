@@ -1,17 +1,15 @@
 # mTrip 当前 PRD 原件
 
-2026-12-17 已核对三端 Word 原件。中文摘录和图示见[知识库](<../obsidian/mTrip_obsidian/00-mTrip 产品知识库.md>)。本次新增后台 v1.0.21，复用消费者和商户原件。
+2026-12-21 已同步三端 Word。中文摘录、图示和跨端导航见[产品知识库](<../obsidian/mTrip_obsidian/00-mTrip 产品知识库.md>)。
 
-| 产品 | 当前 Word | 版本表日期 |
-| --- | --- | --- |
-| 消费者 App | [v1.0.11](<mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx>) | 2026-12-09 |
-| 商户 App / Web | [v1.0.15](<mTrip_Merchant App PRD_v1.0.15.docx>) | 2026-11-26 |
-| 超级管理后台 | [v1.0.21](<mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.21.docx>) | 2026-12-16 |
+| 产品 | 当前 Word | 版本表日期 | 修订日期 |
+| --- | --- | --- | --- |
+| 消费者 App | [v1.0.11](<mTrip_ Consumer App PRD_v1.0.11 9 Dec (1).docx>) | 2026-12-09 | 2026-12-18 |
+| 商户 App / Web | [v1.0.16](<mTrip_Merchant App PRD_v1.0.16.docx>) | 2026-12-18 | 2026-12-18 |
+| 超级管理后台 | [v1.0.22](<mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.22.docx>) | 2026-12-18 | 2026-12-18 |
 
-消费者 Word 封面沿用 v1.0.10，按文件名、中文和版本表归为 v1.0.11。商户版本表日期为 11 月 26 日，归档于 12 月 1 日。
+消费者封面仍为 v1.0.10，版本表为 v1.0.11。带 (1) 的原件新增 M19.7，修订日期取自功能时间线。
 
-[三端导入清单](导入清单-2026-12-17.json) · [本次差异与跨端影响](<../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/v1.0.20至v1.0.21差异与跨端影响.md>)
+[三端导入清单](导入清单-2026-12-21.json) · [本次差异与跨端影响](<../obsidian/mTrip_obsidian/2026-12-21-机场接送与取消政策差异及跨端影响.md>)
 
-## 历史原件
-
-保留 [超级管理后台 v1.0.20（12 月 1 日修订）](<mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.20.docx>)。更早资料见各产品知识库的原始资料目录。
+本目录每端只保留最新正式原件。历史版本见[产品知识库](<../obsidian/mTrip_obsidian/00-mTrip 产品知识库.md>)中各端的「08-原始资料」。

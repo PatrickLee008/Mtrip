@@ -1,5 +1,7 @@
 # Mtrip 海外旅游 SaaS 平台
 
+2026-12-21 同步消费者 v1.0.11（12 月 18 日同版修订）、商户 v1.0.16 和后台 v1.0.22。[三端原件](PRD/README.md) · [机场接送与门店取消政策对照](<obsidian/mTrip_obsidian/2026-12-21-机场接送与取消政策差异及跨端影响.md>)。
+
 2026-12-17 [消费者 Android 原生 Facebook 登录](docs/plans/21-Facebook-Web登录实施方案.md#android-原生登录)已完成本地开发和 QA 打包，待用户服务部署及真机授权验收。
 
 2026-12-09 更新知识库流程已统一为 `mtrip-update-knowledge` skill：先比对三端来源，再同步仓库 `PRD/` 原文档与知识库，保留历史原文和手动补充，核对三端影响。本轮固化流程，原件同步在下次更新时执行。见[流程记录](docs/plans/2026-12-09-knowledge-update-workflow.md)。

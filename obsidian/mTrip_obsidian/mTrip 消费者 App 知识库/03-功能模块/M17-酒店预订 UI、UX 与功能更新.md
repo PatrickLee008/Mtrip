@@ -3,18 +3,18 @@ type: "prd-extract"
 product: "mTrip Consumer App"
 prd_version: "1.0.11"
 imported_on: "2026-10-25"
-updated_on: "2026-12-09"
-source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|完整 PRD 原文]]"
+updated_on: "2026-12-21"
+source: "[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版|完整 PRD 原文]]"
 tags: ["mtrip/consumer", "prd/v1-0-11"]
 source_lines: "1752-1781"
-source_sha256: "a93d820c753255bcbf6b91885fed3ca12d816496fa06cb2cd033ab835b115bd6"
-source_revision: "2026-12-09"
+source_sha256: "59cb9ea89bab700c1add6188bd76acf1712f1982b843b7b7eaf3418832b8d195"
+source_revision: "2026-12-18"
 ---
 
 # M17-酒店预订 UI、UX 与功能更新
 
 > [!info] 原文摘录
-> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_中文版|mTrip_ Consumer App PRD_v1.0.11_中文版]]，第 1752–1781 行（按导入快照计）。
+> 来源：[[mTrip 消费者 App 知识库/08-原始资料/mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版|mTrip_ Consumer App PRD_v1.0.11_2026-12-18_中文版]]，第 1752–1781 行（按导入快照计）。
 > 下方保留原文措辞、表格、状态与重复条款，仅调整图片路径；整理标题与关联阅读置于摘录区外。
 
 <!-- PRD_SOURCE_START:1752-1781 -->
@@ -47,7 +47,6 @@ source_revision: "2026-12-09"
 | 19 | 预订协议内容 | 更新协议文本，清晰传达用户的接受行为及 mTrip 的中介角色。 | “继续即表示我同意服务条款、隐私政策及该门店的入住规则。我了解 mTrip 作为本次预订的中介代理。” | 已更新 |
 | 20 | 协议交互 | 用户不再需要手动勾选复选框或通过额外弹窗确认协议。协议以信息文本形式呈现在“复核并确认”步骤。 | 复核并确认 → 阅读协议 → 继续 / 确认（已移除复选框） | 已更新 |
 | 21 | 选择客房（相同或不同房型） | 原：用户只能预订一间客房。现：用户现在可选择并预订多间客房，房型可相同或不同。 | 选择客房 → 选择多间客房（相同或不同房型） | 已更新 |
-
 <!-- PRD_SOURCE_END -->
 
 ---

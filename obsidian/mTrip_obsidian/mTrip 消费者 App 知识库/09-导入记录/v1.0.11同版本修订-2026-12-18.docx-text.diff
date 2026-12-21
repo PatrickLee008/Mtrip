@@ -1,0 +1,86 @@
+--- mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx
++++ mTrip_ Consumer App PRD_v1.0.11 9 Dec (1)_2026-12-18.docx
+@@ -2345,3 +2345,3 @@
+ mTrip Wallet - Overall workflow Diagram
+-Module 19: Add On Features: mTrip Account Deletion
++Module 19: Add On Features: mTrip Account Deletion, Add-on Services
+ 1. Entry Point
+@@ -2591,3 +2591,2 @@
+ Passwords must be securely stored using an appropriate password hashing mechanism.
+-
+ 19.5 Manage Payment Cards
+@@ -2730,2 +2729,67 @@
+ 
++19.7 Enhance Your Stay (Step 1 of 3: Date & Traveler Information)
++Hotel Booking Add-on Services (Airport Transfer)
++1. Overview
++For the MVP, mTrip will support only one hotel add-on service: Airport Transfer.
++Customers can optionally add an airport transfer service to their hotel booking. Hotel merchants can configure separate prices for One-way and Round-trip transfers through the Merchant Portal.
++Figma UI Flow for Airport Transfer Service (Please see details on Prototype 🔗)
++2. Scope
++Add-on Service
++MVP Scope
++Airport Transfer
++Include
++Breakfast
++Excluded
++Laundry Service
++Excluded
++Spa
++Excluded
++Room Service
++Excluded
++3. Merchant Configuration
++Hotel merchants can configure the following Airport Transfer options:
++Configuration
++Description
++One-way Price
++Price for a one-way airport transfer
++Round-trip Price
++Price for a round-trip airport transfer
++Availability
++Enable or disable the Airport Transfer service
++Prices must be configured by the hotel merchant.
++The service should only be displayed to customers when enabled by the hotel merchant.
++Prices should be displayed in MMK.
++4. Consumer App Requirements for Airport Transfer Add-on Service
++AR-01: Display Airport Transfer Option
++Display Airport Transfer as an optional add-on service during the hotel booking process.
++Show the available transfer options: One-way and Round-trip.
++Display the corresponding price configured by the hotel merchant.
++If the hotel has not enabled Airport Transfer, do not display this option.
++AR-02: Select Airport Transfer
++Customers can select either One-way or Round-trip.
++Airport Transfer is optional and must not be selected by default.
++Customers can remove or change their selection before payment.
++AR-03: Price Calculation
++The selected Airport Transfer price must be added to the hotel booking total.
++One-way selection: Add the configured One-way Price.
++Round-trip selection: Add the configured Round-trip Price.
++Do not apply the transfer price per room or per guest unless a separate pricing rule is introduced.
++AR-04: Booking Price Breakdown
++Display the selected Airport Transfer service and its price in the booking price breakdown before payment.
++If no Airport Transfer is selected, do not include this charge.
++Example:
++Price Breakdown
++Amount
++Hotel Room Price
++MMK 150,000
++Airport Transfer (One-way)
++MMK 30,000
++Total Amount
++MMK 180,000
++5. Business Rules
++Only Airport Transfer is included in the MVP Hotel Add-on Services scope.
++Airport Transfer availability and pricing are managed by the hotel merchant.
++Customers can select only one transfer option per booking: One-way or Round-trip.
++The selected transfer price must be included in the final booking amount before payment.
++The selected transfer option and price must be saved with the booking record.
+ Module 20: Pay at Hotel 
+@@ -2939,2 +3003,6 @@
+ Sep 24, 2026
++19.7 Enhance Your Stay (Step 1 of 3: Date & Traveler Information)
++
++In Review
++Dec 18, 2026
+ 
