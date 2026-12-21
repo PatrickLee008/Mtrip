@@ -132,6 +132,9 @@ export type HomeIconName =
   | 'swimmingPool'
   | 'arrowUpRight'
   | 'airplane'
+  | 'beach'
+  | 'park'
+  | 'power'
   | 'temple'
   | 'aiSparkle'
   | 'thumbUp'
@@ -688,6 +691,9 @@ const ICONS: Record<HomeIconName, IconDef> = {
     viewBox: '0 0 20 20',
     d: 'M5 20V17.5L8 15.4V11.8L0 15V12L8 6.4V2C8 1.45 8.19583 0.979167 8.5875 0.5875C8.97917 0.195833 9.45 0 10 0C10.55 0 11.0208 0.195833 11.4125 0.5875C11.8042 0.979167 12 1.45 12 2V6.4L20 12V15L12 11.8V15.4L15 17.5V20L10 18.5L5 20V20',
   },
+  beach: { d: 'M3 10Q9 0 18 6Q22 9 21 16L3 10ZM9 12Q12 5 16 5Q18 8 15 14M12 13L9 21M3 21H21' },
+  park: { d: 'M12 2L5 11H8L3 17H21L16 11H19L12 2ZM12 17V22' },
+  power: { d: 'M14 2L4 14H11L10 22L20 10H13L14 2Z' },
   /** 周边页佛塔,22x21 原生尺寸(非正方) */
   temple: {
     filled: true,

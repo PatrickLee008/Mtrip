@@ -2076,6 +2076,14 @@
       "nearby": {
         "title": "Nearby Location",
         "getDirections": "Get Directions",
+        "modes": {
+          "drive": "drive",
+          "walk": "walk",
+          "bicycle": "bicycle",
+          "taxi": "taxi",
+          "boat": "boat",
+          "train": "train"
+        },
         "transport": {
           "airport": {
             "name": "Nyaung-U Airport",

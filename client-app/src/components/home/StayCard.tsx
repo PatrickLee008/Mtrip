@@ -40,8 +40,7 @@ export default function StayCard({
   const { t } = useTranslation();
   // 首页 Hotel Promotion 的行来自酒店排行/可搜索酒店(MarketplaceReader),只有 property_name
   const name = goods.goods_name || goods.property_name || '';
-  const hasRating = favorite && Number(goods.rating) > 0;
-  const rating = Number(hasRating ? goods.rating : goods.star_level);
+  const rating = Number(favorite ? goods.rating : goods.star_level);
   const heartIcon = (
     <HomeIcon name={favorite ? 'heartFilled' : 'heart'} size={14} color="#FFFFFF" />
   );
@@ -77,8 +76,8 @@ export default function StayCard({
           </Text>
           {rating > 0 ? (
             <View style={styles.rating}>
-              <HomeIcon name={hasRating ? 'star' : 'diamond'} size={12} color={colors.primary} />
-              <Text style={styles.ratingText}>{rating.toFixed(1)}</Text>
+              <HomeIcon name={favorite ? 'star' : 'diamond'} size={favorite ? 15 : 12} color={favorite ? colors.warning : colors.primary} />
+              <Text style={[styles.ratingText, favorite && styles.savedRating]}>{rating.toFixed(1)}</Text>
             </View>
           ) : null}
         </View>
@@ -91,20 +90,20 @@ export default function StayCard({
             </Text>
           </View>
         ) : null}
-        {goods.available !== false && <StayPrice goods={goods} />}
+        {goods.available !== false && <StayPrice goods={goods} saved={favorite} />}
       </View>
     </Pressable>
   );
 }
 
-export function StayPrice({ goods }: { goods: GoodsItem }) {
+export function StayPrice({ goods, saved }: { goods: GoodsItem; saved?: boolean }) {
   const { t } = useTranslation();
   if (!(goods.minPrice > 0) && goods.is_recommend !== 1) return null;
   return (
     <View style={[styles.row, styles.priceWrap]}>
       {goods.minPrice > 0 ? (
         <View style={styles.priceRow}>
-          <PriceText amount={goods.minPrice} currency={goods.currency} />
+          <PriceText amount={goods.minPrice} currency={goods.currency} style={saved ? styles.savedPrice : undefined} />
           <Text style={styles.perNight}>{t('home.stays.perNight')}</Text>
         </View>
       ) : (
@@ -147,6 +146,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { flex: 1, marginRight: 8 },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  savedRating: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 24 },
+  savedPrice: { color: colors.primary, fontFamily: fonts.interSemi, fontSize: 16, fontWeight: '600' },
   ratingText: { fontFamily: fonts.interSemi, fontSize: 12, color: colors.cardTitle },
   address: { flex: 1, marginLeft: 4 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline' },

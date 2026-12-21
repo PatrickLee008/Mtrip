@@ -2076,6 +2076,14 @@
       "nearby": {
         "title": "周边位置",
         "getDirections": "导航前往",
+        "modes": {
+          "drive": "车程",
+          "walk": "步行",
+          "bicycle": "骑行",
+          "taxi": "出租车",
+          "boat": "乘船",
+          "train": "火车"
+        },
         "transport": {
           "airport": {
             "name": "娘乌机场",

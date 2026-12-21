@@ -13,8 +13,9 @@
  */
 
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import { TEMP_POLICIES_HEADER } from '@/assets/tempImages';
@@ -58,18 +59,18 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
       : item.time,
     description: detail ? policy?.[item.key]?.description : t(`hotels.detail.policies.${item.key}.body`),
   })).filter(item => item.time || item.description || (item.key === 'checkIn' && documents.length));
-  const pet = detail ? policy?.pet?.description : t('hotels.detail.policies.pet.body');
-  const beds = detail ? (policy?.children ?? []).map(row => {
+  const pet = detail ? (policy?.pet?.status === false ? undefined : policy?.pet?.description) : t('hotels.detail.policies.pet.body');
+  const beds = detail ? (policy?.children ?? []).filter(row => row.status !== false).map(row => {
     const amount = row.amount?.replace(/[,\s]/g, '') ?? '';
     const price = /^\d+(\.\d+)?$/.test(amount) ? [row.currency, row.amount].filter(Boolean).join(' ') : row.amount;
-    return { ...row, complimentary: Number(amount) === 0, price: [price, row.unit].filter(Boolean).join(' / ') };
+    return { ...row, complimentary: /^0+(\.0+)?$/.test(amount), price: price && [price, row.unit].filter(Boolean).join(' / ') };
   }) : DETAIL_EXTRA_BEDS.map(bed => ({
     name: t(`hotels.detail.policies.extraBeds.${bed.key}.label`),
     description: t(`hotels.detail.policies.extraBeds.${bed.key}.body`),
     complimentary: bed.complimentary,
     price: formatMoney(bed.price ?? 0, currency) + ' ' + t('hotels.detail.rooms.perNight'),
   }));
-  const rules = detail ? (policy?.rules ?? []).map(rule => ({
+  const rules = detail ? (policy?.rules ?? []).filter(rule => rule.status !== false).map(rule => ({
     ...rule, icon: rule.icon === 'pool' ? 'poolHours' as const : hotelInfoIcon(rule.name, rule.icon, 'propertyRules'),
   })) : DETAIL_PROPERTY_RULES.map(rule => ({
     name: t(`hotels.detail.policies.rules.${rule.key}.title`),
@@ -104,7 +105,7 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
         <View style={styles.bookingCard}>
           <View style={detailShared.panelHeadRow}>
             <HomeIcon name="bookingPolicy" width={18} height={20} color={HEADING_BLUE} />
-            <Text style={[detailShared.panelTitle, styles.headingBlue]}>
+            <Text style={[detailShared.panelTitle, styles.heading, styles.headingBlue]}>
               {t('hotels.detail.policies.booking.title')}
             </Text>
           </View>
@@ -144,7 +145,7 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
           <View style={styles.checkBlock}>
             <View style={detailShared.panelHeadRow}>
               <HomeIcon name={item.icon} size={18} color={colors.primary} />
-              <Text style={detailShared.panelTitle}>
+              <Text style={[detailShared.panelTitle, styles.heading]}>
                 {t(`hotels.detail.policies.${item.key}.title`)}
               </Text>
             </View>
@@ -171,7 +172,7 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
         <View style={[detailShared.panel, styles.gap24]}>
           <View style={detailShared.panelHeadRow}>
             <HomeIcon name="children" width={20.5} height={20} color={colors.primary} />
-            <Text style={detailShared.panelTitle}>{t('hotels.detail.policies.extraBeds.title')}</Text>
+            <Text style={[detailShared.panelTitle, styles.heading]}>{t('hotels.detail.policies.extraBeds.title')}</Text>
           </View>
 
           <View style={styles.bedList}>
@@ -184,9 +185,7 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
                   <Text style={styles.bedLabel}>
                     {bed.name}
                   </Text>
-                  <Text style={detailShared.body}>
-                    {bed.description}
-                  </Text>
+                  {!!bed.description && <Text style={detailShared.body}>{bed.description}</Text>}
                 </View>
 
                 {bed.complimentary ? (
@@ -195,9 +194,9 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
                       {t('hotels.detail.policies.extraBeds.complimentary')}
                     </Text>
                   </View>
-                ) : (
+                ) : bed.price ? (
                   <Text style={styles.bedPrice}>{bed.price}</Text>
-                )}
+                ) : null}
               </View>
             ))}
           </View>
@@ -222,7 +221,7 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
         <View style={[detailShared.panel, styles.gap24]}>
           <View style={detailShared.panelHeadRow}>
             <HomeIcon name="propertyRules" width={18} height={19} color={colors.primary} />
-            <Text style={detailShared.panelTitle}>{t('hotels.detail.policies.rules.title')}</Text>
+            <Text style={[detailShared.panelTitle, styles.heading]}>{t('hotels.detail.policies.rules.title')}</Text>
           </View>
 
           <View style={styles.gap24}>
@@ -251,6 +250,7 @@ export default function HotelPoliciesTab({ detail }: { detail?: GoodsDetail }) {
 const styles = StyleSheet.create({
   root: { gap: 24 },
   gap24: { gap: 24 },
+  heading: { flex: 1 },
   headingBlue: { color: HEADING_BLUE },
 
   header: {
@@ -331,9 +331,9 @@ const styles = StyleSheet.create({
   },
 
   bedList: { gap: 16 },
-  bedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  bedRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
   bedRowBordered: { paddingBottom: 17, borderBottomWidth: 1, borderBottomColor: DETAIL_DIVIDER },
-  bedText: { flexShrink: 1 },
+  bedText: { flex: 1, gap: 4 },
   bedLabel: {
     fontFamily: fonts.interMedium,
     fontSize: 14,
@@ -351,12 +351,14 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   complimentary: {
-    paddingHorizontal: 12,
+    maxWidth: '58%',
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: 'rgba(16, 185, 129, 0.1)',
   },
   complimentaryText: {
+    textAlign: 'center',
     fontFamily: fonts.interSemi,
     fontSize: 12,
     lineHeight: 16,
@@ -373,7 +375,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: '#E5EEFF',
   },
-  petText: { flexShrink: 1 },
+  petText: { flex: 1, gap: 4 },
 
   ruleCard: {
     gap: 4,

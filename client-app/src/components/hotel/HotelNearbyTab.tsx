@@ -9,7 +9,8 @@
  */
 
 import React from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import { TEMP_ATTRACTION_COVERS, TEMP_NEARBY_MAP } from '@/assets/tempImages';
@@ -39,18 +40,22 @@ export default function HotelNearbyTab({ detail, onComingSoon }: Props) {
   // 商户按图片分组，首组展开，其余组在横滑卡内保留各自的全部地点。
   const [first, ...more] = (detail?.nearbyAttractions ?? [])
     .filter(card => card.status !== false)
-    .map(card => {
-      const uri = resolveMediaUri(card.image);
-      const stops = (card.stops?.length ? card.stops : [card])
-        .filter(stop => stop.name || stop.distance || stop.travelTime)
-        .map(stop => ({
-          name: stop.name,
-          icon: hotelInfoIcon(stop.name ?? '', stop.icon, 'location'),
-          meta: [stop.distance, stop.travelTime, stop.travelMode].filter(Boolean).join(' · '),
-        }));
-      return { image: uri ? { uri } : null, stops };
-    })
-    .filter(card => card.image || card.stops.length);
+    .map(card => ({
+      uri: resolveMediaUri(card.image),
+      stops: (card.stops?.length ? card.stops : [card]).filter(stop => stop.name || stop.distance || stop.travelTime),
+    }))
+    .filter(card => card.uri || card.stops.length)
+    .map(({ uri, stops }, index) => ({
+      image: uri ? { uri } : null,
+      stops: stops.map(stop => {
+        const mode = stop.travelMode
+          ? t('hotels.detail.nearby.modes.' + stop.travelMode, { defaultValue: stop.travelMode }) : '';
+        const time = stop.travelTime && [stop.travelTime, mode].filter(Boolean).join(' ');
+        const meta = index === 0 && time && stop.distance
+          ? time + ' (' + stop.distance + ')' : [stop.distance, time].filter(Boolean).join(' • ');
+        return { name: stop.name, icon: hotelInfoIcon(stop.name ?? '', stop.icon, 'location'), meta };
+      }),
+    }));
   const cover = detail ? first?.image : TEMP_NEARBY_MAP;
   const stops = detail ? first?.stops ?? [] : DETAIL_TRANSPORT.map(item => ({
     icon: item.icon,
@@ -90,7 +95,7 @@ export default function HotelNearbyTab({ detail, onComingSoon }: Props) {
           {stops.map((stop, index) => (
             <View key={index} style={styles.transportRow}>
               <View style={styles.transportIcon}>
-                <HomeIcon name={stop.icon} size={22} color={colors.primary} />
+                <HomeIcon name={stop.icon} size={stop.icon === 'temple' ? 22 : 20} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 {!!stop.name && <Text style={styles.cardTitle}>{stop.name}</Text>}
@@ -139,7 +144,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  map: { height: 256, borderRadius: radius.card, overflow: 'hidden' },
+  map: {
+    height: 256, borderRadius: 24, overflow: 'hidden',
+    ...(Platform.OS === 'web' ? { filter: 'grayscale(100%)' } : {}),
+  },
 
   transportCard: {
     gap: 24,
@@ -180,6 +188,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     width: 280,
+    minHeight: 130,
     padding: 25,
     borderRadius: radius.card,
     borderWidth: 1,
@@ -193,7 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#DDE9FF',
   },
-  attractionText: { flexShrink: 1, gap: 8 },
+  attractionText: { flex: 1, gap: 8 },
   attractionName: {
     fontFamily: fonts.interBold,
     fontSize: 14,

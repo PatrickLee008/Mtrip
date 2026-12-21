@@ -7,6 +7,7 @@ const icons: Record<string, HomeIconName> = {
   pool: 'outdoorPool', spa: 'spa', gym: 'gym', restaurant: 'restaurant',
   lounge: 'bar', coffee: 'coffee', location: 'location', breakfast: 'breakfast',
   rooms: 'bed', sparkles: 'aiSparkle', parking: 'parking', airport: 'airplane',
+  beach: 'beach', park: 'park', security: 'shieldLock', power: 'power',
   shopping: 'cart', landmark: 'building', temple: 'temple', 'no-smoking': 'noSmoking', quiet: 'quietHours',
   pets: 'paw', family: 'children', food: 'food', rules: 'propertyRules', fitness: 'gym',
 };

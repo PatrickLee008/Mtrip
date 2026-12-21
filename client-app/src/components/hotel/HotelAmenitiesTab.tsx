@@ -10,12 +10,13 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import { hotelInfoIcon } from './hotelInfoIcons';
 import type { GoodsDetail, HotelAmenity } from '@/types/models';
-import HomeIcon from '@/components/home/HomeIcon';
+import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import { detailShared } from '@/components/hotel/detailShared';
 import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -24,6 +25,11 @@ import { DETAIL_AMENITY_GROUPS } from '@/screens/hotel/detailDemo';
 /** 设计稿分组标题与条目文字用的是这一版深蓝/近黑,不是通用的 heading */
 const GROUP_TITLE_COLOR = '#204DDA';
 const ITEM_TEXT_COLOR = '#0B1C30';
+
+// 同一列的图标按原型各自的长宽比绘制，名称起点固定。
+const amenitySizes = new Map<HomeIconName, { width: number; height: number }>(
+  DETAIL_AMENITY_GROUPS.flatMap(group => group.items.map(item => [item.icon, item] as const)),
+);
 
 export default function HotelAmenitiesTab({ detail, tiers = [], activeRate }: {
   detail?: GoodsDetail;
@@ -53,24 +59,32 @@ export default function HotelAmenitiesTab({ detail, tiers = [], activeRate }: {
           {t('hotels.detail.tabs.amenities')}
         </Text>
         {groups.size === 0 && <Text style={detailShared.body}>{t('common.empty')}</Text>}
-        {Array.from(groups, ([key, items]) => (
-          <View key={key} style={styles.group}>
-            <Text style={styles.groupTitle}>
-              {t('hotels.detail.amenityGroups.' + key, { defaultValue: key })}
-            </Text>
-            <View style={styles.groupList}>
-              {items.map((item, index) => (
-                <View key={index} style={styles.item}>
-                  <HomeIcon name={hotelInfoIcon(item.name, item.icon)} size={22} color={colors.primary} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.itemText}>{item.name}</Text>
-                    {!!item.description && <Text style={detailShared.body}>{item.description}</Text>}
-                  </View>
-                </View>
-              ))}
+        <View style={styles.groups}>
+          {Array.from(groups, ([key, items]) => (
+            <View key={key} style={styles.group}>
+              <Text style={styles.groupTitle}>
+                {t('hotels.detail.amenityGroups.' + key, { defaultValue: key })}
+              </Text>
+              <View style={styles.groupList}>
+                {items.map((item, index) => {
+                  const icon = hotelInfoIcon(item.name, item.icon);
+                  const size = amenitySizes.get(icon);
+                  return (
+                    <View key={index} style={styles.item}>
+                      <View style={styles.icon}>
+                        <HomeIcon name={icon} width={size?.width} height={size?.height} color={colors.primary} />
+                      </View>
+                      <View style={styles.copy}>
+                        <Text style={styles.itemText}>{item.name}</Text>
+                        {!!item.description && <Text style={styles.description}>{item.description}</Text>}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
+        </View>
       </View>
 
       {tiers.length > 0 ? (
@@ -93,7 +107,11 @@ const styles = StyleSheet.create({
 
   amenityPanel: { gap: 32 },
   amenityTitle: { width: '100%' },
+  groups: { gap: 24 },
   group: { gap: 24 },
+  icon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1 },
+  description: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 20, color: colors.textSoft },
   groupTitle: {
     fontFamily: fonts.interBold,
     fontSize: 12,
@@ -103,7 +121,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   groupList: { gap: 16 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  item: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   itemText: {
     fontFamily: fonts.inter,
     fontSize: 16,
