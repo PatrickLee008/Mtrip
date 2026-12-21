@@ -186,13 +186,15 @@ export default function LoginScreen() {
               placeholder={t('user.passwordPlaceholder')}
               placeholderTextColor={colors.textSoft}
               secureTextEntry={secure}
-              maxLength={32}
               autoCapitalize="none"
             />
             <Pressable onPress={() => setSecure((v) => !v)} hitSlop={10}>
               <HomeIcon name={secure ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
             </Pressable>
           </View>
+          {password.length > 32 && !isLoginPassword(password) && (
+            <Text style={styles.passwordHint}>{t('user.invalidLoginPassword')}</Text>
+          )}
         </View>
 
         {/* 记住我 + 右端忘记密码(505:1293 `3578:10079` / `3578:10083`) */}
@@ -279,6 +281,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fields: { gap: 16 },
+  passwordHint: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 21, color: colors.muted },
   field: {
     flexDirection: 'row',
     alignItems: 'center',

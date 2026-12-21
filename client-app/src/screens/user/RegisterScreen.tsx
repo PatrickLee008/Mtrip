@@ -211,7 +211,6 @@ export default function RegisterScreen() {
               placeholder={t('user.passwordPlaceholder')}
               placeholderTextColor={colors.textSoft}
               secureTextEntry={securePwd}
-              maxLength={32}
               autoCapitalize="none"
             />
             <Pressable onPress={() => setSecurePwd((v) => !v)} hitSlop={10}>
@@ -219,6 +218,9 @@ export default function RegisterScreen() {
             </Pressable>
           </View>
 
+          {!!password && !isPassword(password) && (
+            <Text style={styles.passwordHint}>{t('user.invalidPassword')}</Text>
+          )}
           <View style={styles.field}>
             <HomeIcon name="lock" size={20} color={colors.primary} />
             <PasswordInput
@@ -228,7 +230,6 @@ export default function RegisterScreen() {
               placeholder={t('user.confirmPasswordPlaceholder')}
               placeholderTextColor={colors.textSoft}
               secureTextEntry={secureConfirm}
-              maxLength={32}
               autoCapitalize="none"
             />
             <Pressable onPress={() => setSecureConfirm((v) => !v)} hitSlop={10}>
@@ -335,6 +336,7 @@ const styles = StyleSheet.create({
   /* minWidth 0 同登录页:web 端 <input> 的 min-width:auto 会撑破字段,把右侧眼睛图标挤出去 */
   input: { flex: 1, minWidth: 0, fontFamily: fonts.inter, fontSize: 16, color: colors.heading },
 
+  passwordHint: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 21, color: '#575E72' },
   agreeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   /* 设计稿 Inter Medium 12/17.5,正文 #575E72、链接 #204DDA */
   agreeText: {

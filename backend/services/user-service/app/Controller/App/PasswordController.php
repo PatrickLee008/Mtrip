@@ -55,7 +55,7 @@ class PasswordController extends AbstractController
     {
         $method = $this->strInput('method', 'password');
         $this->passwords->save(UserContext::userId(), UserContext::siteId(), 'change', $method,
-            $this->strInput($method === 'password' ? 'oldPassword' : 'verifyToken'),
+            $method === 'password' ? $this->requireStr('oldPassword', trim: false) : $this->strInput('verifyToken'),
             $this->requireStr('newPassword', trim: false), $this->clientIp(), $this->consumerClient()->needsLegacyPasswordHint());
         return Result::success(null);
     }

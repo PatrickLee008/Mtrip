@@ -40,7 +40,8 @@ export function isPassword(value: string): boolean {
 
 /** 登录只校验长度:规则收紧前注册的老密码可能不含大写/数字,不能挡在登录页 */
 export function isLoginPassword(value: string): boolean {
-  return value.length >= 6 && value.length <= 32;
+  const length = Array.from(value).length;
+  return length >= 6 && length <= 32;
 }
 
 /** 手机号输入框只留数字(Web 上 keyboardType="phone-pad" 不限制字符,QA L_TC_008 / R_TC_007) */

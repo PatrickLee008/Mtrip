@@ -83,7 +83,7 @@ class AuthController extends AbstractController
         $data = $this->authService->login(
             $this->requireSiteId(),
             $this->requireStr('mobile'),
-            $this->requireStr('password'),
+            $this->requireStr('password', trim: false),
             $this->clientIp(),
         );
         return Result::success($data, '登录成功');

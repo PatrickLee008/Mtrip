@@ -117,7 +117,6 @@ export default function ResetPasswordScreen() {
             placeholder={t('user.reset.newPasswordPlaceholder')}
             placeholderTextColor={colors.textSoft}
             secureTextEntry={securePwd}
-            maxLength={32}
             autoCapitalize="none"
           />
           <Pressable onPress={() => setSecurePwd((v) => !v)} hitSlop={10}>
@@ -134,7 +133,6 @@ export default function ResetPasswordScreen() {
             placeholder={t('user.reset.confirmPlaceholder')}
             placeholderTextColor={colors.textSoft}
             secureTextEntry={secureConfirm}
-            maxLength={32}
             autoCapitalize="none"
           />
           <Pressable onPress={() => setSecureConfirm((v) => !v)} hitSlop={10}>

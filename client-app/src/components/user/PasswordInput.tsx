@@ -20,6 +20,8 @@ export default function PasswordInput({ secureTextEntry = true, style, ...props 
 
   return (
     <TextInput
+      autoCorrect={false}
+      spellCheck={false}
       {...props}
       ref={input}
       secureTextEntry={secureTextEntry}
