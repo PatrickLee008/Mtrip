@@ -2,13 +2,10 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { CoffeeOutlined, EnvironmentOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { BankOutlined, CoffeeOutlined, EnvironmentOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { apiPropertyList, type PropertyRow } from '@/api/properties';
 import { useUserStore } from '@/stores/user';
 import PromoIcon from '@/views/promotions/components/PromoIcon.vue';
-import resortImage from '@/assets/properties/hotel-resort.png';
-import boutiqueImage from '@/assets/properties/hotel-boutique.png';
-import villasImage from '@/assets/properties/hotel-villas.png';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -36,11 +33,6 @@ const groups = computed(() => [
   { key: 'restaurant', title: t('sidebar.restaurants'), items: filteredProperties.value.filter((item) => item.business_type === 'restaurant') },
   { key: 'other', title: t('sidebar.businessType.other'), items: filteredProperties.value.filter((item) => !['hotel', 'restaurant'].includes(item.business_type)) },
 ].filter((group) => group.items.length > 0));
-const images = [resortImage, boutiqueImage, villasImage];
-
-function imageFor(property: PropertyRow, index: number): string {
-  return property.images[0] || (property.business_type === 'hotel' ? images[index % images.length] : '');
-}
 
 // 与 StatsController::publicationStatus 一致，已发布的旧版本在修订审核期间仍有效。
 function publicationStatus(property: PropertyRow) {
@@ -64,6 +56,11 @@ function publicationDetail(property: PropertyRow): string {
   if (property.status !== 1 || property.operating_status !== 1 || property.live_room_count <= 0) return t('properties.publication.offline');
   if (property.display_enabled !== 1) return t('properties.publication.platformHidden');
   return t('properties.publication.live');
+}
+
+function roomTypeCount(property: PropertyRow): number {
+  // 认证前展示申报数量，认证后继续按已上线房型统计。
+  return property.kyc_status === 1 ? property.live_room_count : property.declared_room_type_count ?? property.live_room_count;
 }
 
 function propertyActionLabel(property: PropertyRow): string {
@@ -139,9 +136,10 @@ onMounted(load);
       <section v-for="group in groups" :key="group.key" class="property-section">
         <div class="section-heading"><h2>{{ group.title }} ({{ group.items.length }})</h2><span /></div>
         <div class="property-grid">
-          <article v-for="(property, index) in group.items" :key="property.id" class="property-card">
-            <div :class="['property-image', { placeholder: !imageFor(property, index) }]">
-              <img v-if="imageFor(property, index)" :src="imageFor(property, index)" alt="" />
+          <article v-for="property in group.items" :key="property.id" class="property-card">
+            <div :class="['property-image', { placeholder: !property.images[0] }]">
+              <img v-if="property.images[0]" :src="property.images[0]" :alt="property.store_name" />
+              <BankOutlined v-else-if="property.business_type === 'hotel'" />
               <CoffeeOutlined v-else />
               <span class="type-tag">{{ t('sidebar.businessType.' + property.business_type) }}</span>
             </div>
@@ -154,8 +152,8 @@ onMounted(load);
               </div>
               <p class="property-location">
                 <EnvironmentOutlined />
-                <span class="address" :title="property.address || property.merchant_name">{{ property.address || property.merchant_name }}</span>
-                <span v-if="property.business_type === 'hotel'">· {{ t('properties.roomTypeCount', property.live_room_count) }}</span>
+                <span class="address" :title="property.address">{{ property.address || '—' }}</span>
+                <span v-if="property.business_type === 'hotel'">· {{ t('properties.roomTypeCount', roomTypeCount(property)) }}</span>
               </p>
               <div class="property-actions">
                 <button class="manage-button" type="button" @click="openProperty(property, property.business_type === 'hotel' ? `/properties/${property.id}/profile` : '/store')">{{ propertyActionLabel(property) }}</button>

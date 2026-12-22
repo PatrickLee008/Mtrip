@@ -31,14 +31,14 @@ function dashboardFor(int $merchant, int $type = 2, int $group = 0, int $store =
     setRequest([]);
     return $container->get(StatsController::class)->dashboard();
 }
-function dashboardForProperties(int $merchant, array $propertyIds, int $selected): array
+function dashboardForProperties(int $merchant, array $propertyIds, int $selected, array $params = []): array
 {
     global $container;
     MerchantContext::set([
         'site_id' => 991, 'merchant_id' => $merchant, 'account_type' => 2, 'is_owner' => false,
         'property_ids' => $propertyIds, 'selected_property_id' => $selected,
     ]);
-    setRequest([]);
+    setRequest($params);
     return $container->get(StatsController::class)->dashboard();
 }
 function dashboardCoupon(int $merchant, array $propertyIds, array $overrides = []): void
@@ -284,6 +284,33 @@ try {
         && $hotels[$propertyOneB]['occupancyRate'] === 20.0, 'Partial room inventory neither drops unscheduled rooms nor double counts stays');
     check($hotels[$propertyOne]['publicationStatus'] === 'review' && $hotels[$propertyOneB]['publicationStatus'] === 'unpublished',
         'Review and unpublished are distinct from active and draft');
+
+    // MDB_TC_001: 缅甸午夜对应 UTC 前一天 17:30，跨界的订单要分属两天。
+    Db::connection('system')->table('sys_site')->insert(['id' => 991, 'site_name' => 'Dashboard', 'timezone' => 'Asia/Yangon']);
+    $boundaryHotel = $properties[] = (int) Db::table('merchant_store')->insertGetId([
+        'site_id' => 991, 'merchant_id' => $one, 'store_name' => 'Boundary', 'business_type' => 'hotel',
+    ]);
+    $midnight = new DateTimeImmutable('today', new DateTimeZone('Asia/Yangon'));
+    foreach ([-1 => 10, 0 => 20, 1 => 30] as $seconds => $amount) {
+        $utcTime = gmdate('Y-m-d H:i:s', $midnight->getTimestamp() + $seconds);
+        $orders[] = $flowOrder([
+            'property_id' => $boundaryHotel, 'created_at' => $utcTime, 'pay_time' => $utcTime, 'pay_amount' => $amount,
+        ]);
+    }
+    $local = dashboardForProperties($one, [$boundaryHotel], $boundaryHotel, ['period' => 'siteWeek'])['data'];
+    check($local['endDate'] === $midnight->format('Y-m-d') && str_ends_with($local['siteUpdatedAt'] ?? '', '+06:30')
+        && strtotime($local['siteUpdatedAt']) === strtotime($local['updatedAt'] . ' UTC'),
+        'MDB_TC_001 site date and offset represent the server snapshot');
+    check($local['kpi']['todayBookingCount'] === 2 && $local['kpi']['revenueToday'] === 50.0
+        && $local['propertyPerformance'][0]['todayBookings'] === 2 && $local['propertyPerformance'][0]['revenueToday'] === 50.0
+        && count($local['todayOperations']) === 2, 'Site midnight applies to totals, property rows and operations');
+    check($local['trend'][5]['salesAmount'] === 10.0 && $local['trend'][6]['salesAmount'] === 50.0
+        && $local['trend'][5]['createdBookingCount'] === 1 && $local['trend'][6]['createdBookingCount'] === 2,
+        'Seven-day trend groups creation and payment by the same local calendar');
+    $legacy = dashboardForProperties($one, [$boundaryHotel], $boundaryHotel)['data'];
+    check(!isset($legacy['siteUpdatedAt']) && $legacy['endDate'] === date('Y-m-d')
+        && $legacy['kpi']['todayBookingCount'] === (gmdate('Y-m-d', $midnight->getTimestamp()) === date('Y-m-d') ? 3 : 0),
+        'Existing App and earnings requests retain UTC statistics');
 } finally {
     if ($syncLogs) Db::table('order_sync_log')->whereIn('id', $syncLogs)->delete();
     if ($stocks) Db::table('goods_daily_stock')->whereIn('id', $stocks)->delete();

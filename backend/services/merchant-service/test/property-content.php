@@ -97,6 +97,19 @@ try {
         'F invalid property email is rejected');
     rejects(40001, fn () => $service->save(['propertyId' => $propertyId, 'latitude' => '91'], false),
         'F out-of-range property coordinates are rejected');
+    $gallery = array_map(static fn (int $i) => ['url' => "/uploads/properties/gallery-$i.jpg", 'enabled' => $i !== 31], range(1, 31));
+    rejects(40001, fn () => $service->save(['propertyId' => $propertyId, 'imageGallery' => $gallery], false),
+        'F gallery limit includes disabled images');
+    rejects(40001, fn () => $service->save(['propertyId' => $propertyId, 'images' => array_column($gallery, 'url')], false),
+        'F legacy images cannot bypass gallery limit');
+    Db::table('merchant_store')->where('id', $propertyId)->update(['image_gallery' => json_encode($gallery)]);
+    $service->save(['propertyId' => $propertyId, 'imageGallery' => $gallery], false);
+    check(count($service->detail($propertyId)['editable']['image_gallery']) === 31, 'F existing oversized gallery is preserved');
+    $gallery[30]['url'] = '/uploads/properties/replacement.jpg';
+    rejects(40001, fn () => $service->save(['propertyId' => $propertyId, 'imageGallery' => $gallery], false),
+        'F oversized gallery cannot add new images');
+    $service->save(['propertyId' => $propertyId, 'imageGallery' => array_slice($gallery, 0, 30)], false);
+    check(count($service->detail($propertyId)['editable']['image_gallery']) === 30, 'F gallery accepts exactly 30 images');
     $submitted = $service->save([
         'propertyId' => $propertyId, 'propertyName' => 'Property Profile v1', 'location' => 'Yangon Downtown',
         'countryCode' => 'MM', 'cityKey' => 'yangon', 'description' => 'First submitted profile',

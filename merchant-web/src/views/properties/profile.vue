@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
-import { ArrowLeftOutlined, CoffeeOutlined, DeleteOutlined, EditOutlined, EnvironmentFilled, HomeOutlined, PlusOutlined, StarFilled } from '@ant-design/icons-vue';
+import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { useI18n } from 'vue-i18n';
 import { apiPropertyProfile, apiPropertyProfileImageUpload, apiPropertyProfileSave, apiPropertyPublish, emptyLongStay, emptyPolicies, type NearbyAttraction,
   type NearbyStop, type PropertyAddon, type PropertyAmenity, type PropertyImage, type PropertyLongStay, type PropertyPolicies,
   ADDON_KEYS, ADDON_UNITS } from '@/api/properties';
+import { useUserStore } from '@/stores/user';
+import PromoIcon from '@/views/promotions/components/PromoIcon.vue';
+import HotelAmenityList from './components/HotelAmenityList.vue';
+import ProfileSection from './components/ProfileSection.vue';
+import { IMAGE_LIMIT, cleanPhone, cleanCoordinate, validCoordinate } from './profileFields';
 import HotelAmenities from './components/HotelAmenities.vue';
 import HotelLongStay from './components/HotelLongStay.vue';
 import HotelNearby from './components/HotelNearby.vue';
@@ -39,11 +44,16 @@ interface ProfileForm {
   nearbyAttractions: NearbyAttraction[];
 }
 
+const HotelLocationMap = defineAsyncComponent(() => import('./components/HotelLocationMap.vue'));
+const userStore = useUserStore();
+const canViewTutorials = computed(() => !userStore.profile?.impersonation && userStore.hasPerm('mch:support:guides'));
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 /** 物业 id 跟着路由参数走:同一条 `/properties/:id/profile` 路由切物业时组件会被复用,常量会停在旧值 */
 const propertyId = computed(() => Number(route.params.id));
+const profilePage = ref<HTMLElement>();
+const ready = ref(false);
 const loading = ref(false);
 const saving = ref(false);
 const uploading = ref(false);
@@ -68,11 +78,15 @@ const tabs = computed(() => [
   { key: 'long-stay', label: t('properties.profile.longStay') },
   { key: 'rooms', label: t('properties.profile.roomTypes') },
   { key: 'policies', label: t('properties.profile.policies') },
-  { key: 'addons', label: t('properties.profile.addons') },
   { key: 'nearby', label: t('properties.profile.nearby') },
+  { key: 'addons', label: t('properties.profile.addons') },
 ]);
 const facilities = computed(() => Array.from(new Set(form.amenities
   .filter((item) => item.category !== 'tags' && item.enabled).map((item) => item.name.trim()).filter(Boolean))));
+const highlights = computed(() => form.amenities.filter(item => item.enabled && item.highlighted));
+const highlightTags = computed(() => highlights.value.filter(item => item.category === 'tags'));
+const highlightAmenities = computed(() => highlights.value.filter(item => item.category !== 'tags'));
+const galleryFull = computed(() => form.imageGallery.length >= IMAGE_LIMIT);
 const activeImages = computed(() => form.imageGallery.filter((image) => image.enabled));
 const isPublic = computed(() => Number(property.value.kyc_status) === 1 && Number(property.value.content_status) === 2
   && Number(property.value.content_approved_version) > 0 && Number(property.value.publish_status) === 1
@@ -215,10 +229,34 @@ function valueOrEmpty(value: unknown): string {
   return value === null || value === undefined ? '' : String(value);
 }
 
+function starLabel(count: number) {
+  return count ? t('properties.profile.stars', { count }, count) : t('properties.profile.starNotProvided');
+}
+
+function filterInput(event: Event, field: 'phoneNumber1' | 'phoneNumber2' | 'latitude' | 'longitude') {
+  const input = event.target as HTMLInputElement;
+  const clean = field === 'latitude' || field === 'longitude' ? cleanCoordinate : cleanPhone;
+  const cursor = input.selectionStart ?? input.value.length;
+  const value = clean(input.value);
+  if (value !== input.value) {
+    const position = clean(input.value.slice(0, cursor)).length;
+    input.value = value;
+    input.setSelectionRange(position, position);
+  }
+  form[field] = value;
+}
+
+function setLocation(latitude: string, longitude: string) {
+  Object.assign(form, { latitude, longitude });
+}
+
+let propertyVersion = 0;
 async function load(): Promise<void> {
+  const version = propertyVersion;
   loading.value = true;
   try {
     const data = await apiPropertyProfile(propertyId.value);
+    if (version !== propertyVersion) return;
     property.value = data.property;
     latest.value = data.latestRevision;
     Object.assign(metrics, data.metrics, { currency: valueOrEmpty(data.metrics?.currency) });
@@ -240,8 +278,9 @@ async function load(): Promise<void> {
       nearbyAttractions: normalizeNearby(row.nearby_attractions),
     });
     savedForm = cloneForm(form);
+    ready.value = true;
   } finally {
-    loading.value = false;
+    if (version === propertyVersion) loading.value = false;
   }
 }
 
@@ -250,7 +289,7 @@ function beginEdit(tab: TabKey): void {
   activeTab.value = tab;
   editingTab.value = tab;
   editing.value = true;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  profilePage.value?.scrollIntoView({ block: 'start' });
 }
 
 function beginDetailsEdit(): void { beginEdit('details'); }
@@ -266,10 +305,16 @@ function selectTab(key: string): void {
 function cancelEdit(): void {
   Object.assign(form, cloneForm(savedForm));
   editing.value = false;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  profilePage.value?.scrollIntoView({ block: 'start' });
 }
 
 async function save(submit: boolean): Promise<void> {
+  if (saving.value || uploading.value) return;
+  const version = propertyVersion;
+  if ((form.latitude && !validCoordinate(form.latitude, 90)) || (form.longitude && !validCoordinate(form.longitude, 180))) {
+    message.warning(t('properties.profile.invalidCoordinates'));
+    return;
+  }
   if (!form.propertyName.trim() || !form.location.trim()) {
     message.warning(t('properties.profile.required'));
     return;
@@ -308,24 +353,26 @@ async function save(submit: boolean): Promise<void> {
         stops: card.stops.map((stop) => ({ ...stop, name: stop.name.trim(), travelTime: stop.travelTime.trim(), distance: stop.distance.trim() })),
       })),
     });
+    if (version !== propertyVersion) return;
     message.success(t(submit ? 'properties.profile.submitted' : 'common.saveSuccess'));
     editing.value = false;
     await load();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (version === propertyVersion) profilePage.value?.scrollIntoView({ block: 'start' });
   } finally {
-    saving.value = false;
+    if (version === propertyVersion) saving.value = false;
   }
 }
 
 function chooseImage(): void {
-  fileInput.value?.click();
+  if (!galleryFull.value && !uploading.value && !saving.value) fileInput.value?.click();
 }
 
 async function uploadImage(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (!file) return;
+  if (!file || uploading.value || galleryFull.value || saving.value) return;
+  const version = propertyVersion;
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
     message.warning(t('properties.profile.invalidImage'));
     return;
@@ -333,9 +380,10 @@ async function uploadImage(event: Event): Promise<void> {
   uploading.value = true;
   try {
     const uploaded = await apiPropertyProfileImageUpload(propertyId.value, file);
+    if (version !== propertyVersion || !editing.value || galleryFull.value) return;
     if (!form.imageGallery.some((image) => image.url === uploaded.url)) form.imageGallery.push({ url: uploaded.url, enabled: true });
   } finally {
-    uploading.value = false;
+    if (version === propertyVersion) uploading.value = false;
   }
 }
 
@@ -344,8 +392,10 @@ function removeImage(index: number): void {
 }
 
 async function togglePublish(): Promise<void> {
+  const version = propertyVersion;
   const enabled = Number(property.value.publish_status || 0) !== 1;
   await apiPropertyPublish(propertyId.value, enabled);
+  if (version !== propertyVersion) return;
   message.success(t(enabled ? 'properties.profile.published' : 'properties.profile.offline'));
   await load();
 }
@@ -357,6 +407,9 @@ onMounted(load);
  * 所以这里必须自己跟着路由参数重新拉数据(否则一直显示旧物业的资料)。
  */
 watch(propertyId, () => {
+  propertyVersion++;
+  ready.value = false;
+  uploading.value = saving.value = false;
   if (!propertyId.value) { void router.push('/properties'); return; }
   editing.value = false;
   activeTab.value = 'details';
@@ -366,22 +419,30 @@ watch(propertyId, () => {
 </script>
 
 <template>
-  <main class="profile-page">
-    <a-spin :spinning="loading">
+  <main ref="profilePage" class="profile-page">
+    <a-spin v-if="!ready" :spinning="loading">
+      <a-button v-if="!loading" @click="load">{{ t('properties.profile.retryLoad') }}</a-button>
+    </a-spin>
+    <a-spin v-else :spinning="loading">
       <template v-if="!editing">
         <header class="profile-head">
           <div><h1>{{ t('properties.profile.title') }}</h1><p>{{ t('properties.profile.subtitle') }}</p></div>
-          <a-button v-perm="['mch:properties:profile-edit', 'mch:properties:profile-submit']" type="primary" :disabled="loading || latest?.status === 1" @click="beginDetailsEdit"><EditOutlined />{{ t('properties.profile.edit') }}</a-button>
+          <div class="profile-tools">
+            <RouterLink v-if="canViewTutorials" to="/support/guides" class="tutorial-link">
+              <PromoIcon name="play" :size="16" />{{ t('properties.tutorialVideos') }}
+            </RouterLink>
+            <a-button v-perm="['mch:properties:profile-edit', 'mch:properties:profile-submit']" type="primary" :disabled="loading || latest?.status === 1" @click="beginEdit(activeTab === 'addons' ? 'addons' : 'details')"><EditOutlined />{{ t('properties.profile.edit') }}</a-button>
+          </div>
         </header>
 
         <div class="summary-grid">
-          <article class="summary-card"><div class="summary-label"><span>{{ t('properties.profile.roomTypesMetric') }}</span><CoffeeOutlined class="metric-icon amber" /></div><strong>{{ metrics.roomTypes.length ? metrics.roomTypes.join(', ') : '—' }}</strong></article>
-          <article class="summary-card"><div class="summary-label"><span>{{ t('properties.profile.totalRooms') }}</span><HomeOutlined class="metric-icon blue" /></div><strong>{{ t('properties.profile.roomsCount', { count: metrics.totalRooms }) }}</strong></article>
-          <article class="summary-card"><div class="summary-label"><span>{{ t('properties.profile.guestRating') }}</span><StarFilled class="metric-icon gold" /></div><strong>{{ metrics.guestReviewCount ? `${metrics.guestRating.toFixed(1)} ★` : '—' }}</strong></article>
+          <article class="summary-card"><div class="summary-label"><span>{{ t('properties.profile.roomTypesMetric') }}</span><span class="metric-icon amber"><PromoIcon name="bed-double" :size="18" /></span></div><strong>{{ metrics.roomTypes.length ? metrics.roomTypes.join(', ') : '—' }}</strong></article>
+          <article class="summary-card"><div class="summary-label"><span>{{ t('properties.profile.totalRooms') }}</span><span class="metric-icon blue"><PromoIcon name="building-2" :size="18" /></span></div><strong>{{ t('properties.profile.roomsCount', { count: metrics.totalRooms }) }}</strong></article>
+          <article class="summary-card"><div class="summary-label"><span>{{ t('properties.profile.guestRating') }}</span><span class="metric-icon gold"><PromoIcon name="star" :size="18" /></span></div><strong>{{ metrics.guestReviewCount ? `${metrics.guestRating.toFixed(1)} ★` : '—' }}</strong></article>
         </div>
       </template>
       <header v-else class="edit-head">
-        <button type="button" @click="cancelEdit"><ArrowLeftOutlined /> {{ form.propertyName || t('properties.profile.title') }}</button>
+        <button type="button" :disabled="saving || uploading" @click="cancelEdit"><ArrowLeftOutlined /> {{ form.propertyName || t('properties.profile.title') }}</button>
         <strong>{{ t('properties.profile.edit') }}</strong>
       </header>
 
@@ -397,19 +458,23 @@ watch(propertyId, () => {
         <section class="profile-card">
           <div class="section-head"><h2>{{ t('properties.profile.details') }}</h2><button v-perm="['mch:properties:profile-edit', 'mch:properties:profile-submit']" type="button" class="mtrip-edit-pill" :disabled="loading || latest?.status === 1" @click="beginDetailsEdit"><EditOutlined />{{ t('common.edit') }}</button></div>
           <dl class="details-grid">
-            <div><dt>{{ t('properties.new.name') }}</dt><dd>{{ form.propertyName || t('properties.profile.notProvided') }}</dd></div>
-            <div><dt>{{ t('properties.profile.star') }}</dt><dd>{{ form.starLevel ? t('properties.profile.stars', { count: form.starLevel }) : t('properties.profile.notProvided') }}</dd></div>
-            <div><dt>{{ t('properties.profile.phone') }}</dt><dd>{{ form.phoneNumber1 || t('properties.profile.notProvided') }}</dd></div>
+            <div><dt>{{ t('properties.profile.hotelName') }}</dt><dd>{{ form.propertyName || t('properties.profile.notProvided') }}</dd></div>
+            <div><dt>{{ t('properties.profile.star') }}</dt><dd>{{ starLabel(form.starLevel) }}</dd></div>
+            <div><dt>{{ t('properties.profile.phone') }}</dt><dd>{{ [form.phoneNumber1, form.phoneNumber2].filter(Boolean).join(' / ') || t('properties.profile.notProvided') }}</dd></div>
             <div><dt>{{ t('properties.profile.email') }}</dt><dd>{{ form.emailAddress || t('properties.profile.notProvided') }}</dd></div>
             <div><dt>{{ t('properties.profile.website') }}</dt><dd>{{ form.website || t('properties.profile.notProvided') }}</dd></div>
             <div><dt>{{ t('properties.new.location') }}</dt><dd>{{ form.location || t('properties.profile.notProvided') }}</dd></div>
           </dl>
         </section>
-        <section class="profile-card simple-card"><h2>{{ t('properties.profile.highlight') }}</h2><p :class="{ empty: !form.description }">{{ form.description || t('properties.profile.noDescription') }}</p></section>
         <section class="profile-card simple-card">
-          <h2>{{ t('properties.profile.amenities') }}</h2>
-          <div v-if="facilities.length" class="amenities-grid"><span v-for="(facility, index) in facilities" :key="`${facility}-${index}`" class="amenity">{{ facility }} <i /></span></div>
-          <p v-else class="empty">{{ t('properties.profile.noAmenities') }}</p>
+          <h2>{{ t('properties.profile.highlight') }}</h2>
+          <p :class="{ empty: !form.description.trim() }">{{ form.description.trim() || t('properties.profile.highlightExample') }}</p>
+          <h2>{{ t('properties.profile.highlightTags') }}</h2>
+          <HotelAmenityList v-if="highlightTags.length" :items="highlightTags" tags />
+          <p v-else class="empty">{{ t('properties.profile.noHighlight') }}</p>
+          <h2>{{ t('properties.profile.highlightAmenities') }}</h2>
+          <HotelAmenityList v-if="highlightAmenities.length" :items="highlightAmenities" />
+          <p v-else class="empty">{{ t('properties.profile.noHighlight') }}</p>
         </section>
         <section class="profile-card simple-card">
           <h2>{{ t('properties.profile.hotelImages') }}</h2>
@@ -425,69 +490,72 @@ watch(propertyId, () => {
       <HotelAmenities v-else-if="!editing && activeTab === 'amenities'" v-model="form.amenities" :disabled="loading || latest?.status === 1" @edit-requested="beginAmenitiesEdit" />
       <HotelLongStay v-else-if="!editing && activeTab === 'long-stay'" :property-id="propertyId" v-model="form.longStay" :disabled="loading || latest?.status === 1" @edit-requested="beginEdit('long-stay')" />
       <HotelPolicies v-else-if="!editing && activeTab === 'policies'" v-model="form.hotelPolicies" :currency="metrics.currency" :disabled="loading || latest?.status === 1" @edit-requested="beginEdit('policies')" />
-      <HotelAddonServices v-else-if="!editing && activeTab === 'addons'" v-model="form.addons" :currency="metrics.currency" :disabled="loading || latest?.status === 1" @edit-requested="beginEdit('addons')" />
+      <HotelAddonServices v-else-if="!editing && activeTab === 'addons'" v-model="form.addons" :disabled="loading || latest?.status === 1" @edit-requested="beginEdit('addons')" />
       <HotelNearby v-else-if="!editing && activeTab === 'nearby'" v-model="form.nearbyAttractions" :property-id="propertyId" :disabled="loading || latest?.status === 1" @edit-requested="beginEdit('nearby')" />
 
       <template v-else-if="editing && editingTab === 'details'">
-        <section class="profile-card edit-card">
-          <h2>{{ t('properties.profile.hotelInformation') }} <span>⌄</span></h2>
+        <ProfileSection :title="t('properties.profile.hotelInformation')">
           <a-form layout="vertical" class="form-grid">
-            <a-form-item :label="t('properties.new.name')" required><a-input v-model:value="form.propertyName" :maxlength="100" /></a-form-item>
-            <a-form-item :label="t('properties.profile.star')"><a-select v-model:value="form.starLevel"><a-select-option v-for="star in [0, 1, 2, 3, 4, 5]" :key="star" :value="star">{{ star ? t('properties.profile.stars', { count: star }) : t('properties.profile.notProvided') }}</a-select-option></a-select></a-form-item>
-            <a-form-item :label="t('properties.profile.phone1')"><a-input v-model:value="form.phoneNumber1" :maxlength="50" /></a-form-item>
-            <a-form-item :label="t('properties.profile.phone2')"><a-input v-model:value="form.phoneNumber2" :maxlength="50" /></a-form-item>
+            <a-form-item :label="t('properties.profile.hotelName')" required><a-input v-model:value="form.propertyName" :maxlength="100" /></a-form-item>
+            <a-form-item :label="t('properties.profile.star')"><a-select v-model:value="form.starLevel"><a-select-option v-for="star in [0, 1, 2, 3, 4, 5]" :key="star" :value="star">{{ starLabel(star) }}</a-select-option></a-select></a-form-item>
+            <a-form-item :label="t('properties.profile.phone1')"><a-input :value="form.phoneNumber1" type="tel" placeholder="+959" :maxlength="50" @input="filterInput($event, 'phoneNumber1')" /></a-form-item>
+            <a-form-item :label="t('properties.profile.phone2')"><a-input :value="form.phoneNumber2" type="tel" placeholder="+959" :maxlength="50" @input="filterInput($event, 'phoneNumber2')" /></a-form-item>
             <a-form-item :label="t('properties.profile.email')"><a-input v-model:value="form.emailAddress" type="email" :maxlength="100" /></a-form-item>
             <a-form-item :label="t('properties.profile.websiteLink')"><a-input v-model:value="form.website" :maxlength="255" /></a-form-item>
           </a-form>
-        </section>
+        </ProfileSection>
 
-        <section class="profile-card edit-card">
-          <h2>{{ t('properties.profile.hotelLocation') }} <span>⌄</span></h2>
-          <a-form layout="vertical">
+        <ProfileSection :title="t('properties.profile.hotelLocation')">
+          <a-form layout="vertical" @submit.prevent>
             <a-form-item :label="t('properties.profile.fullAddress')" required><a-textarea v-model:value="form.location" :rows="2" :maxlength="255" /></a-form-item>
             <a-form-item :label="t('properties.profile.exactCoordinates')">
-              <div class="map-placeholder"><div class="map-grid" /><EnvironmentFilled class="map-pin" /><span>{{ t('properties.profile.mapTip') }}</span><b class="map-plus">+</b><b class="map-minus">−</b></div>
+              <HotelLocationMap :latitude="form.latitude" :longitude="form.longitude" @locate="setLocation" />
             </a-form-item>
             <div class="form-grid compact">
-              <a-form-item :label="t('properties.profile.latitude')"><a-input v-model:value="form.latitude" inputmode="decimal" /></a-form-item>
-              <a-form-item :label="t('properties.profile.longitude')"><a-input v-model:value="form.longitude" inputmode="decimal" /></a-form-item>
+              <a-form-item :label="t('properties.profile.latitude')"><a-input :value="form.latitude" inputmode="decimal" @input="filterInput($event, 'latitude')" /></a-form-item>
+              <a-form-item :label="t('properties.profile.longitude')"><a-input :value="form.longitude" inputmode="decimal" @input="filterInput($event, 'longitude')" /></a-form-item>
               <a-form-item :label="t('properties.profile.country')"><a-input v-model:value="form.countryCode" :maxlength="2" /></a-form-item>
               <a-form-item :label="t('properties.profile.city')"><a-input v-model:value="form.cityKey" :maxlength="80" /></a-form-item>
             </div>
           </a-form>
-        </section>
+        </ProfileSection>
 
-        <section class="profile-card edit-card">
-          <h2>{{ t('properties.profile.hotelHighlight') }} <span>⌄</span></h2>
-          <a-form layout="vertical"><a-form-item :label="t('properties.profile.highlight')"><a-textarea v-model:value="form.description" :rows="4" /></a-form-item></a-form>
-        </section>
+        <ProfileSection :title="t('properties.profile.hotelHighlight')">
+          <a-form layout="vertical"><a-form-item :label="t('properties.profile.highlight')"><a-textarea v-model:value="form.description" :placeholder="t('properties.profile.highlightExample')" :rows="4" /></a-form-item></a-form>
+        </ProfileSection>
 
-        <section class="profile-card edit-card images-editor">
-          <div class="section-head">
-            <h2>{{ t('properties.profile.hotelImages') }} <em>{{ t('properties.profile.activeOnly', { active: activeImages.length, total: form.imageGallery.length }) }}</em></h2>
-            <div><input ref="fileInput" class="file-input" type="file" accept="image/jpeg,image/png,image/webp" @change="uploadImage" /><a-button type="primary" :loading="uploading" @click="chooseImage"><PlusOutlined />{{ t('properties.profile.addNewImage') }}</a-button><span class="collapse-mark">⌄</span></div>
-          </div>
+        <ProfileSection :title="t('properties.profile.hotelImages')" class="images-editor">
+          <template #count><em>{{ t('properties.profile.activeOnly', { active: activeImages.length, total: IMAGE_LIMIT }) }}</em></template>
+          <template #actions>
+            <input ref="fileInput" class="file-input" type="file" accept="image/jpeg,image/png,image/webp" @change="uploadImage" />
+            <a-button type="primary" :disabled="galleryFull || saving" :loading="uploading" @click="chooseImage"><PlusOutlined />{{ t('properties.profile.addNewImage') }}</a-button>
+          </template>
+          <p v-if="galleryFull">{{ t('properties.profile.imageLimit', { limit: IMAGE_LIMIT }) }}</p>
           <p class="upload-hint">{{ t('properties.profile.uploadHint') }}</p>
           <div v-if="form.imageGallery.length" class="edit-image-grid">
             <article v-for="(image, index) in form.imageGallery" :key="`${image.url}-${index}`" class="image-editor-card">
-              <div class="image-frame" :class="{ disabled: !image.enabled }"><img :src="image.url" :alt="t('properties.profile.imageAlt', { name: form.propertyName, index: index + 1 })" /><button type="button" :aria-label="t('common.delete')" @click="removeImage(index)"><DeleteOutlined /></button></div>
+              <div class="image-frame" :class="{ disabled: !image.enabled }"><img :src="image.url" :alt="t('properties.profile.imageAlt', { name: form.propertyName, index: index + 1 })" />
+                <a-popconfirm :title="t('properties.profile.deleteImage')" :ok-text="t('common.delete')" :cancel-text="t('common.cancel')" @confirm="removeImage(index)">
+                  <button type="button" :aria-label="t('common.delete')"><DeleteOutlined /></button>
+                </a-popconfirm>
+              </div>
               <div class="image-status"><span>{{ t('properties.profile.imageStatus') }}</span><a-switch v-model:checked="image.enabled" /></div>
             </article>
           </div>
           <div v-else class="image-empty"><span>▧</span><p>{{ t('properties.profile.noImages') }}</p></div>
-        </section>
+        </ProfileSection>
 
       </template>
       <HotelAmenities v-else-if="editingTab === 'amenities'" v-model="form.amenities" editing />
       <HotelLongStay v-else-if="editingTab === 'long-stay'" :property-id="propertyId" v-model="form.longStay" editing />
       <HotelPolicies v-else-if="editingTab === 'policies'" v-model="form.hotelPolicies" :currency="metrics.currency" editing />
-      <HotelAddonServices v-else-if="editingTab === 'addons'" v-model="form.addons" :currency="metrics.currency" editing />
+      <HotelAddonServices v-else-if="editingTab === 'addons'" v-model="form.addons" editing />
       <HotelNearby v-else-if="editingTab === 'nearby'" v-model="form.nearbyAttractions" :property-id="propertyId" editing />
 
       <footer v-if="editing" class="edit-actions">
-        <a-button :disabled="saving" @click="cancelEdit">{{ t('common.cancel') }}</a-button>
-        <a-button v-perm="'mch:properties:profile-edit'" :loading="saving" @click="save(false)">{{ t('rooms.actions.saveDraft') }}</a-button>
-        <a-button v-perm="'mch:properties:profile-submit'" type="primary" :loading="saving" @click="save(true)">{{ t('rooms.actions.submitReview') }}</a-button>
+        <a-button :disabled="saving || uploading" @click="cancelEdit">{{ t('common.cancel') }}</a-button>
+        <a-button v-perm="'mch:properties:profile-edit'" :disabled="uploading" :loading="saving" @click="save(false)">{{ t('rooms.actions.saveDraft') }}</a-button>
+        <a-button v-perm="'mch:properties:profile-submit'" type="primary" :disabled="uploading" :loading="saving" @click="save(true)">{{ t('rooms.actions.submitReview') }}</a-button>
       </footer>
     </a-spin>
   </main>
@@ -495,7 +563,7 @@ watch(propertyId, () => {
 
 <style scoped lang="less">
 .profile-page {
-  --profile-primary: #4d6cf4;
+  --profile-primary: #4169ed;
   --profile-text: #181b2a;
   --profile-muted: #8c8f9b;
   --profile-border: #e9ebf2;
@@ -503,64 +571,77 @@ watch(propertyId, () => {
   flex-direction: column;
   min-height: calc(100vh - 56px);
   padding: 22px 28px 48px;
-  background: #f7f8fc;
+  background: #f4f6fb;
   color: var(--profile-text);
 }
 .profile-page :deep(.ant-btn-primary) { background: var(--profile-primary); border-color: var(--profile-primary); box-shadow: none; }
 /* a-spin 的两层包裹容器也要撑满,底部操作栏才能被 margin-top:auto 顶到页面底部 */
 .profile-page :deep(.ant-spin-nested-loading), .profile-page :deep(.ant-spin-container) { display: flex; flex: 1; flex-direction: column; }
 .profile-head, .edit-head, .section-head, .actions, .edit-actions { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.profile-head { margin-bottom: 18px; }
-.profile-head h1 { margin: 0 0 4px; font-size: 22px; line-height: 30px; font-weight: 700; }
-.profile-head p { max-width: 600px; margin: 0; color: var(--profile-muted); font-size: 13px; line-height: 19px; }
-.profile-head .ant-btn { height: 38px; border-radius: 6px; padding: 0 17px; }
+.profile-head { margin-bottom: 20px; flex-wrap: wrap; }
+.profile-head h1 { margin: 0 0 4px; font-size: 20px; line-height: 30px; font-weight: 700; }
+.profile-head p { max-width: 500px; margin: 0; color: var(--profile-muted); font-size: 14px; line-height: 21px; }
+.profile-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.profile-tools .ant-btn, .tutorial-link { display: inline-flex; align-items: center; justify-content: center; height: 42px; border-radius: 8px; padding: 0 16px; font-weight: 600; }
+.tutorial-link { gap: 8px; border: 1px solid #dce2ef; color: var(--profile-primary); background: white; }
+.tutorial-link:hover { border-color: currentColor; }
 .edit-head { justify-content: flex-start; margin: 0 0 18px; }
 .edit-head button { border: 0; background: none; color: #7e8391; cursor: pointer; }
 .edit-head strong { padding-left: 14px; border-left: 1px solid #dfe2ea; font-size: 15px; }
 .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
 .summary-card, .profile-card, .profile-tabs { border: 1px solid var(--profile-border); border-radius: 10px; background: #fff; box-shadow: 0 2px 6px rgb(24 27 42 / 3%); }
-.summary-card { min-height: 85px; padding: 15px 16px; }
-.summary-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--profile-muted); font-size: 11px; }
-.summary-card strong { display: block; margin-top: 15px; overflow: hidden; font-size: 16px; line-height: 22px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.metric-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-size: 14px; }
+.summary-card { display: flex; flex-direction: column; justify-content: space-between; min-height: 110px; padding: 16px; }
+.summary-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--profile-muted); font-size: 12px; }
+.summary-card strong { margin-top: 12px; font-size: 18px; line-height: 26px; font-weight: 700; overflow-wrap: anywhere; }
+.metric-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; }
 .metric-icon.amber { color: #ed9a3a; background: #fff7e9; }.metric-icon.blue { color: #5b83f5; background: #eef4ff; }.metric-icon.gold { color: #f7bd22; background: #fffbea; }
-.profile-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-bottom: 16px; padding: 0 12px; overflow-x: auto; }
-.profile-tabs button { position: relative; height: 48px; padding: 0 8px; border: 0; background: transparent; color: #858895; font-weight: 600; white-space: nowrap; cursor: pointer; }.profile-tabs button:disabled { cursor: not-allowed; }
+.profile-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); margin-bottom: 20px; padding: 0 12px; overflow-x: auto; }
+.profile-tabs button { position: relative; height: 56px; padding: 0 14px; font-size: 16px; border: 0; background: transparent; color: #858895; font-weight: 600; white-space: nowrap; cursor: pointer; }.profile-tabs button:disabled { cursor: not-allowed; }
 .profile-tabs button.active { color: var(--profile-primary); }
 .profile-tabs button.active::after { position: absolute; right: 6px; bottom: 0; left: 6px; height: 3px; border-radius: 3px 3px 0 0; background: var(--profile-primary); content: ''; }
 .state-alert { margin-bottom: 16px; }
-.profile-card { margin-bottom: 16px; padding: 15px 16px; }
+.profile-card { margin-bottom: 20px; padding: 20px; }
 .profile-card h2 { margin: 0; font-size: 14px; line-height: 22px; font-weight: 700; }
 .section-head { min-height: 32px; padding-bottom: 10px; border-bottom: 1px solid #eef0f4; }
 /* 只染「默认(描边)」按钮;主按钮被这条规则命中会把白字染成主色,在蓝底上几乎看不见
    —— Hotel Images 卡头的 Add New 就是这么被误伤的(用户截图) */
 .section-head .ant-btn:not(.ant-btn-primary) { border-color: var(--profile-primary); color: var(--profile-primary); }
-.details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; margin: 12px 0 0; }
-.details-grid > div { min-height: 67px; padding: 9px 0; border-bottom: 1px solid #f1f2f6; }
-.details-grid dt { margin-bottom: 8px; color: var(--profile-muted); font-size: 12px; }.details-grid dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
-.simple-card h2 { margin-bottom: 13px; color: #7d808b; font-weight: 500; }.simple-card p { margin: 0; font-size: 13px; line-height: 21px; }.empty { color: #a5a8b1; }
-.amenities-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
-.amenity { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 13px; border: 1px solid #e5e9f2; border-radius: 20px; color: #496fe8; font-size: 13px; font-weight: 600; }
-.amenity i, .view-image i { width: 8px; height: 8px; border-radius: 50%; background: #16c96b; box-shadow: 0 0 0 3px rgb(22 201 107 / 12%); }
+.details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 20px 0 0; font-size: 16px; line-height: 24px; }
+.details-grid dt { margin-bottom: 16px; color: var(--profile-muted); }
+.details-grid dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.simple-card h2 { margin-bottom: 16px; color: #7d808b; font-size: 16px; font-weight: 500; }
+.simple-card h2:not(:first-child) { margin-top: 24px; }
+.simple-card p { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }
+.empty { color: #858895; }
+.view-image i { width: 8px; height: 8px; border-radius: 50%; background: #16c96b; box-shadow: 0 0 0 3px rgb(22 201 107 / 12%); }
 .view-image-grid, .edit-image-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .view-image, .image-frame { position: relative; overflow: hidden; border-radius: 3px; background: #edf0f4; aspect-ratio: 4 / 3; }.view-image img, .image-frame img { width: 100%; height: 100%; object-fit: cover; }.view-image.disabled img { filter: grayscale(1); opacity: .62; }.view-image i { position: absolute; top: 10px; left: 10px; }
 .image-empty { display: grid; min-height: 150px; place-items: center; align-content: center; color: #a2a6b1; }.image-empty span { font-size: 34px; }.image-empty p { margin: 6px 0 0; }
 .actions { margin-top: 22px; }.publication-state { display: flex; align-items: center; gap: 8px; color: #777b88; font-size: 13px; }.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #b9bdc8; }.status-dot.live { background: #16c96b; }
-.edit-card > h2 { display: flex; justify-content: space-between; margin-bottom: 16px; padding-bottom: 11px; border-bottom: 1px solid #edf0f4; }.edit-card > h2 span { color: #90939c; font-weight: 400; }
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }.edit-card :deep(.ant-form-item) { margin-bottom: 14px; }.edit-card :deep(.ant-form-item-label > label) { color: #555a68; font-size: 12px; font-weight: 600; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }.edit-card :deep(.ant-form-item) { margin-bottom: 14px; }.edit-card :deep(.ant-form-item-label > label) { color: #555a68; font-size: 14px; font-weight: 600; }
 .edit-card :deep(.ant-input), .edit-card :deep(.ant-select-selector) { border-color: #e4e7ef; border-radius: 6px; }
-.map-placeholder { position: relative; height: 215px; overflow: hidden; border-radius: 7px; background: #e7e9ed; }.map-grid { position: absolute; inset: -30px; transform: rotate(-8deg); opacity: .72; background: linear-gradient(90deg, transparent 45%, #c7d2d9 45%, #c7d2d9 52%, transparent 52%), linear-gradient(0deg, transparent 42%, #fff 42%, #fff 47%, transparent 47%); background-size: 180px 145px; }
-.map-pin { position: absolute; top: 48%; left: 57%; transform: translate(-50%, -50%); color: var(--profile-primary); font-size: 38px; filter: drop-shadow(0 3px 3px rgb(77 108 244 / 20%)); }
-.map-placeholder > span { position: absolute; bottom: 17px; left: 18px; padding: 10px 13px; border-radius: 6px; background: #fff; color: #d47842; font-size: 12px; font-weight: 600; box-shadow: 0 2px 8px rgb(24 27 42 / 10%); }.map-plus, .map-minus { position: absolute; right: 15px; display: grid; width: 34px; height: 34px; border-radius: 6px; background: #fff; place-items: center; font-size: 22px; font-weight: 400; box-shadow: 0 2px 8px rgb(24 27 42 / 8%); }.map-plus { top: 15px; }.map-minus { top: 57px; }
-.images-editor .section-head h2 { display: flex; align-items: center; gap: 8px; }.images-editor em { color: #ca703c; font-size: 12px; font-style: normal; font-weight: 600; }.images-editor .section-head > div { display: flex; align-items: center; gap: 18px; }.collapse-mark { color: #8e929d; }.file-input { display: none; }.upload-hint { margin: 9px 0 14px; color: #969aa6; font-size: 11px; }
+.edit-card :deep(input.ant-input), .edit-card :deep(.ant-select-single .ant-select-selector) { min-height: 42px; align-items: center; }
+.images-editor em { display: inline-block; margin-left: 8px; color: #ca703c; font-size: 12px; font-style: normal; font-weight: 600; }
+.file-input { display: none; }
+.upload-hint { margin: 0 0 14px; color: #727786; font-size: 12px; }
 .image-frame.disabled img { filter: grayscale(1); opacity: .58; }.image-frame button { position: absolute; top: 8px; right: 8px; display: grid; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 90%); color: #ff3b4d; cursor: pointer; place-items: center; }.image-status { display: flex; align-items: center; justify-content: space-between; padding: 11px 2px 2px; color: #707480; font-size: 12px; font-weight: 600; }
 /* margin-top:auto 负责「内容比视口短时也贴页面底」,sticky 负责「内容长时滚动中吸底」 */
 .edit-actions { position: sticky; z-index: 3; bottom: 0; margin: auto -28px -48px; padding: 14px 28px; justify-content: flex-end; border-top: 1px solid #e5e8ef; background: rgb(255 255 255 / 96%); box-shadow: 0 -4px 14px rgb(24 27 42 / 5%); }
 
 @media (max-width: 900px) {
-  .profile-page { padding: 18px 16px 36px; }.profile-tabs { grid-auto-columns: minmax(140px, 1fr); }.summary-grid { grid-template-columns: 1fr; }.amenities-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.view-image-grid, .edit-image-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.edit-actions { margin: auto -16px -36px; padding: 12px 16px; }
+  .profile-page { padding: 18px 16px 36px; }
+  .view-image-grid, .edit-image-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .edit-actions { margin: auto -16px -36px; padding: 12px 16px; }
 }
 @media (max-width: 600px) {
-  .profile-head { align-items: flex-start; flex-direction: column; }.profile-head .ant-btn { width: 100%; }.details-grid, .form-grid { grid-template-columns: 1fr; }.amenities-grid, .view-image-grid, .edit-image-grid { grid-template-columns: 1fr; }.map-placeholder { height: 180px; }.map-placeholder > span { right: 58px; font-size: 10px; }.images-editor .section-head { align-items: flex-start; flex-direction: column; }.edit-actions { flex-wrap: wrap; }
+  .profile-tools { width: 100%; gap: 8px; }
+  .profile-tools .ant-btn, .tutorial-link { padding: 0 8px; font-size: 12px; flex: 1; white-space: nowrap; }
+  .profile-card { padding: 16px; }
+  .edit-head { flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+  .details-grid, .form-grid, .summary-grid, .view-image-grid, .edit-image-grid { grid-template-columns: 1fr; }
+  .summary-card { min-height: 86px; padding: 12px 16px; }
+  .details-grid dt { margin-bottom: 6px; }
+  .edit-actions { flex-wrap: wrap; gap: 8px; }
+  .edit-actions .ant-btn { flex: 1; padding: 0 6px; font-size: 12px; }
 }
 </style>

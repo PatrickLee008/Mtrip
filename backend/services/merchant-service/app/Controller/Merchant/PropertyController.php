@@ -101,7 +101,7 @@ class PropertyController extends AbstractController
     #[Permission('mch:properties:add')]
     public function save(): array
     {
-        return Result::success($this->properties->save($this->request->all()), '物业草稿已保存');
+        return Result::success($this->properties->save($this->request->all(), $this->request->file('image')), '物业草稿已保存');
     }
 
     #[Permission('mch:properties:kyc-upload')]

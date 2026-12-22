@@ -104,6 +104,8 @@ export interface DashboardStats {
   currency?: string;
   settlementCurrency?: string;
   updatedAt: string;
+  siteUpdatedAt?: string;
+  refreshAfterSeconds?: number;
   startDate: string;
   endDate: string;
   kpi: DashboardKpi;

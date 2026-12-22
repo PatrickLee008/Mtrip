@@ -57,6 +57,7 @@ import EaIcon from '../../src/views/earnings/components/EaIcon.vue';
 import EarningsPage from '../../src/views/earnings/index.vue';
 import * as eaHelpers from '../../src/views/earnings/helpers.ts';
 export { trendOption } from '../../src/views/dashboard/trends.ts';
+export { dashboardTimestamp, propertyRows } from '../../src/views/dashboard/overview.ts';
 
 const noop = { mounted() {}, updated() {} };
 
@@ -238,6 +239,20 @@ async function main() {
   const bundle = await import(pathToFileURL(path.join(outDir, 'entry.js')).href);
   const fx = bundle.fixture();
   const helpers = bundle.helpers;
+  const midnight = { updatedAt: '2026-12-31 17:30:05', siteUpdatedAt: '2027-01-01T00:00:05+06:30' };
+  check('MDB_TC_001 缅甸站点跨年时间不受浏览器时区影响',
+    bundle.dashboardTimestamp(helpers.normalizeStats(midnight)) === '2027-01-01 00:00:05 UTC+06:30');
+  check('MDB_TC_001 旧接口标注 UTC，加载中不伪造时间',
+    bundle.dashboardTimestamp({ updatedAt: midnight.updatedAt }) === '2026-12-31 17:30:05 UTC'
+      && bundle.dashboardTimestamp(helpers.normalizeStats(null)) === '');
+  const hotels = Array.from({ length: 23 }, (_, i) => ({ propertyId: i + 1 }));
+  for (const count of [0, 1, 10, 11, 20, 23]) {
+    const rows = hotels.slice(0, count);
+    const pages = [1, 2, 3].map(page => bundle.propertyRows(rows, page));
+    check(`MDB_TC_022 ${count} 家物业每页 10 条，保持顺序且无遗漏`,
+      pages.every(page => page.length <= 10) && pages[0].length === Math.min(10, count)
+      && JSON.stringify(pages.flat()) === JSON.stringify(rows));
+  }
 
   // ---------- 纯函数口径 ----------
   console.log('\nhelpers(日期 / 金额 / 百分比口径)');

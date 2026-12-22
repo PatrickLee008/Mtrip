@@ -17,7 +17,6 @@ const props = defineProps<{
   modelValue: PropertyAddon[];
   editing?: boolean;
   disabled?: boolean;
-  currency?: string;
 }>();
 const emit = defineEmits<{
   'update:modelValue': [value: PropertyAddon[]];
@@ -31,7 +30,8 @@ const rows = computed<PropertyAddon[]>(() => ADDON_KEYS.map((key) => {
   return row ? { ...row, units: [...row.units] } : { key, enabled: false, price: 0, units: [], description: '' };
 }));
 const enabledCount = computed(() => rows.value.filter((row) => row.enabled).length);
-const currencyLabel = computed(() => (props.currency || 'MMK').toUpperCase());
+// 附加服务统一以 MMK 标价，不继承历史房型的币种。
+const currency = 'MMK';
 
 function patch(key: string, value: Partial<PropertyAddon>): void {
   emit('update:modelValue', rows.value.map((row) => (row.key === key ? { ...row, ...value } : row)));
@@ -47,75 +47,142 @@ function unitsLabel(units: AddonUnit[]): string {
   return units.length ? units.map((unit) => t(`properties.profile.addonsTab.units.${unit}`)).join(' × ') : t('properties.profile.addonsTab.perTime');
 }
 
-function formatPrice(price: number): string {
-  return `${currencyLabel.value} ${Number(price || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
-}
+const priceFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 </script>
 
 <template>
   <section class="ad-panel">
-    <div class="panel-head">
-      <h2>{{ t('properties.profile.addons') }} <em>{{ t('properties.profile.addonsTab.enabledCount', { count: enabledCount, total: rows.length }) }}</em></h2>
+    <header class="panel-head">
+      <h2>{{ t('properties.profile.addons') }}</h2>
+      <span class="ad-count">{{ t('properties.profile.addonsTab.enabledCount', { count: enabledCount, total: rows.length }) }}</span>
       <button v-if="!editing" v-perm="['mch:properties:profile-edit', 'mch:properties:profile-submit']" type="button" class="mtrip-edit-pill" :disabled="disabled" @click="emit('editRequested')"><EditOutlined />{{ t('common.edit') }}</button>
-    </div>
+    </header>
     <p class="ad-hint">{{ t('properties.profile.addonsTab.hint') }}</p>
 
-    <!-- 视图态:七行一览,未启用的灰显 -->
-    <div v-if="!editing" class="ad-list">
-      <div v-for="row in rows" :key="row.key" :class="['ad-row', { inactive: !row.enabled }]">
-        <span class="ad-name">{{ t(`properties.profile.addonsTab.items.${row.key}`) }}</span>
-        <span class="ad-status">{{ row.enabled ? t('properties.profile.addonsTab.on') : t('properties.profile.addonsTab.off') }}</span>
-        <span class="ad-price">{{ row.enabled ? formatPrice(row.price) : '-' }}</span>
-        <span class="ad-units">{{ row.enabled ? unitsLabel(row.units) : '' }}</span>
-        <span class="ad-desc">{{ row.description }}</span>
-      </div>
-    </div>
-
-    <!-- 编辑态:每行 开关 / 单价 / 计价方式(多选)/ 说明 -->
-    <div v-else class="ad-edit-list">
-      <article v-for="row in rows" :key="row.key" :class="['ad-edit-card', { inactive: !row.enabled }]">
-        <div class="ad-edit-head">
-          <strong>{{ t(`properties.profile.addonsTab.items.${row.key}`) }}</strong>
-          <a-switch :checked="row.enabled" :aria-label="t(`properties.profile.addonsTab.items.${row.key}`)" @change="patch(row.key, { enabled: Boolean($event) })" />
+    <div class="ad-list">
+      <article v-for="row in rows" :key="row.key" :class="['ad-card', { inactive: !row.enabled }]">
+        <div class="ad-head">
+          <h3>{{ t(`properties.profile.addonsTab.items.${row.key}`) }}</h3>
+          <a-switch v-if="editing" :checked="row.enabled" :aria-label="t(`properties.profile.addonsTab.items.${row.key}`)"
+            @change="patch(row.key, { enabled: Boolean($event) })" />
+          <span v-else class="ad-status">{{ t(row.enabled ? 'properties.profile.addonsTab.on' : 'properties.profile.addonsTab.off') }}</span>
         </div>
-        <div class="ad-edit-grid">
-          <a-form-item :label="t('properties.profile.addonsTab.price')" :required="row.enabled">
-            <a-input-number :value="row.price" :min="0" :max="99999999.99" :precision="2" :disabled="!row.enabled" :addon-after="currencyLabel" @update:value="patch(row.key, { price: Number($event || 0) })" />
-          </a-form-item>
-          <a-form-item :label="t('properties.profile.addonsTab.pricing')" :extra="t('properties.profile.addonsTab.pricingHint')">
+
+        <div v-if="editing" class="ad-fields">
+          <label class="ad-field" :for="'addon-price-' + row.key">
+            <span class="ad-label"><span class="required" aria-hidden="true">*</span>{{ t('properties.profile.addonsTab.price') }}</span>
+            <span class="ad-money">
+              <a-input-number :id="'addon-price-' + row.key" :value="row.price" :min="0" :max="99999999.99" :precision="2"
+                :bordered="false" :controls="false" :disabled="!row.enabled" :aria-required="row.enabled"
+                inputmode="decimal" @update:value="patch(row.key, { price: Number($event || 0) })" />
+              <span class="ad-currency">{{ currency }}</span>
+            </span>
+          </label>
+          <div class="ad-field ad-pricing" role="group" :aria-labelledby="'addon-pricing-' + row.key">
+            <span :id="'addon-pricing-' + row.key" class="ad-label">{{ t('properties.profile.addonsTab.pricing') }}</span>
             <a-checkbox-group :value="row.units" :disabled="!row.enabled" @update:value="setUnits(row.key, $event)">
               <a-checkbox v-for="unit in ADDON_UNITS" :key="unit" :value="unit">{{ t(`properties.profile.addonsTab.units.${unit}`) }}</a-checkbox>
             </a-checkbox-group>
-          </a-form-item>
-          <a-form-item class="ad-desc-item" :label="t('properties.profile.addonsTab.description')">
+          </div>
+          <label class="ad-field ad-description">
+            <span class="ad-label">{{ t('properties.profile.addonsTab.description') }}</span>
             <a-input :value="row.description" :maxlength="200" :disabled="!row.enabled" @update:value="patch(row.key, { description: String($event || '') })" />
-          </a-form-item>
+          </label>
         </div>
+        <template v-else>
+          <div class="ad-summary">
+            <strong>{{ row.enabled ? priceFormat.format(row.price) + ' ' + currency : '—' }}</strong>
+            <span v-if="row.enabled">{{ unitsLabel(row.units) }}</span>
+          </div>
+          <p v-if="row.description" class="ad-note">{{ row.description }}</p>
+        </template>
       </article>
     </div>
+    <p class="ad-help">{{ t('properties.profile.addonsTab.pricingHint') }}</p>
   </section>
 </template>
 
 <style scoped lang="less">
-.ad-panel { margin-bottom: 16px; padding: 15px 16px; border: 1px solid #e9ebf2; border-radius: 10px; background: #fff; box-shadow: 0 2px 6px rgb(24 27 42 / 3%); }
-.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 32px; padding-bottom: 10px; border-bottom: 1px solid #eef0f4; }
-.panel-head h2 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 14px; line-height: 22px; }
-.panel-head em { color: #c87542; font-size: 11px; font-style: normal; font-weight: 600; }
-.ad-hint { margin: 12px 0 0; color: #8a8d99; font-size: 12px; }
-.ad-list { display: grid; margin-top: 8px; }
-.ad-row { display: grid; grid-template-columns: 160px 80px 160px 200px minmax(0, 1fr); align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #f1f2f6; font-size: 14px; }
-.ad-row:last-child { border-bottom: 0; }
-.ad-name { color: #181b2a; font-weight: 600; }
-.ad-status { color: #00a63e; font-weight: 600; }
-.ad-price { color: #181b2a; font-weight: 700; }
-.ad-units, .ad-desc { color: #6b6e7b; }
-.ad-row.inactive .ad-name, .ad-row.inactive .ad-status { color: #a5a8b1; }
-.ad-edit-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
-.ad-edit-card { padding: 14px 16px 4px; border: 1.5px solid #4169ed; border-radius: 8px; }
-.ad-edit-card.inactive { border-color: #e2e5ee; }
-.ad-edit-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.ad-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; }
-.ad-edit-grid :deep(.ant-input-number) { width: 100%; }
-.ad-desc-item { grid-column: 1 / -1; }
-@media (max-width: 1100px) { .ad-edit-list { grid-template-columns: 1fr; } .ad-row { grid-template-columns: 120px 64px 140px 1fr; } .ad-desc { display: none; } }
+.ad-panel {
+  margin-bottom: 20px;
+  padding: 20px;
+  border: 1px solid var(--profile-border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--mtrip-shadow-card);
+}
+.panel-head, .ad-head, .ad-field, .ad-summary { display: flex; align-items: center; gap: 8px; }
+.panel-head { flex-wrap: wrap; }
+.panel-head h2, .ad-head h3 { margin: 0; font-size: 14px; line-height: 22px; font-weight: 700; }
+.panel-head button { margin-left: auto; }
+.ad-count, .ad-status { padding: 2px 10px; border-radius: 16px; color: #8728b9; background: #f6edff; font-size: 12px; font-weight: 600; }
+.ad-hint, .ad-help, .ad-note { margin: 0; color: #697386; line-height: 1.5; }
+.ad-hint { margin: 8px 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--mtrip-border); font-size: 14px; }
+.ad-help { margin-top: 16px; font-size: 12px; }
+.ad-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.ad-card { container-type: inline-size; padding: 16px; border: 1px solid var(--profile-primary); border-radius: 10px; }
+.ad-card.inactive { border-color: var(--mtrip-border); }
+.inactive .ad-status { color: #667085; background: #f1f3f6; }
+.ad-head, .ad-summary { justify-content: space-between; }
+.ad-head h3 { font-weight: 600; }
+.ad-head :deep(.ant-switch-checked) { background: var(--profile-primary); }
+.ad-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; margin-top: 12px; }
+.ad-field { min-width: 0; font-size: 12px; }
+.ad-label { flex: none; color: #697080; }
+.ad-label::after { content: ' :'; }
+.required { margin-right: 4px; color: var(--mtrip-danger); }
+.inactive .required { visibility: hidden; }
+.ad-pricing :deep(.ant-checkbox-group) { display: flex; gap: 12px; flex-wrap: wrap; }
+.ad-pricing :deep(.ant-checkbox-wrapper) { margin: 0; font-size: 12px; white-space: nowrap; }
+.ad-pricing :deep(.ant-checkbox + span) { padding: 0 0 0 5px; }
+.ad-description { grid-column: 1 / -1; }
+.ad-description :deep(.ant-input) { flex: 1; min-width: 0; min-height: 32px !important; }
+.ad-card:not(.inactive) .ad-description :deep(.ant-input) { background: white !important; }
+.ad-summary { flex-wrap: wrap; margin-top: 12px; color: var(--mtrip-text-secondary); font-size: 12px; }
+.ad-summary strong { color: var(--profile-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ad-note { margin-top: 8px; overflow-wrap: anywhere; font-size: 13px; }
+
+/* 由外层控制完整边框和焦点环，金额与币种之间只有一条直线。 */
+.ad-money {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid #d5d9e2;
+  border-radius: 8px;
+  background: white;
+  overflow: hidden;
+  cursor: text;
+  transition: border-color .15s, box-shadow .15s;
+}
+.ad-money :deep(.ant-input-number) {
+  flex: 1;
+  min-width: 0;
+  min-height: 0 !important;
+  border: 0;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.ad-money :deep(.ant-input-number-input) { height: 30px !important; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.ad-currency { display: grid; place-items: center; flex: 0 0 48px; border-left: 1px solid #d5d9e2; font-weight: 600; }
+.ad-card:not(.inactive) .ad-money:hover { border-color: #94a3b8; }
+.ad-card:not(.inactive) .ad-money:focus-within { border-color: var(--profile-primary); box-shadow: 0 0 0 3px var(--mtrip-primary-ring); }
+.inactive .ad-money :deep(.ant-input-number-input) { color: #8891a2; }
+.inactive .ad-money { color: #8891a2; background: var(--mtrip-bg-soft); cursor: not-allowed; }
+
+@container (max-width: 526px) {
+  .ad-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 390px) {
+  .ad-field { align-items: stretch; flex-direction: column; gap: 6px; }
+  .ad-money, .ad-description :deep(.ant-input) { flex: none; }
+  .ad-label::after { content: none; }
+}
+@media (max-width: 1110px) { .ad-list { grid-template-columns: 1fr; gap: 16px; } }
+@media (max-width: 600px) {
+  .ad-panel, .ad-card { padding: 14px; }
+  .ad-hint { font-size: 13px; }
+  .ad-list { gap: 12px; }
+}
 </style>

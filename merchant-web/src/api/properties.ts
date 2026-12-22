@@ -20,6 +20,7 @@ export interface PropertyRow {
   operating_status: number;
   display_enabled: number;
   live_room_count: number;
+  declared_room_type_count?: number | null;
   latest_content_review_status?: number | null;
   latest_content_reject_reason?: string | null;
   source_business_id?: number | null;
@@ -43,6 +44,8 @@ export interface PropertyKyc {
   merchantId: number;
   businessType: string;
   location: string;
+  roomTypes: number;
+  image: string;
   kycStatus: number;
   kycVersion: number;
   rejectReason: string;
@@ -204,13 +207,22 @@ export function apiPropertyList(params: Record<string, unknown> = {}): Promise<P
   return get('/merchant/properties/list', params);
 }
 
-export function apiPropertySave(data: Record<string, unknown>): Promise<{ propertyId: number; kycStatus: number }> {
-  const propertyId = Number(data.propertyId || 0);
+export function apiPropertySave(input: {
+  propertyId?: number; merchantId?: number; propertyName: string; businessType: string;
+  roomTypes: number; location: string; image?: File;
+}): Promise<{ propertyId: number; kycStatus: number }> {
+  const { propertyId, image, ...fields } = input;
+  const data = new FormData();
+  if (propertyId) data.append('propertyId', String(propertyId));
+  for (const [key, value] of Object.entries(fields)) {
+    if (value != null) data.append(key, String(value));
+  }
+  if (image) data.append('image', image);
   return request({
     method: 'POST',
     url: '/merchant/properties/save',
     data,
-    ...(propertyId > 0 ? { headers: propertyHeaders(propertyId) } : {}),
+    ...(propertyId ? { headers: propertyHeaders(propertyId) } : {}),
   });
 }
 

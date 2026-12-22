@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { CalculatorOutlined, ClockCircleOutlined, ExportOutlined, HomeOutlined, BankOutlined } from '@ant-design/icons-vue';
@@ -13,6 +13,7 @@ import EaIcon from '@/views/earnings/components/EaIcon.vue';
 import SettlementsTable from '@/views/earnings/components/SettlementsTable.vue';
 import PromoIcon from '@/views/promotions/components/PromoIcon.vue';
 import { trendOption } from './trends';
+import { dashboardTimestamp, propertyPageSize, propertyRows } from './overview';
 
 const { t, locale } = useI18n();
 const user = useUserStore();
@@ -24,22 +25,40 @@ const failed = ref(false);
 const hotels = computed(() => user.properties.filter(item => item.business_type === 'hotel'));
 const canViewTutorials = computed(() => !user.profile?.impersonation && user.hasPerm('mch:support:guides'));
 const currency = computed(() => stats.value.currency || '');
+const propertyPage = ref(1);
+const visibleProperties = computed(() => propertyRows(stats.value.propertyPerformance, propertyPage.value));
+const showPropertyTotal = (total: number) => t('common.totalItems', { n: total });
+const lastSync = computed(() => dashboardTimestamp(stats.value));
 const today = computed(() => {
-  const date = stats.value.endDate ? new Date(stats.value.endDate + 'T00:00:00') : new Date();
+  if (!stats.value.endDate) return '';
+  const date = new Date(stats.value.endDate + 'T00:00:00Z');
   return date.toLocaleDateString(locale.value === 'en-US' ? 'en-GB' : locale.value, {
-    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+    timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
   }).replace(',', '');
 });
 
 let requestId = 0;
+let midnightTimer: ReturnType<typeof setTimeout> | undefined;
+onUnmounted(() => {
+  ++requestId;
+  clearTimeout(midnightTimer);
+});
+
 async function load() {
   const current = ++requestId;
+  clearTimeout(midnightTimer);
+  propertyPage.value = 1;
   loading.value = true;
   failed.value = false;
   stats.value = normalizeStats(null);
   try {
-    const result = await apiDashboardStats();
-    if (current === requestId) stats.value = normalizeStats(result);
+    const result = await apiDashboardStats({ period: 'siteWeek' });
+    if (current !== requestId) return;
+    stats.value = normalizeStats(result);
+    // 跨站点午夜时一起刷新日期和数据，避免挂着的页面继续显示昨天的经营情况。
+    if (result.refreshAfterSeconds && result.refreshAfterSeconds > 0) {
+      midnightTimer = setTimeout(load, result.refreshAfterSeconds * 1000);
+    }
   } catch {
     if (current === requestId) failed.value = true;
   } finally {
@@ -99,7 +118,7 @@ const charts = computed(() => {
     <header class="dash-head">
       <div>
         <h1>{{ t('dashboard.title') }}</h1>
-        <p>{{ today }} · {{ t('dashboard.subtitle') }}</p>
+        <p><template v-if="today">{{ today }} · </template>{{ t('dashboard.subtitle') }}</p>
       </div>
       <RouterLink v-if="canViewTutorials" to="/support/guides" class="tutorial">
         <PromoIcon name="play" :size="14" />{{ t('properties.tutorialVideos') }}
@@ -116,7 +135,7 @@ const charts = computed(() => {
         </select>
         <EaIcon name="chevron-down" :size="14" />
       </div>
-      <span v-if="stats.updatedAt">{{ t('dashboard.lastSync', { time: stats.updatedAt }) }}</span>
+      <span v-if="lastSync">{{ t('dashboard.lastSync', { time: lastSync }) }}</span>
       <span v-if="stats.kpi.syncErrorCount" class="sync-error">
         <EaIcon name="alert-triangle" :size="14" />{{ t('dashboard.syncErrors', { count: stats.kpi.syncErrorCount }) }}
       </span>
@@ -159,7 +178,7 @@ const charts = computed(() => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="hotel in stats.propertyPerformance" :key="hotel.propertyId">
+              <tr v-for="hotel in visibleProperties" :key="hotel.propertyId">
                 <td><div class="hotel"><BankOutlined class="hotel-icon" />{{ hotel.propertyName }}</div></td>
                 <td>{{ hotel.todayBookings }}</td>
                 <td>
@@ -180,6 +199,10 @@ const charts = computed(() => {
             </tbody>
           </table>
         </div>
+        <a-pagination v-if="stats.propertyPerformance.length > propertyPageSize"
+          v-model:current="propertyPage" size="small" :page-size="propertyPageSize"
+          :total="stats.propertyPerformance.length" :show-size-changer="false" show-less-items
+          :show-total="showPropertyTotal" />
       </section>
 
       <SettlementsTable class="panel operations" :rows="stats.todayOperations" :currency="currency">
@@ -187,7 +210,7 @@ const charts = computed(() => {
           <header>
             <div>
               <h2>{{ t('dashboard.operations.title') }}</h2>
-              <p>{{ t('dashboard.operations.subtitle', { scope: user.selectedProperty?.business_name || t('dashboard.operations.all') }) }} — {{ today }}</p>
+              <p>{{ t('dashboard.operations.subtitle', { scope: user.selectedProperty?.business_name || t('dashboard.operations.all') }) }}<template v-if="today"> — {{ today }}</template></p>
             </div>
             <RouterLink to="/order"><ExportOutlined />{{ t('dashboard.viewAllBookings') }}</RouterLink>
           </header>

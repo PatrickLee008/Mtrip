@@ -125,5 +125,9 @@ assert.deepEqual(Array.from(page.properties.value, page.publicationStatus),
   ['published', 'draft', 'review', 'review', 'unpublished', 'review', 'unpublished', 'unpublished']);
 assert.deepEqual(Array.from(page.summary.value, card => card.value), [8, 7, 1, 1]);
 assert.equal(page.summary.value[3].label, 'properties.activeListings');
-assert.match(pageSfc.template.content, /property.live_room_count/);
+assert.match(pageSfc.template.content, /roomTypeCount\(property\)/);
+assert.equal(page.roomTypeCount({ ...hotel, declared_room_type_count: 4, live_room_count: 2 }), 2);
+assert.equal(page.roomTypeCount({ ...hotel, kyc_status: 0, declared_room_type_count: 4, live_room_count: 0 }), 4);
+assert.equal(page.roomTypeCount({ ...hotel, kyc_status: 2, live_room_count: 0 }), 0);
+assert.doesNotMatch(pageSfc.template.content, /property.address \|\| property.merchant_name|imageFor\(/);
 console.log('Property publication states and portfolio counts passed');

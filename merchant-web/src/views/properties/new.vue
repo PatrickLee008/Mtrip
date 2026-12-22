@@ -22,6 +22,7 @@ const merchantId = ref(userStore.profile?.merchantId ?? 0);
 const roomTypes = ref(0);
 const location = ref('');
 const imageInput = ref<HTMLInputElement | null>(null);
+const imageFile = ref<File>();
 const previewUrl = ref('');
 const kycStatus = ref(0);
 const rejectReason = ref('');
@@ -40,12 +41,13 @@ const canSubmit = computed(() => !lockedKyc.value && !submitting.value && !uploa
   && documents.value.length > 0 && documents.value.every((doc) => !doc.required || documentReady(doc)));
 
 function setImage(file?: File): void {
-  if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+  if (!file || saving.value) return;
+  if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
     message.warning(t('properties.new.invalidImage'));
     return;
   }
-  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
+  removeImage();
+  imageFile.value = file;
   previewUrl.value = URL.createObjectURL(file);
 }
 
@@ -70,7 +72,8 @@ function onDrop(event: DragEvent): void {
 }
 
 function removeImage(): void {
-  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
+  if (imageFile.value) URL.revokeObjectURL(previewUrl.value);
+  imageFile.value = undefined;
   previewUrl.value = '';
 }
 
@@ -81,12 +84,18 @@ async function loadKyc(): Promise<void> {
   propertyType.value = data.businessType;
   merchantId.value = data.merchantId;
   location.value = data.location;
+  roomTypes.value = data.roomTypes || 0;
+  removeImage();
+  previewUrl.value = data.image || '';
   kycStatus.value = data.kycStatus;
   rejectReason.value = data.rejectReason;
   documents.value = data.documents;
+  const complete = propertyName.value.trim() && propertyType.value && roomTypes.value > 0 && location.value.trim() && previewUrl.value;
+  step.value = lockedKyc.value || complete ? 2 : 1;
 }
 
 async function next(): Promise<void> {
+  if (saving.value) return;
   const name = propertyName.value.trim();
   if (!name) {
     message.warning(t('properties.new.nameRequired'));
@@ -100,8 +109,16 @@ async function next(): Promise<void> {
     message.warning(t('properties.new.merchantRequired'));
     return;
   }
-  if (!Number.isInteger(roomTypes.value) || roomTypes.value < 0) {
+  if (!Number.isInteger(roomTypes.value) || roomTypes.value < 1 || roomTypes.value > 4294967295) {
     message.warning(t('properties.new.invalidRoomTypes'));
+    return;
+  }
+  if (!location.value.trim()) {
+    message.warning(t('properties.new.locationRequired'));
+    return;
+  }
+  if (!previewUrl.value) {
+    message.warning(t('properties.new.imageRequired'));
     return;
   }
   saving.value = true;
@@ -111,12 +128,13 @@ async function next(): Promise<void> {
       merchantId: merchantId.value || undefined,
       propertyName: name,
       businessType: propertyType.value,
+      roomTypes: roomTypes.value,
       location: location.value.trim(),
+      image: imageFile.value,
     });
     propertyId.value = result.propertyId;
     await router.replace({ path: route.path, query: { propertyId: result.propertyId } });
     await loadKyc();
-    step.value = 2;
   } finally {
     saving.value = false;
   }
@@ -169,8 +187,12 @@ function documentIcon(doc: PropertyKycDocument) {
 
 onMounted(async () => {
   if (propertyId.value) {
-    await loadKyc();
-    step.value = 2;
+    saving.value = true;
+    try {
+      await loadKyc();
+    } finally {
+      saving.value = false;
+    }
   }
 });
 onBeforeUnmount(removeImage);
@@ -198,17 +220,17 @@ onBeforeUnmount(removeImage);
 
       <section v-if="step === 1" class="information-card">
         <h1>{{ t('properties.new.basic') }}</h1>
-        <div class="field-grid">
+        <fieldset class="field-grid" :disabled="saving">
           <label v-if="userStore.accountType === 1" class="field">
             <span>{{ t('properties.new.merchant') }}</span>
-            <select v-model="merchantId" :class="{ placeholder: !merchantId }">
+            <select v-model="merchantId" :class="{ placeholder: !merchantId }" required>
               <option :value="0" disabled>{{ t('properties.new.merchantPlaceholder') }}</option>
               <option v-for="merchant in merchantOptions" :key="merchant.merchant_id" :value="merchant.merchant_id">{{ merchant.merchant_name }}</option>
             </select>
           </label>
           <label class="field">
             <span>{{ t('properties.new.name') }}</span>
-            <input v-model="propertyName" type="text" :placeholder="t('properties.new.namePlaceholder')" maxlength="100" />
+            <input v-model="propertyName" type="text" :placeholder="t('properties.new.namePlaceholder')" maxlength="100" required />
           </label>
           <label class="field">
             <span>{{ t('properties.new.type') }}</span>
@@ -222,11 +244,11 @@ onBeforeUnmount(removeImage);
           </label>
           <label class="field">
             <span>{{ t('properties.new.roomTypes') }}</span>
-            <input v-model.number="roomTypes" type="number" min="0" step="1" inputmode="numeric" @beforeinput="blockFraction" @input.capture="onRoomTypesInput" />
+            <input v-model.number="roomTypes" type="number" min="0" step="1" inputmode="numeric" required @beforeinput="blockFraction" @input.capture="onRoomTypesInput" />
           </label>
           <label class="field">
             <span>{{ t('properties.new.location') }}</span>
-            <input v-model="location" type="text" :placeholder="t('properties.new.locationPlaceholder')" maxlength="255" />
+            <input v-model="location" type="text" :placeholder="t('properties.new.locationPlaceholder')" maxlength="255" required />
           </label>
           <div class="field image-field">
             <span>{{ t('properties.new.image') }}</span>
@@ -241,9 +263,9 @@ onBeforeUnmount(removeImage);
                 <small>{{ t('properties.new.uploadHint') }}</small>
               </button>
             </div>
-            <input ref="imageInput" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/gif" @change="onFileChange" />
+            <input ref="imageInput" hidden type="file" :aria-label="t('properties.new.image')" :required="!previewUrl" accept="image/png,image/jpeg,image/gif" @change="onFileChange" />
           </div>
-        </div>
+        </fieldset>
       </section>
 
       <section v-else class="kyc-card">
@@ -311,9 +333,10 @@ onBeforeUnmount(removeImage);
 .step-line.complete { background: #86efac; }
 .information-card { min-height: 482px; padding: 16px 24px 24px; }
 .information-card h1, .kyc-card h1 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
-.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 16px; }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+.field > span:first-child::after { content: ' *'; color: #dc2626; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: #334155; font-size: 12px; font-weight: 600; }
-.field input, .field select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 8px; outline: none; background: #fff; color: #0f172a; font: inherit; font-size: 14px; font-weight: 400; }
+.field input:not([type="file"]), .field select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 8px; outline: none; background: #fff; color: #0f172a; font: inherit; font-size: 14px; font-weight: 400; }
 .field input::placeholder, .field select.placeholder { color: #94a3b8; }
 .field input:focus, .field select:focus { border-color: #4169ed; box-shadow: 0 0 0 3px rgba(65, 105, 237, .12); }
 .type-select { position: relative; }
@@ -321,14 +344,14 @@ onBeforeUnmount(removeImage);
 .type-select option { color: #0f172a; }
 .type-select .anticon { position: absolute; right: 14px; top: 16px; pointer-events: none; color: #64748b; }
 .image-field { grid-column: 1 / -1; gap: 12px; }
-.upload-zone { position: relative; display: grid; place-items: center; height: 180px; overflow: hidden; border: 1px dashed #e2e8f0; border-radius: 8px; }
+.upload-zone { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; height: 180px; overflow: hidden; border: 1px dashed #e2e8f0; border-radius: 8px; }
 .upload-zone > img { width: 100%; height: 100%; object-fit: contain; }
 .upload-button { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; height: 100%; justify-content: center; border: 0; background: transparent; color: #334155; font: inherit; cursor: pointer; }
 .upload-button > :first-child { font-size: 24px; }
 .upload-button strong { font-size: 14px; font-weight: 600; }
 .upload-button small { color: #94a3b8; font-size: 12px; }
 .remove-image { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; cursor: pointer; }
-.visually-hidden, .document-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.document-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .kyc-card { padding: 24px 24px 10px; }
 .kyc-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .kyc-heading p { margin: 8px 0 0; color: #7b7d89; font-size: 16px; line-height: 24px; }

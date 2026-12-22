@@ -23,7 +23,6 @@ mysql_exec() {
 cleanup() {
   printf 'DROP DATABASE IF EXISTS `%s`;\n' "$TEST_DB" | mysql_exec >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
 
 if printf "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='%s';\n" "$TEST_DB" | mysql_exec | grep -q .; then
   echo "Refusing to replace existing $TEST_DB" >&2
@@ -31,6 +30,7 @@ if printf "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME
 fi
 
 printf 'CREATE DATABASE `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; GRANT ALL PRIVILEGES ON `%s`.* TO '\''mtrip'\''@'\''%%'\'';\n' "$TEST_DB" "$TEST_DB" | mysql_exec
+trap cleanup EXIT
 create_sql="$(cat <<SQL | mysql_exec
 SET SESSION group_concat_max_len=1000000;
 SELECT CONCAT('CREATE TABLE IF NOT EXISTS ',CHAR(96),'$TEST_DB',CHAR(96),'.',CHAR(96),TABLE_NAME,CHAR(96),' LIKE ',CHAR(96),TABLE_SCHEMA,CHAR(96),'.',CHAR(96),TABLE_NAME,CHAR(96),';')
@@ -41,10 +41,18 @@ SQL
 )"
 printf '%s\n' "$create_sql" | mysql_exec
 
+for pass in 1 2; do
+  sed "s/USE mtrip_business;/USE \`$TEST_DB\`;/" "$REPO_ROOT/database/migrations/V20261222033500__property-declared-room-type-count.sql" | mysql_exec
+done
+
 for container in "$MERCHANT_CONTAINER" "$GOODS_CONTAINER" "$USER_CONTAINER"; do
   sed "s/mtrip_m12_s1_test/$TEST_DB/g" "$REPO_ROOT/backend/shared/tests/integration/M12Bootstrap.php" \
     | $DOCKER exec -i "$container" sh -c 'cat > /tmp/M12Bootstrap.php'
 done
+
+$DOCKER cp "$REPO_ROOT/backend/services/merchant-service/test/property-kyc.php" "$MERCHANT_CONTAINER:/tmp/property-kyc.php"
+$DOCKER exec -e DB_BUSINESS_DATABASE="$TEST_DB" -e DB_SYSTEM_DATABASE="$TEST_DB" \
+  "$MERCHANT_CONTAINER" php -d display_errors=1 /tmp/property-kyc.php
 
 $DOCKER cp "$REPO_ROOT/backend/services/merchant-service/test/property-content.php" "$MERCHANT_CONTAINER:/tmp/property-content.php"
 $DOCKER exec -e DB_BUSINESS_DATABASE="$TEST_DB" -e DB_SYSTEM_DATABASE="$TEST_DB" \

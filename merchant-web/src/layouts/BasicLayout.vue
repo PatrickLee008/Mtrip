@@ -481,14 +481,14 @@ function onLogout(): void {
 
 .mobile-menu-toggle, .mobile-menu-backdrop, .mobile-menu-close { display: none; }
 @media (max-width: 1080px) {
-  .portfolio-layout {
+  .portfolio-layout, .property-profile-layout {
     :deep(.lang-name), :deep(.user-name), :deep(.guide-label), :deep(.crumb-root), :deep(.crumb-arrow) { display: none; }
     :deep(.app-header) { gap: 8px; padding: 0 10px; }
     :deep(.header-search) { min-width: 0; flex-shrink: 1; }
   }
 }
 @media (max-width: 760px) {
-  .portfolio-layout {
+  .portfolio-layout, .property-profile-layout {
     :deep(.app-header .breadcrumb), :deep(.header-space), :deep(.user-chevron), :deep(.lang-chevron) { display: none; }
     :deep(.header-search) { flex: 1; }
   }

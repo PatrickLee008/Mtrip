@@ -37,51 +37,122 @@ class PropertyKycService
         return ['list' => $list, 'total' => $total, 'page' => $page, 'pageSize' => $pageSize];
     }
 
-    public function save(array $input): array
+    public function save(array $input, ?UploadedFileInterface $image = null): array
     {
         if (MerchantContext::accountType() === 3) {
             throw new BusinessException(ErrorCode::FORBIDDEN, '物业账号不能新增物业');
         }
-        $name = mb_substr(trim((string) ($input['propertyName'] ?? '')), 0, 100);
-        $address = mb_substr(trim((string) ($input['location'] ?? '')), 0, 255);
-        $businessType = trim((string) ($input['businessType'] ?? 'hotel'));
-        if ($name === '' || $businessType !== 'hotel') {
+        $name = self::basicText($input['propertyName'] ?? null, 100);
+        $address = self::basicText($input['location'] ?? null, 255);
+        if ($name === '' || ($input['businessType'] ?? '') !== 'hotel') {
             throw new BusinessException(ErrorCode::PARAM_ERROR, '物业名称必填，当前只支持酒店物业');
         }
-        $propertyId = max(0, (int) ($input['propertyId'] ?? 0));
-
-        return Db::transaction(function () use ($input, $name, $address, $propertyId): array {
-            if ($propertyId > 0) {
-                $property = $this->property($propertyId, true, true);
-                if (! in_array((int) $property['kyc_status'], [0, 4, 5], true)) {
-                    throw new BusinessException(ErrorCode::DATA_CONFLICT, '当前 KYC 状态不允许修改物业基本信息');
+        $count = $input['roomTypes'] ?? null;
+        if ((! is_string($count) && ! is_int($count)) || ! preg_match('/^[1-9][0-9]{0,9}$/D', (string) $count)
+            || (int) $count > 4294967295) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '房型数量必须为正整数');
+        }
+        if ($address === '') {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '请填写物业地址');
+        }
+        $id = max(0, (int) ($input['propertyId'] ?? 0));
+        if (! $id && ! $image) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '请上传物业图片');
+        }
+        $fields = ['store_name' => $name, 'address' => $address, 'declared_room_type_count' => (int) $count];
+        $path = null;
+        try {
+            return Db::transaction(function () use ($input, $id, $fields, $image, &$path): array {
+                $property = [];
+                if ($id) {
+                    $property = $this->property($id, true, true);
+                    if (! in_array((int) $property['kyc_status'], [0, 4, 5], true)) {
+                        throw new BusinessException(ErrorCode::DATA_CONFLICT, '当前 KYC 状态不允许修改物业基本信息');
+                    }
+                } else {
+                    $id = $this->createDraft($input, $fields);
                 }
-                Db::table('merchant_store')->where('id', $propertyId)->update([
-                    'store_name' => $name, 'address' => $address,
-                ]);
-                return ['propertyId' => $propertyId, 'kycStatus' => (int) $property['kyc_status']];
+                $images = self::jsonArray($property['images'] ?? null);
+                if ($image) {
+                    $url = $this->storeCover($id, $image, $path);
+                    $images[0] = $url;
+                    $fields['images'] = json_encode($images, JSON_THROW_ON_ERROR);
+                    // 已有图库的补正草稿只替换封面，保留其他图片及启用状态。
+                    $gallery = self::jsonArray($property['image_gallery'] ?? null);
+                    if ($gallery) {
+                        $first = array_key_first(array_filter($gallery, static fn ($item) => $item['enabled'] ?? true));
+                        if ($first === null) {
+                            array_unshift($gallery, ['url' => $url, 'enabled' => true]);
+                        } else {
+                            $gallery[$first]['url'] = $url;
+                        }
+                        $fields['image_gallery'] = json_encode($gallery, JSON_THROW_ON_ERROR);
+                    }
+                } elseif (empty($images[0])) {
+                    throw new BusinessException(ErrorCode::PARAM_ERROR, '请上传物业图片');
+                }
+                Db::table('merchant_store')->where('id', $id)->where('site_id', MerchantContext::siteId())->update($fields);
+                return ['propertyId' => $id, 'kycStatus' => (int) ($property['kyc_status'] ?? 0)];
+            });
+        } catch (\Throwable $error) {
+            if ($path !== null && is_file($path)) {
+                unlink($path);
             }
+            throw $error;
+        }
+    }
 
-            $merchantId = $this->merchantIdForCreate((int) ($input['merchantId'] ?? 0));
-            $merchant = Db::table('merchant_info')->where('id', $merchantId)
-                ->where('site_id', MerchantContext::siteId())->where('status', 3)
-                ->whereNull('deleted_at')->lockForUpdate()->first();
-            if (! $merchant) {
-                throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅已通过商户认证且已启用的商户可新增物业');
-            }
-            $template = $this->template((int) $merchant->site_id);
-            $hasProperty = Db::table('merchant_store')->where('merchant_id', $merchantId)
-                ->whereNull('deleted_at')->exists();
-            $propertyId = (int) Db::table('merchant_store')->insertGetId([
-                'site_id' => (int) $merchant->site_id, 'merchant_id' => $merchantId,
-                'store_name' => $name, 'address' => $address, 'business_type' => 'hotel',
-                'is_main' => $hasProperty ? 0 : 1, 'status' => 2, 'display_enabled' => 0,
-                'kyc_status' => 0, 'kyc_template_id' => (int) $template->id,
-            ]);
-            $this->ensureDocuments($propertyId, $merchantId, (int) $merchant->site_id, $template);
-            $this->activity((int) $merchant->site_id, $merchantId, $propertyId, 'Property draft created');
-            return ['propertyId' => $propertyId, 'kycStatus' => 0];
-        });
+    private static function basicText(mixed $value, int $limit): string
+    {
+        if (! is_string($value)) return '';
+        return mb_substr(preg_replace('/^\s+|\s+$/u', '', $value) ?? '', 0, $limit);
+    }
+
+    private function createDraft(array $input, array $fields): int
+    {
+        $merchantId = $this->merchantIdForCreate((int) ($input['merchantId'] ?? 0));
+        $merchant = Db::table('merchant_info')->where('id', $merchantId)
+            ->where('site_id', MerchantContext::siteId())->where('status', 3)
+            ->whereNull('deleted_at')->lockForUpdate()->first();
+        if (! $merchant) {
+            throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅已通过商户认证且已启用的商户可新增物业');
+        }
+        $template = $this->template((int) $merchant->site_id);
+        $hasProperty = Db::table('merchant_store')->where('merchant_id', $merchantId)
+            ->whereNull('deleted_at')->exists();
+        $propertyId = (int) Db::table('merchant_store')->insertGetId($fields + [
+            'site_id' => (int) $merchant->site_id, 'merchant_id' => $merchantId,
+            'business_type' => 'hotel',
+            'is_main' => $hasProperty ? 0 : 1, 'status' => 2, 'display_enabled' => 0,
+            'kyc_status' => 0, 'kyc_template_id' => (int) $template->id,
+        ]);
+        $this->ensureDocuments($propertyId, $merchantId, (int) $merchant->site_id, $template);
+        $this->activity((int) $merchant->site_id, $merchantId, $propertyId, 'Property draft created');
+        return $propertyId;
+    }
+
+    private function storeCover(int $id, UploadedFileInterface $file, ?string &$path): string
+    {
+        if ($file->getError() !== UPLOAD_ERR_OK || ! $file->getSize() || $file->getSize() > 5 * 1024 * 1024) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '请选择不超过 5MB 的物业图片');
+        }
+        $source = (string) $file->getStream()->getMetadata('uri');
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($source);
+        $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif'][$mime] ?? null;
+        if (! $ext || ! @getimagesize($source)) {
+            throw new BusinessException(ErrorCode::PARAM_ERROR, '物业图片仅支持 PNG、JPG 或 GIF');
+        }
+        $relative = '/properties/' . $id . '/' . date('Ym') . '/' . bin2hex(random_bytes(20)) . '.' . $ext;
+        $path = rtrim((string) config('storage.upload_root', '/opt/www/uploads'), '/\\') . $relative;
+        $dir = dirname($path);
+        if (! is_dir($dir) && ! mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            throw new BusinessException(ErrorCode::SERVER_ERROR, '上传目录创建失败');
+        }
+        $file->moveTo($path);
+        if (! is_file($path) || ! chmod($path, 0644)) {
+            throw new BusinessException(ErrorCode::SERVER_ERROR, '物业图片保存失败');
+        }
+        return '/uploads' . $relative;
     }
 
     public function requirements(int $propertyId): array
@@ -106,6 +177,8 @@ class PropertyKycService
             'propertyId' => (int) $property['id'], 'propertyName' => (string) $property['store_name'],
             'merchantId' => (int) $property['merchant_id'], 'businessType' => (string) $property['business_type'],
             'location' => (string) $property['address'],
+            'roomTypes' => (int) ($property['declared_room_type_count'] ?? 0),
+            'image' => self::jsonArray($property['images'] ?? null)[0] ?? '',
             'kycStatus' => (int) $property['kyc_status'], 'kycVersion' => (int) $property['kyc_version'],
             'rejectReason' => (string) $property['kyc_reject_reason'], 'documents' => $documents,
         ];
@@ -188,6 +261,10 @@ class PropertyKycService
             $from = (int) $property['kyc_status'];
             if (! in_array($from, [0, 4, 5], true)) {
                 throw new BusinessException(ErrorCode::DATA_CONFLICT, '当前 KYC 状态不允许重复提交');
+            }
+            if (self::basicText($property['store_name'], 100) === '' || self::basicText($property['address'], 255) === ''
+                || (int) ($property['declared_room_type_count'] ?? 0) < 1 || empty(self::jsonArray($property['images'])[0])) {
+                throw new BusinessException(ErrorCode::DATA_CONFLICT, '请先补全物业基本信息');
             }
             $required = $this->templateRequirements($this->templateForProperty($property));
             foreach ($required as $docType => $item) {

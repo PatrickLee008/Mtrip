@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { File } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
@@ -32,10 +33,11 @@ const { outputFiles } = await esbuild.build({
 function fixture() {
   const h = { vue, saved: [], navigations: [], warnings: [],
     save: async input => { h.saved.push(input); return { propertyId: 42 }; },
-    kyc: async () => ({ propertyName: 'Test Hotel', businessType: 'hotel', merchantId: 7, location: '', kycStatus: 0, rejectReason: '', documents: [] }),
+    kyc: async () => ({ propertyName: 'Test Hotel', businessType: 'hotel', merchantId: 7, location: 'Yangon',
+      roomTypes: h.saved.at(-1)?.roomTypes, image: '/uploads/properties/42/cover.jpg', kycStatus: 0, rejectReason: '', documents: [] }),
     router: { replace: async target => h.navigations.push(target), push: async target => h.navigations.push(target) },
   };
-  const context = vm.createContext({ h });
+  const context = vm.createContext({ h, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} } });
   vm.runInContext(outputFiles[0].text, context);
   const s = context.subject.default.setup({}, { expose() {} });
   s.propertyName.value = 'Test Hotel';
@@ -50,7 +52,7 @@ for (const [value, rangeUnderflow, expected] of [['-2', true, ''], ['1.5', false
   assert.equal(input.value, expected, `Count ${JSON.stringify(value)} after input`);
   passed++;
 }
-for (const value of [-1, -10, -0.5, 1.5, '', 'invalid', NaN, Infinity]) {
+for (const value of [0, -1, -10, -0.5, 1.5, '', 'invalid', NaN, Infinity, 4294967296]) {
   const { h, s } = fixture();
   s.propertyType.value = 'hotel';
   s.roomTypes.value = value;
@@ -62,13 +64,21 @@ for (const value of [-1, -10, -0.5, 1.5, '', 'invalid', NaN, Infinity]) {
   assert.deepEqual(h.warnings, ['properties.new.invalidRoomTypes']);
   passed++;
 }
-for (const value of [0, 1, 12]) {
+const cover = { name: 'cover.jpg', size: 100, type: 'image/jpeg' };
+for (const value of [1, 12]) {
   const { h, s } = fixture();
   s.propertyType.value = 'hotel';
   s.roomTypes.value = value;
-  await s.next();
+  s.location.value = '  Yangon  ';
+  s.setImage(cover);
+  await Promise.all([s.next(), s.next()]);
   assert.equal(h.saved.length, 1);
   assert.equal(h.saved[0].propertyName, 'Test Hotel');
+  assert.equal(h.saved[0].location, 'Yangon');
+  assert.equal(h.saved[0].roomTypes, value);
+  assert.equal(h.saved[0].image.name, cover.name);
+  assert.equal(s.previewUrl.value, '/uploads/properties/42/cover.jpg');
+  assert.equal(s.roomTypes.value, value);
   assert.equal(s.step.value, 2);
   assert.equal(s.saving.value, false);
   assert.equal(h.warnings.length, 0);
@@ -82,9 +92,46 @@ s.propertyType.value = 'hotel';
 s.roomTypes.value = -1;
 await s.next();
 s.roomTypes.value = 2;
+s.location.value = '  ';
+await s.next();
+assert.equal(h.warnings.at(-1), 'properties.new.locationRequired');
+s.location.value = 'Yangon';
+for (const file of [undefined, { ...cover, size: 0 }, { ...cover, size: 5242881 }, { ...cover, type: 'application/pdf' }]) {
+  s.setImage(file);
+  await s.next();
+  assert.equal(h.warnings.at(-1), 'properties.new.imageRequired');
+  assert.equal(s.step.value, 1);
+}
+s.onDrop({ preventDefault() {}, dataTransfer: { files: [cover] } });
+s.removeImage();
+await s.next();
+assert.equal(h.saved.length, 0);
+s.setImage(cover);
 await s.next();
 assert.equal(h.saved.length, 1);
 assert.equal(s.step.value, 2);
+s.step.value = 1;
+await s.next();
+assert.equal(h.saved[1].propertyId, 42);
+assert.equal(h.saved[1].image, undefined, 'Reuse the persisted image on Previous / Next');
+assert.equal(s.step.value, 2);
+console.log('AP_TC_080 required fields, drag/drop, removal, saved cover and duplicate Next passed');
+
+// Exercise the actual multipart request builder as well as the page's save callback.
+const api = readFileSync(new URL('../src/api/properties.ts', import.meta.url), 'utf8');
+const apiContext = vm.createContext({ module: {}, FormData, require: () => ({ request: config => config }) });
+vm.runInContext(esbuild.transformSync(api, { loader: 'ts', format: 'cjs' }).code, apiContext);
+const image = new File(['fixture'], 'cover.png', { type: 'image/png' });
+const saveDraft = apiContext.module.exports.apiPropertySave;
+const createRequest = saveDraft({ ...h.saved[0], image });
+assert.equal(createRequest.data.get('roomTypes'), '2');
+assert.equal(createRequest.data.get('image').name, 'cover.png');
+assert.equal(createRequest.data.get('location'), 'Yangon');
+assert.equal(createRequest.data.has('propertyId'), false);
+const updateRequest = saveDraft(h.saved[1]);
+assert.equal(updateRequest.data.has('image'), false);
+assert.equal(updateRequest.headers['X-Mtrip-Property-Id'], '42');
+console.log('AP_TC_080 multipart draft save and update passed');
 passed++;
 console.log(`Property room types: ${passed} tests passed`);
 

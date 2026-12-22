@@ -1,25 +1,9 @@
 <script setup lang="ts">
 import { computed, h, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
-import {
-  BgColorsOutlined,
-  ClearOutlined,
-  CoffeeOutlined,
-  CompassOutlined,
-  CustomerServiceOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EnvironmentOutlined,
-  HeartOutlined,
-  HomeOutlined,
-  PlusOutlined,
-  RocketOutlined,
-  ShopOutlined,
-  StarFilled,
-  StarOutlined,
-  TeamOutlined,
-  WifiOutlined,
-} from '@ant-design/icons-vue';
+import { DeleteFilled, EditOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import HotelAmenityList from './HotelAmenityList.vue';
+import { iconComponents, iconFor } from './amenityIcons';
 import { useI18n } from 'vue-i18n';
 import type { AmenityCategory, PropertyAmenity } from '@/api/properties';
 
@@ -35,21 +19,6 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const categoryKeys: AmenityCategory[] = ['essential', 'reception', 'dining', 'tags'];
-const iconComponents = {
-  wifi: WifiOutlined,
-  'air-conditioning': ClearOutlined,
-  housekeeping: HomeOutlined,
-  pool: BgColorsOutlined,
-  spa: HeartOutlined,
-  gym: RocketOutlined,
-  restaurant: ShopOutlined,
-  lounge: CustomerServiceOutlined,
-  coffee: CoffeeOutlined,
-  location: EnvironmentOutlined,
-  breakfast: StarOutlined,
-  rooms: TeamOutlined,
-  sparkles: CompassOutlined,
-};
 const iconOptions = computed(() => Object.keys(iconComponents).map((key) => ({
   key,
   label: t(`properties.profile.amenityIcons.${key}`),
@@ -69,10 +38,6 @@ const amenityForm = reactive<PropertyAmenity>(emptyAmenity('essential'));
 
 function emptyAmenity(category: AmenityCategory): PropertyAmenity {
   return { id: '', category, name: '', icon: 'sparkles', description: '', enabled: true, highlighted: true };
-}
-
-function iconFor(key: string) {
-  return iconComponents[key as keyof typeof iconComponents] || CompassOutlined;
 }
 
 function count(group: AmenityCategory, key: 'enabled' | 'highlighted'): number {
@@ -163,16 +128,7 @@ function changeModalEnabled(checkedValue: boolean | string | number): void {
       <template v-if="amenityGroups.some((group) => group.items.length)">
         <div v-for="group in amenityGroups" :key="group.key" class="view-group">
           <h3>{{ group.label }}</h3>
-          <div v-if="group.items.length" class="view-grid">
-            <article v-for="item in group.items" :key="item.id" class="view-amenity">
-              <component :is="iconFor(item.icon)" /><span>{{ item.name }}</span>
-              <i class="flags">
-                <StarFilled v-if="item.highlighted" class="on" />
-                <StarOutlined v-else class="off" />
-                <i :class="{ inactive: !item.enabled }" />
-              </i>
-            </article>
-          </div>
+          <HotelAmenityList v-if="group.items.length" :items="group.items" />
           <p v-else class="empty-row">{{ t('properties.profile.noAmenitiesInGroup') }}</p>
         </div>
       </template>
@@ -184,17 +140,7 @@ function changeModalEnabled(checkedValue: boolean | string | number): void {
         <h2>{{ tagGroup.label }}</h2>
         <button v-perm="['mch:properties:profile-edit', 'mch:properties:profile-submit']" type="button" class="mtrip-edit-pill" :disabled="disabled" @click="emit('editRequested')"><EditOutlined />{{ t('common.edit') }}</button>
       </div>
-      <div v-if="tagGroup.items.length" class="tag-grid">
-        <article v-for="item in tagGroup.items" :key="item.id" class="tag-card">
-          <component :is="iconFor(item.icon)" />
-          <div><strong>{{ item.name }}</strong><small>{{ item.description || t('properties.profile.noTagDescription') }}</small></div>
-          <i class="flags">
-            <StarFilled v-if="item.highlighted" class="on" />
-            <StarOutlined v-else class="off" />
-            <i :class="{ inactive: !item.enabled }" />
-          </i>
-        </article>
-      </div>
+      <HotelAmenityList v-if="tagGroup.items.length" :items="tagGroup.items" tags />
       <p v-else class="empty-row">{{ t('properties.profile.noHotelTags') }}</p>
     </section>
   </template>
@@ -207,8 +153,14 @@ function changeModalEnabled(checkedValue: boolean | string | number): void {
       </div>
       <div v-if="group.items.length" :class="['amenity-edit-grid', { 'tag-edit-grid': group.key === 'tags' }]">
         <article v-for="item in group.items" :key="item.id" :class="['amenity-edit-card', { muted: !item.enabled }]">
-          <div class="card-tools"><button type="button" :aria-label="t('common.edit')" @click="openEdit(item)"><EditOutlined /></button><button type="button" :aria-label="t('common.delete')" @click="removeAmenity(item)"><DeleteOutlined /></button></div>
-          <div class="card-identity"><component :is="iconFor(item.icon)" /><strong>{{ item.name }}</strong></div>
+          <div class="card-tools">
+            <button type="button" :aria-label="t('common.edit')" @click="openEdit(item)"><EditOutlined /></button>
+            <button type="button" :aria-label="t('common.delete')" @click="removeAmenity(item)"><DeleteFilled /></button>
+          </div>
+          <div class="card-identity">
+            <component :is="iconFor(item.icon)" class="amenity-icon" />
+            <strong :title="item.name">{{ item.name }}</strong>
+          </div>
           <div class="card-switch"><span>{{ t('properties.profile.amenityStatus') }}</span><a-switch :checked="item.enabled" @change="changeFlag(item, 'enabled', $event)" /></div>
           <div class="card-switch"><span>{{ t('properties.profile.addHighlight') }}</span><a-switch :checked="item.highlighted" :disabled="!item.enabled" @change="changeFlag(item, 'highlighted', $event)" /></div>
         </article>
@@ -242,37 +194,21 @@ function changeModalEnabled(checkedValue: boolean | string | number): void {
 .panel-head { min-height: 32px; padding-bottom: 10px; border-bottom: 1px solid #eef0f4; }
 .panel-head h2, .edit-section-head h2 { margin: 0; font-size: 14px; line-height: 22px; }
 .view-group { padding-top: 16px; }.view-group h3 { margin: 0 0 12px; color: rgb(25 26 37 / 50%); font-size: 16px; font-weight: 500; }
-.view-grid, .tag-grid, .amenity-edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }.tag-grid, .tag-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* 设施胶囊(Figma EL-802870b8):padding 12x16 / gap 16 / 圆角 32 / 白底 1px #E2E8F0;名称 600/16 主色(字距 .0088em) */
-.view-amenity, .tag-card { position: relative; display: flex; align-items: center; gap: 16px; padding: 12px 16px; border: 1px solid #e2e8f0; border-radius: 32px; background: #fefefe; color: #4d6cf4; font-size: 16px; font-weight: 600; letter-spacing: .0088em; }
-.view-amenity > svg, .tag-card > svg { flex: 0 0 auto; }.view-amenity > svg { font-size: 24px; }.view-amenity > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 行尾「星 + 状态点」(Figma EL-235879b0:row gap 8;星 12x12 —— 加亮=实心主色、未加亮=描边灰;点 12x12 绿 #00A63E / 停用红 #EC1317) */
-.flags { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
-.flags > .on, .flags > .off { font-size: 12px; }.flags > .on { color: #4d6cf4; }.flags > .off { color: #a5a8b1; }
-.flags > i { width: 12px; height: 12px; border-radius: 50%; background: #00a63e; }
-.flags > i.inactive { background: #ec1317; }
+.amenity-edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }.tag-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tags-panel { margin-top: 18px; }
-/* 标签卡(Figma EL-2deb2dc1):padding 16 / gap 16 / 高 84 / 圆角 32 / 白底 1px 边 + 0 1 2 阴影 */
-.tag-card { min-height: 84px; border-radius: 32px; box-shadow: 0 1px 2px rgb(0 0 0 / 8%); }
-.tag-card > svg { font-size: 40px; opacity: .18; }
-.tag-card div { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.tag-card strong { overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.tag-card small { overflow: hidden; color: rgb(25 26 37 / 50%); font-size: 14px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .empty-row { margin: 14px 0 0; color: #a5a8b1; font-size: 12px; }.edit-empty { padding-bottom: 4px; }
 .edit-section-head { padding-bottom: 12px; border-bottom: 1px solid #edf0f4; }.edit-section-head h2 { display: flex; align-items: center; gap: 12px; }.edit-section-head em { color: #c87542; font-size: 11px; font-style: normal; font-weight: 600; }.edit-section-head > div { display: flex; align-items: center; gap: 20px; color: #9699a4; }
-/* 编辑卡(Figma 743:4446):与儿童/规则/长住卡同壳 —— 主色 1.5px 描边 / 圆角 8 / padding 0 0 24px / gap 16,
-   一屏 3 张并排(gap 16);顶部铅笔左·垃圾桶右;内容行 padding 16 16 24 + 底部 1px 分隔线(图标 20 + 名称 16 居中);
-   底部两行「标签 + 开关」,标签 16/600 */
+/* Figma 743:4446 的编辑和删除按钮位于卡片两角，不额外占用一行。 */
 .amenity-edit-grid { margin-top: 16px; }
-.amenity-edit-card { display: grid; gap: 16px; padding: 0 0 24px; overflow: hidden; border: 1.5px solid #4d6cf4; border-radius: 8px; background: #fff; }
+.amenity-edit-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 0 24px; overflow: hidden; border: 1.5px solid #4169ed; border-radius: 8px; background: #fff; }
 .amenity-edit-card.muted { border-color: #e1e4ec; }
-.card-tools { justify-content: space-between; }
-.card-tools button { display: grid; padding: 12px; border: 0; background: transparent; color: #c66e35; cursor: pointer; place-items: center; }
+.card-tools { position: absolute; inset: 0 0 auto; justify-content: space-between; }
+.card-tools button { display: grid; padding: 12px; border: 0; background: transparent; color: #bb4d00; cursor: pointer; place-items: center; }
 .card-tools button:last-child { color: #ff303f; }
 .card-tools :deep(svg) { font-size: 24px; }
-.card-identity { display: grid; gap: 8px; padding: 0 16px 24px; border-bottom: 1px solid #e2e8f0; justify-items: center; color: #4d6cf4; text-align: center; }
-.card-identity > svg { font-size: 20px; }
-.card-identity strong { max-width: 100%; overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card-identity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 24px 0; border-bottom: 1px solid #e2e8f0; justify-items: center; color: #204dda; text-align: center; }
+.card-identity .amenity-icon { display: inline-flex; font-size: 36px; }
+.card-identity strong { max-width: calc(100% - 32px); overflow: hidden; font-size: 24px; font-weight: 600; line-height: 36px; letter-spacing: 0.14px; text-overflow: ellipsis; white-space: nowrap; }
 .card-switch { padding: 0 16px; color: #1b1d30; font-size: 16px; font-weight: 600; }
 /* 开关行按稿(Figma 869:12478):Amenity Status 与 Add Highlight **同一行左右分列**,中间 1px 竖分隔 */
 .modal-switches { display: flex; gap: 24px; align-items: center; margin: -8px 0 20px; padding: 3px 0 16px; border-bottom: 1px solid #eceef3; }
@@ -295,6 +231,6 @@ function changeModalEnabled(checkedValue: boolean | string | number): void {
 }
 .amenity-icon-select :deep(.ant-select-selection-item) { display: flex; align-items: center; justify-content: center; color: #4d6cf4 !important; font-size: 32px !important; line-height: 1 !important; }
 .modal-actions { justify-content: flex-end; padding-top: 10px; border-top: 1px solid #eceef3; }
-@media (max-width: 900px) { .view-grid, .tag-grid, .amenity-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .view-grid, .tag-grid, .amenity-edit-grid { grid-template-columns: 1fr; }.edit-section-head { align-items: flex-start; flex-direction: column; }.edit-section-head > div { width: 100%; justify-content: space-between; }.modal-switches { gap: 0; align-items: stretch; flex-direction: column; }.modal-switches label + label { padding: 12px 0 0; border-top: 1px solid #eceef3; border-left: 0; } }
+@media (max-width: 900px) { .amenity-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .amenity-edit-grid { grid-template-columns: 1fr; }.edit-section-head { align-items: flex-start; flex-direction: column; }.edit-section-head > div { width: 100%; justify-content: space-between; }.modal-switches { gap: 0; align-items: stretch; flex-direction: column; }.modal-switches label + label { padding: 12px 0 0; border-top: 1px solid #eceef3; border-left: 0; } }
 </style>

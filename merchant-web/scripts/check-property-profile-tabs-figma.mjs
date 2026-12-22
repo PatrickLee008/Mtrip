@@ -48,6 +48,8 @@ import zhCN from '../../src/locales/zh-CN.ts';
 import HotelLongStay from '../../src/views/properties/components/HotelLongStay.vue';
 import HotelPolicies from '../../src/views/properties/components/HotelPolicies.vue';
 import HotelNearby from '../../src/views/properties/components/HotelNearby.vue';
+export * from '../../src/views/properties/profileFields.ts';
+import HotelAddonServices from '../../src/views/properties/components/HotelAddonServices.vue';
 import HotelAmenities from '../../src/views/properties/components/HotelAmenities.vue';
 
 const noop = { mounted() {}, updated() {} };
@@ -60,11 +62,12 @@ async function render(component, props, locale = 'en-US') {
   return renderToString(app);
 }
 
-export const renderLongStay = (props) => render(HotelLongStay, props);
+export const renderLongStay = (props) => render(HotelLongStay, { propertyId: 7, ...props });
 export const renderPolicies = (props) => render(HotelPolicies, props);
 export const renderNearby = (props) => render(HotelNearby, props);
+export const renderAddons = (props, locale) => render(HotelAddonServices, props, locale);
 export const renderAmenities = (props) => render(HotelAmenities, props);
-export const renderLongStayZh = (props) => render(HotelLongStay, props, 'zh-CN');
+export const renderLongStayZh = (props) => render(HotelLongStay, { propertyId: 7, ...props }, 'zh-CN');
 export const renderPoliciesZh = (props) => render(HotelPolicies, props, 'zh-CN');
 export const renderNearbyZh = (props) => render(HotelNearby, props, 'zh-CN');
 export const messages = { enUS, zhCN };
@@ -232,12 +235,20 @@ async function main() {
   fs.mkdirSync(workDir, { recursive: true });
   fs.writeFileSync(path.join(workDir, 'entry.js'), ENTRY);
 
+  // 视图挂载时长住页签会立即加载申请列表，SSR 夹具不应访问业务接口。
+  fs.writeFileSync(path.join(workDir, 'http.js'), `
+    export async function request({ url }) {
+      if (url === '/merchant/properties/longstay/proposals') return { list: [], total: 0 };
+      throw new Error('Unexpected SSR request: ' + url);
+    }
+    export const get = request;
+  `);
   await build({
     root: webRoot,
     configFile: false,
     logLevel: 'error',
     plugins: [vue()],
-    resolve: { alias: { '@': path.join(webRoot, 'src') } },
+    resolve: { alias: { '@/utils/http': path.join(workDir, 'http.js'), '@': path.join(webRoot, 'src') } },
     // 必须把 vue / vue-i18n 一并打进产物:否则 Node 解析 ESM 的 `vue` 与 CJS 的 `vue`
     // 会得到两份实例,i18n 的 provide/inject 直接失效(NOT_INSTALLED)
     ssr: { noExternal: true, target: 'node' },
@@ -260,6 +271,19 @@ async function main() {
   const service = read('backend/services/merchant-service/app/Service/PropertyProfileService.php');
   const guardSource = read('merchant-web/src/router/guard.ts');
   const profile = read('merchant-web/src/views/properties/profile.vue');
+  check('Hotel Details: 两个电话支持国际区号、分隔符，过滤字母和多余的加号',
+    bundle.cleanPhone('+959 ab1+23-45') === '+959 123-45' && bundle.cleanPhone('abc') === '');
+  check('Hotel Location: 正负坐标、小数点、粘贴过滤和输入中间态',
+    ['-', '+', '-.', '16.', '-16.8', '+96.15'].every(input => bundle.cleanCoordinate(input) === input)
+    && bundle.cleanCoordinate('-1q6..8+a5') === '-16.85');
+  check('Hotel Location: 经度与纬度的边界、空值、非法输入',
+    bundle.coordinates('-90', '180')?.join() === '-90,180' && bundle.coordinates('0', '0')?.join() === '0,0'
+    && !bundle.coordinates('90.1', '1') && !bundle.coordinates('2', '-180.1')
+    && !bundle.coordinates('', '') && !bundle.coordinates('-.', '2') && !bundle.coordinates('1e1', '2'));
+  check('Hotel Images: 启用计数和总数上限分开，删除需要确认',
+    bundle.IMAGE_LIMIT === 30 && profile.includes('form.imageGallery.length >= IMAGE_LIMIT')
+    && profile.includes('active: activeImages.length, total: IMAGE_LIMIT') && profile.includes('@confirm="removeImage(index)"'));
+
   const css = fs.readdirSync(path.join(outDir, 'assets')).filter((name) => name.endsWith('.css'))
     .map((name) => fs.readFileSync(path.join(outDir, 'assets', name), 'utf8')).join('\n');
 
@@ -522,13 +546,19 @@ async function main() {
 
   const amEdit = strip(await bundle.renderAmenities({ modelValue: fixtures.amenities, editing: true }));
   check('编辑态一屏 3 张并排卡(gap 16)', classesOf(amEdit, 'amenity-edit-grid').length === 3 && hasDecl(css, '.amenity-edit-grid', 'gap:16px'));
-  check('编辑卡与其它页签同壳:主色 1.5px 描边 / 圆角 8 / padding 0 0 24px / gap 16',
-    hasDecl(css, '.amenity-edit-card', 'border:1.5pxsolid#4d6cf4', 'border-radius:8px', 'padding:0024px', 'gap:16px'),
+  check('设施编辑卡 1.5px 描边 / 圆角 8 / padding 0 0 24px / gap 16',
+    hasDecl(css, '.amenity-edit-card', 'border:1.5pxsolid#4169ed', 'border-radius:8px', 'padding:0024px', 'gap:16px'),
     cssRules(css, '.amenity-edit-card').join(' | '));
-  check('编辑卡工具栏两端对齐 + 图标 24、内容行 padding 16 16 24 + 底部 1px 分隔线',
-    hasDecl(css, '.card-tools', 'justify-content:space-between') && hasDecl(css, '.card-tools svg', 'font-size:24px')
-    && hasDecl(css, '.card-identity', 'padding:016px24px', 'border-bottom:1pxsolid#e2e8f0'),
+  check('编辑卡两角工具图标 24px，内容上下各留 24px，底部 1px 分隔线',
+    hasDecl(css, '.card-tools', 'position:absolute', 'justify-content:space-between') && hasDecl(css, '.card-tools svg', 'font-size:24px')
+    && hasDecl(css, '.card-identity', 'padding:24px0', 'gap:8px', 'border-bottom:1pxsolid#e2e8f0'),
     cssRules(css, '.card-identity').join(' | '));
+  const editIcons = classesOf(amEdit, 'amenity-icon');
+  check('HP_TC_064 每个编辑卡的 36px 样式挂在实际渲染的 Ant 图标上',
+    editIcons.length === fixtures.amenities.length && editIcons.every(classes => classes.includes('anticon'))
+    && hasDecl(css, '.card-identity .amenity-icon', 'font-size:36px'));
+  check('HP_TC_064 设施名称 24px / 600，行高 36px，字距 0.14px',
+    hasDecl(css, '.card-identity strong', 'font-size:24px', 'font-weight:600', 'line-height:36px', 'letter-spacing:0.14px'));
   check('编辑卡不再显示描述(稿面只有图标 + 名称)',
     !amEdit.includes('Minutes from the temples') && !/card-identity[^>]*>[\s\S]{0,200}<small/.test(amEdit));
   check('状态行标签 16/600', hasDecl(css, '.card-switch', 'padding:016px', 'font-size:16px', 'font-weight:600'),
@@ -727,11 +757,12 @@ async function main() {
 
   // 预订政策:标签在上、取值在下(Figma 696:4792 EL-56135fb6 column gap 16),组间 1px 分隔线
   const bookingSlice = hpView.slice(hpView.indexOf(esc('Booking Policies')), hpView.indexOf(esc('Check In & Out Policies')));
-  check('预订政策:3 组都是「标签在上 + 取值在下」(不再是左右两列)',
-    (bookingSlice.match(/hp-field hp-field-block/g) ?? []).length === 3
-    && (bookingSlice.match(/hp-label/g) ?? []).length === 3);
-  check('预订政策:组间 2 条 1px 分隔线(首组前没有)',
-    (bookingSlice.match(/hp-form-line/g) ?? []).length === 2);
+  check('预订政策:含到店付款的 4 组都是「标签在上 + 取值在下」(不再是左右两列)',
+    (bookingSlice.match(/hp-field hp-field-block/g) ?? []).length === 4
+    && (bookingSlice.match(/hp-label/g) ?? []).length === 4
+    && hasText(bookingSlice, 'Pay at Hotel') && hasText(bookingSlice, 'Disabled'));
+  check('预订政策:组间 3 条 1px 分隔线(首组前没有)',
+    (bookingSlice.match(/hp-form-line/g) ?? []).length === 3);
   check('分组体统一 24 间距 + 头部到首块合计 24(Figma 四个分组容器 gap 24)',
     hasDecl(css, '.hp-section-body', 'gap:24px', 'padding:14px0'), cssRules(css, '.hp-section-body').join(' | '));
   check('标签↔取值间距 16(Figma EL-56135fb6)', hasDecl(css, '.hp-field-block', 'gap:16px'), cssRules(css, '.hp-field-block').join(' | '));
@@ -868,7 +899,25 @@ async function main() {
     !policies.includes('modal-switches') && !policies.includes('modal-grid') && !policies.includes('modal-form'));
   check('币种贯通:后端 metrics 下发 currency', service.includes("'currency' => $currency") && service.includes("->get(['room_name', 'base_stock', 'currency'])"));
   check('币种贯通:api 类型带 currency', read('merchant-web/src/api/properties.ts').includes('currency: string'));
-  check('币种贯通:profile.vue 两个分支都传 :currency', (profile.match(/:currency="metrics.currency"/g) ?? []).length === 2);
+  const branches = component => profile.split('<' + component + ' ').slice(1).map(part => part.split('/>')[0]);
+  check('酒店政策查看和编辑仍使用物业币种', branches('HotelPolicies').length === 2
+    && branches('HotelPolicies').every(branch => branch.includes(':currency="metrics.currency"')));
+  check('附加服务独立于历史房型币种', branches('HotelAddonServices').length === 2
+    && branches('HotelAddonServices').every(branch => !branch.includes(':currency=')));
+
+  const addons = [{ key: 'airport_transfer', enabled: true, price: 30000, units: ['person', 'room'], description: 'Terminal 1' }];
+  const adView = strip(await bundle.renderAddons({ modelValue: addons }));
+  const adEdit = strip(await bundle.renderAddons({ modelValue: addons, editing: true }));
+  const adZh = strip(await bundle.renderAddons({ modelValue: addons, editing: true }, 'zh-CN'));
+  check('附加服务查看态保留七项并显示正确价格、维度、说明和启用计数',
+    classesOf(adView, 'ad-card').length === 7 && hasText(adView, '30,000.00 MMK') && hasText(adView, 'Per guest × Per room')
+    && hasText(adView, 'Terminal 1') && hasText(adView, '1/7 enabled'));
+  check('附加服务编辑态每项都带 MMK 和三个多选计价维度',
+    [adEdit, adZh].every(html => classesOf(html, 'ad-money').length === 7 && classesOf(html, 'ad-currency').length === 7
+      && (html.match(/>MMK</g) ?? []).length === 7 && (html.match(/type="checkbox"/g) ?? []).length === 21));
+  check('附加服务金额与单位共用边框，单位宽度固定', hasDecl(css, '.ad-money', 'display:flex', 'border-radius:8px', 'overflow:hidden')
+    && hasDecl(css, '.ad-currency', 'flex:0048px', 'border-left:1pxsolid#d5d9e2'));
+  check('附加服务未启用行禁用价格编辑', (adEdit.match(/<input[^>]+id="addon-price-[^>]+>/g) ?? []).filter(tag => tag.includes('disabled')).length === 6);
 
   // 货币字典(未定稿):占位集合收敛在一处,且物业币种不在字典里也能显示
   const currencies = read('merchant-web/src/config/currencies.ts');

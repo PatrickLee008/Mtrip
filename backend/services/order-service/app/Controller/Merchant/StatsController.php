@@ -6,6 +6,8 @@ namespace App\Controller\Merchant;
 
 use App\Constants\BookingConst;
 use App\Controller\Admin\AbstractAdminController;
+use DateTimeImmutable;
+use DateTimeZone;
 use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Context\MerchantContext;
 use Mtrip\Shared\Support\MaskHelper;
@@ -21,15 +23,27 @@ class StatsController extends AbstractAdminController
     public function dashboard(): array
     {
         $propertyIds = $this->scopePropertyIds();
-        $today = date('Y-m-d');
-        [$startDate, $endDate] = $this->dateRange();
+        $site = Db::connection('system')->table('sys_site')->where('id', MerchantContext::siteId())
+            ->first(['currency', 'timezone']);
+        // 只有商户 Web 首页请求站点自然日。收益页和旧 App 保留原有 UTC 区间。
+        $siteWeek = $this->strInput('period') === 'siteWeek';
+        try {
+            $zone = new DateTimeZone($siteWeek ? ($site->timezone ?? 'UTC') : 'UTC');
+        } catch (\Exception) {
+            $zone = new DateTimeZone('UTC');
+        }
+        $now = new DateTimeImmutable('now', $zone);
+        $today = $now->format('Y-m-d');
+        [$startDate, $endDate] = $siteWeek ? [$now->modify('-6 days')->format('Y-m-d'), $today] : $this->dateRange($today);
+        $todayUtc = self::utcWindow($today, $today, $zone);
+        $rangeUtc = self::utcWindow($startDate, $endDate, $zone);
 
         $todayOrders = Db::table('order_main')
             ->whereNull('deleted_at')
             ->where('site_id', MerchantContext::siteId())
             ->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
-            ->whereBetween('created_at', ["{$today} 00:00:00", "{$today} 23:59:59"]);
+            ->whereBetween('created_at', $todayUtc);
 
         $paidToday = Db::table('order_main')
             ->whereNull('deleted_at')
@@ -37,7 +51,7 @@ class StatsController extends AbstractAdminController
             ->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
             ->whereIn('order_status', [1, 2, 3])
-            ->whereBetween('pay_time', ["{$today} 00:00:00", "{$today} 23:59:59"]);
+            ->whereBetween('pay_time', $todayUtc);
 
         $pendingSettle = Db::table('finance_merchant_settle')
             ->whereNull('deleted_at')
@@ -53,7 +67,7 @@ class StatsController extends AbstractAdminController
         $average = $this->occupancyAverage($recent);
         $occupancyTrend = $startDate === $recent[0]['date'] && $endDate === $today
             ? $recent : $this->occupancyWindow($propertyIds, $startDate, $endDate)['trend'];
-        $currency = (string) Db::connection('system')->table('sys_site')->where('id', MerchantContext::siteId())->value('currency');
+        $currency = (string) ($site->currency ?? '');
         $roomCurrencies = array_unique(array_filter(array_column($inventory, 'currency')));
         if (count($roomCurrencies) === 1) {
             $currency = reset($roomCurrencies);
@@ -61,14 +75,18 @@ class StatsController extends AbstractAdminController
         $settlementCurrency = Db::table('merchant_account')->whereNull('deleted_at')
             ->where('site_id', MerchantContext::siteId())->whereIn('merchant_id', MerchantContext::scopeMerchantIds() ?: [-1])
             ->where('currency', '<>', '')->orderByDesc('is_default')->orderBy('id')->value('currency');
-        $properties = $this->propertyPerformance($propertyIds, $today, $inventory, $currency);
+        $properties = $this->propertyPerformance($propertyIds, $todayUtc, $inventory, $currency);
         $arrivals = $this->guestFlow($propertyIds, 'use_date', $today, 3);
         $departures = $this->guestFlow($propertyIds, 'end_date', $today, 4);
 
         return Result::success([
             'currency' => $currency,
             'settlementCurrency' => $settlementCurrency ?: $currency,
-            'updatedAt' => date('Y-m-d H:i:s'),
+            'updatedAt' => gmdate('Y-m-d H:i:s', $now->getTimestamp()),
+            ...($siteWeek ? [
+                'siteUpdatedAt' => $now->format(DATE_ATOM),
+                'refreshAfterSeconds' => $now->modify('tomorrow')->getTimestamp() - $now->getTimestamp(),
+            ] : []),
             'startDate' => $startDate,
             'endDate' => $endDate,
             'kpi' => [
@@ -93,17 +111,17 @@ class StatsController extends AbstractAdminController
                 'todayDepartureGuestCount' => $departures['guests'],
                 'todayDepartureGroupCount' => $departures['groups'],
                 'todayDeparturePendingCount' => $departures['pending'],
-                'syncErrorCount' => $this->syncErrorCount($propertyIds, $startDate, $endDate),
+                'syncErrorCount' => $this->syncErrorCount($propertyIds, $rangeUtc),
                 'revenueToday' => round((float) (clone $paidToday)->sum('pay_amount'), 2),
                 'pendingConfirmationCount' => $this->pendingConfirmationCount($propertyIds),
                 'pendingSettleAmount' => round((float) (clone $pendingSettle)->sum('settle_amount'), 2),
                 'activePromotionCount' => $this->activePromotionCount($propertyIds),
             ],
-            'trend' => $this->trend($propertyIds, $startDate, $endDate),
+            'trend' => $this->trend($propertyIds, $startDate, $endDate, $rangeUtc, $zone),
             'occupancyTrend' => $occupancyTrend,
-            'roomTypePerformance' => $this->roomTypePerformance($propertyIds, $startDate, $endDate),
+            'roomTypePerformance' => $this->roomTypePerformance($propertyIds, $rangeUtc),
             'propertyPerformance' => $properties,
-            'todayOperations' => $this->todayOperations($propertyIds, $today, $currency),
+            'todayOperations' => $this->todayOperations($propertyIds, $today, $todayUtc, $currency),
             'recentBookings' => $this->recentBookings($propertyIds),
             'alerts' => $this->alerts(),
         ]);
@@ -114,11 +132,23 @@ class StatsController extends AbstractAdminController
         return MerchantContext::scopePropertyIds() ?: [-1];
     }
 
-    private function dateRange(): array
+    // 入住日和库存日期直接使用站点日历，订单创建、支付和日志时间才需要转换为 UTC。
+    private static function utcWindow(string $start, string $end, DateTimeZone $zone): array
     {
-        $end = $this->strInput('endDate', date('Y-m-d'));
+        if ($zone->getName() === 'UTC') {
+            return ["{$start} 00:00:00", "{$end} 23:59:59"];
+        }
+        return [
+            gmdate('Y-m-d H:i:s', (new DateTimeImmutable($start, $zone))->getTimestamp()),
+            gmdate('Y-m-d H:i:s', (new DateTimeImmutable($end, $zone))->modify('tomorrow')->getTimestamp() - 1),
+        ];
+    }
+
+    private function dateRange(string $today): array
+    {
+        $end = $this->strInput('endDate', $today);
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
-            $end = date('Y-m-d');
+            $end = $today;
         }
         $start = $this->strInput('startDate', date('Y-m-d', strtotime("{$end} -6 days")));
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) {
@@ -184,16 +214,38 @@ class StatsController extends AbstractAdminController
             ->count();
     }
 
-    private function trend(array $propertyIds, string $startDate, string $endDate): array
+    /** 按站点的逐日边界分组，涵盖夏令时切换，不依赖 MySQL 安装时区表。 */
+    private static function trendDay(string $column, string $startDate, DateTimeZone $zone): array
     {
+        if ($zone->getName() === 'UTC') {
+            return ["DATE({$column})", []];
+        }
+        $day = new DateTimeImmutable($startDate, $zone);
+        $sql = 'CASE';
+        $bindings = [];
+        for ($i = 0; $i < 6; ++$i) {
+            $next = $day->modify('tomorrow');
+            $sql .= " WHEN {$column} < ? THEN ?";
+            $bindings[] = gmdate('Y-m-d H:i:s', $next->getTimestamp());
+            $bindings[] = $day->format('Y-m-d');
+            $day = $next;
+        }
+        $bindings[] = $day->format('Y-m-d');
+        return [$sql . ' ELSE ? END', $bindings];
+    }
+
+    private function trend(array $propertyIds, string $startDate, string $endDate, array $rangeUtc, DateTimeZone $zone): array
+    {
+        [$payDay, $payBindings] = self::trendDay('pay_time', $startDate, $zone);
+        [$createdDay, $createdBindings] = self::trendDay('created_at', $startDate, $zone);
         $rows = Db::table('order_main')
             ->whereNull('deleted_at')
             ->where('site_id', MerchantContext::siteId())->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
             ->whereIn('order_status', [1, 2, 3])
-            ->whereBetween('pay_time', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
-            ->groupBy(Db::raw('DATE(pay_time)'))
-            ->selectRaw('DATE(pay_time) AS day, COUNT(*) AS booking_count, COALESCE(SUM(pay_amount),0) AS sales_amount')
+            ->whereBetween('pay_time', $rangeUtc)
+            ->groupBy('day')
+            ->selectRaw("{$payDay} AS day, COUNT(*) AS booking_count, COALESCE(SUM(pay_amount),0) AS sales_amount", $payBindings)
             ->get()->keyBy('day');
 
         // 首页预订趋势按创建日统计，与物业表一致。收益页 bookingCount 仍按支付日统计。
@@ -201,9 +253,9 @@ class StatsController extends AbstractAdminController
             ->whereNull('deleted_at')
             ->where('site_id', MerchantContext::siteId())->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
-            ->whereBetween('created_at', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
-            ->groupBy(Db::raw('DATE(created_at)'))
-            ->selectRaw('DATE(created_at) AS day, COUNT(*) AS booking_count')
+            ->whereBetween('created_at', $rangeUtc)
+            ->groupBy('day')
+            ->selectRaw("{$createdDay} AS day, COUNT(*) AS booking_count", $createdBindings)
             ->pluck('booking_count', 'day');
 
         $list = [];
@@ -222,7 +274,7 @@ class StatsController extends AbstractAdminController
         return $list;
     }
 
-    private function propertyPerformance(array $propertyIds, string $today, array $inventory, string $currency): array
+    private function propertyPerformance(array $propertyIds, array $todayUtc, array $inventory, string $currency): array
     {
         $properties = Db::table('merchant_store')
             ->whereNull('deleted_at')
@@ -240,7 +292,7 @@ class StatsController extends AbstractAdminController
             ->whereNull('deleted_at')
             ->where('site_id', MerchantContext::siteId())->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
-            ->whereBetween('created_at', ["{$today} 00:00:00", "{$today} 23:59:59"])
+            ->whereBetween('created_at', $todayUtc)
             ->groupBy('property_id')
             ->selectRaw('property_id, COUNT(*) AS cnt')
             ->pluck('cnt', 'property_id')
@@ -251,7 +303,7 @@ class StatsController extends AbstractAdminController
             ->where('site_id', MerchantContext::siteId())->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
             ->whereIn('order_status', [1, 2, 3])
-            ->whereBetween('pay_time', ["{$today} 00:00:00", "{$today} 23:59:59"])
+            ->whereBetween('pay_time', $todayUtc)
             ->groupBy('property_id')
             ->selectRaw('property_id, COALESCE(SUM(pay_amount),0) AS total')
             ->pluck('total', 'property_id')
@@ -287,7 +339,7 @@ class StatsController extends AbstractAdminController
         };
     }
 
-    private function todayOperations(array $propertyIds, string $today, string $currency): array
+    private function todayOperations(array $propertyIds, string $today, array $todayUtc, string $currency): array
     {
         return Db::table('order_main as o')
             ->leftJoin('merchant_store as p', 'p.id', '=', 'o.property_id')
@@ -297,10 +349,10 @@ class StatsController extends AbstractAdminController
             ->whereNull('o.deleted_at')
             ->where('o.site_id', MerchantContext::siteId())->where('o.order_type', 1)
             ->whereIn('o.property_id', $propertyIds)
-            ->where(static function ($query) use ($today) {
+            ->where(static function ($query) use ($today, $todayUtc) {
                 $query->where('o.use_date', $today)
                     ->orWhere('o.end_date', $today)
-                    ->orWhereBetween('o.created_at', ["{$today} 00:00:00", "{$today} 23:59:59"]);
+                    ->orWhereBetween('o.created_at', $todayUtc);
             })
             ->orderByDesc('o.id')
             ->limit(12)
@@ -480,7 +532,7 @@ class StatsController extends AbstractAdminController
     }
 
     /** 运营告警项:区间内 PMS/渠道同步失败次数(按订单归属物业收窄) */
-    private function syncErrorCount(array $propertyIds, string $startDate, string $endDate): int
+    private function syncErrorCount(array $propertyIds, array $rangeUtc): int
     {
         return Db::table('order_sync_log as l')
             ->join('order_main as o', 'o.id', '=', 'l.order_id')
@@ -489,12 +541,12 @@ class StatsController extends AbstractAdminController
             ->where('o.order_type', 1)
             ->whereIn('o.property_id', $propertyIds)
             ->where('l.status', 2)
-            ->whereBetween('l.created_at', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
+            ->whereBetween('l.created_at', $rangeUtc)
             ->count();
     }
 
     /** 房型预订占比(环形图):区间内已支付订单按房型聚合,取前 6,percent 为占比 */
-    private function roomTypePerformance(array $propertyIds, string $startDate, string $endDate): array
+    private function roomTypePerformance(array $propertyIds, array $rangeUtc): array
     {
         $rows = Db::table('order_main')
             ->whereNull('deleted_at')
@@ -502,7 +554,7 @@ class StatsController extends AbstractAdminController
             ->where('order_type', 1)
             ->whereIn('property_id', $propertyIds)
             ->whereIn('order_status', [1, 2, 3])
-            ->whereBetween('created_at', ["{$startDate} 00:00:00", "{$endDate} 23:59:59"])
+            ->whereBetween('created_at', $rangeUtc)
             ->groupBy('room_type_id', 'sku_name')
             ->selectRaw('room_type_id, sku_name, COUNT(*) AS booking_count')
             ->orderByDesc('booking_count')

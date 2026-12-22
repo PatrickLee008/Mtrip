@@ -34,6 +34,7 @@ class PropertyProfileService
     private const LONG_STAY_LIMITS = ['promotions' => 10, 'benefits' => 12];
     private const POLICY_LIMITS = ['children' => 10, 'rules' => 12];
     private const POLICY_TEXT_LIMIT = 500;
+    private const IMAGE_LIMIT = 30;
     private const NEARBY_LIMIT = 20;
     private const NEARBY_STOP_LIMIT = 8;
 
@@ -371,14 +372,23 @@ class PropertyProfileService
             $base['facilities'] = $this->encode(array_values(array_unique(array_column(array_filter($amenities,
                 static fn (array $item) => $item['enabled'] && $item['category'] !== 'tags'), 'name'))));
         }
+        $gallery = null;
         if (isset($input['imageGallery']) && is_array($input['imageGallery'])) {
             $gallery = $this->normalizeGallery($input['imageGallery']);
+        } elseif (isset($input['images']) && is_array($input['images'])) {
+            $gallery = $this->galleryWithLegacyFallback([], $input['images']);
+        }
+        if ($gallery !== null) {
+            // 停用图片同样占用名额。历史超限的图库仍可保存原图或删减，不能继续新增。
+            if (count($gallery) > self::IMAGE_LIMIT) {
+                $asArray = fn ($value) => is_array($value) ? $value : $this->decode((string) $value);
+                $existing = $this->galleryWithLegacyFallback($asArray($base['image_gallery'] ?? []), $asArray($base['images'] ?? []));
+                if (array_diff(array_column($gallery, 'url'), array_column($existing, 'url'))) {
+                    throw new BusinessException(ErrorCode::PARAM_ERROR, '酒店图片最多30张（含停用图片）');
+                }
+            }
             $base['image_gallery'] = $this->encode($gallery);
             $base['images'] = $this->encode(array_column(array_filter($gallery, static fn (array $image) => $image['enabled']), 'url'));
-        } elseif (isset($input['images']) && is_array($input['images'])) {
-            $gallery = $this->normalizeGallery(array_map(static fn ($url) => ['url' => $url, 'enabled' => true], $input['images']));
-            $base['image_gallery'] = $this->encode($gallery);
-            $base['images'] = $this->encode(array_column($gallery, 'url'));
         }
         if (array_key_exists('longStay', $input)) {
             $base['long_stay'] = $this->encode($this->normalizeLongStay($input['longStay']));
