@@ -29,6 +29,13 @@ final class RoomDefaults
         return $result;
     }
 
+    /** 保留整笔最低报价，同价时沿用查询按房型 ID 排序后的第一条。 */
+    public static function lowerRate(?array $current, float $price, string $currency): array
+    {
+        if ($current !== null && $current['price'] <= $price) return $current;
+        return ['price' => $price, 'currency' => $currency];
+    }
+
     public static function nightlyPrice(array $room, string $date, bool $citizen, ?array $stock = null): float
     {
         $citizenPrice = (float) ($stock === null ? ($room['base_price_citizen'] ?? 0) : ($stock['price_citizen'] ?? 0));

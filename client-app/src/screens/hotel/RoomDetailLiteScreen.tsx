@@ -36,11 +36,8 @@
  *          左 Inter 700/24/32、右 Inter 600/24/32 主色;CTA 主色圆角 12 py16 Inter 400/20 白(带 media 阴影);
  *          脚注 Inter 600/16 居中 --text-2
  *
- * **另两处偏差(后端没有对应数据,不编造)**
- *   1. 设施卡设计稿分了 ESSENTIALS / RECREATION / DINING 三组,`hotel_room_type.facilities`
- *      是一维字符串数组、没有分类字段 —— 接口给了就按真实值平铺一组(组标题「Room Amenities」),
- *      没有设施时显示空态。
- *   2. 「Loyalty Status Module」(会员积分模块)没做:App 侧没有会员权益接口,且稿里是 `hidden`。
+ * 设施卡优先展示房型已发布的设施。房型未配置时改为展示酒店设施，并明确标注来源。
+ * 「Loyalty Status Module」(会员积分模块)没做:App 侧没有会员权益接口,且稿里是 `hidden`。
  *
  * **未照抄的两处稿面细节(有意为之)**
  *   - 覆盖层两行在稿里写死宽 370(而可用宽 = 402 − 2×12 = 378,左右并不等距),判为稿面手工尺寸,按容器撑满。
@@ -63,12 +60,13 @@ import EdgeGradient from '@/components/common/EdgeGradient';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import NightlyRates from '@/components/hotel/NightlyRates';
 import HomeIcon from '@/components/home/HomeIcon';
-import { roomFacility } from '@/components/hotel/hotelInfoIcons';
+import { liteRoomAmenities } from '@/components/hotel/hotelInfoIcons';
 import { nightsBetween } from '@/components/hotel/booking/bookingFormat';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
+import { priceCurrency, useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsDetail, GoodsSku } from '@/types/models';
 import { formatMoney } from '@/utils/format';
@@ -83,7 +81,8 @@ export default function RoomDetailLiteScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const params = useRoute<RouteProp<RootStackParamList, 'RoomDetailLite'>>().params;
-  const currency = useSiteStore((s) => s.currency);
+  const checkCurrency = useRoomCurrencyCheck();
+  const siteCurrency = useSiteStore((s) => s.currency);
   const showToast = useCommonStore((s) => s.showToast);
   const comingSoon = () => showToast(t('home.comingSoon'));
 
@@ -126,7 +125,8 @@ export default function RoomDetailLiteScreen() {
   const cancellation = roomRules.length === 0 && propertyCancellation
     ? propertyCancellation
     : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
-  const amenities = (sku.facilities ?? []).map(value => roomFacility(value, t));
+  const { groups, hotelOnly } = liteRoomAmenities(detail, sku, t);
+  const currency = priceCurrency(sku.currency, siteCurrency);
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
   const total = sku.stay_total_price ?? (nights > 0 ? price * nights : price);
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
@@ -135,13 +135,15 @@ export default function RoomDetailLiteScreen() {
     .filter((uri): uri is string => uri !== null);
   const cover = images[0] ? { uri: images[0] } : TEMP_HOTEL_COVERS[0];
 
-  const reserve = () =>
+  const reserve = () => {
+    if (!checkCurrency(sku)) return;
     navigation.navigate('HotelBookingLite', {
       propertyId: detail.id,
       roomTypeId: sku.id,
       checkIn: params.checkIn,
       checkOut: params.checkOut,
     });
+  };
 
   return (
     <View style={styles.root}>
@@ -228,26 +230,24 @@ export default function RoomDetailLiteScreen() {
                 </View>
               </View>
 
-              {/**
-               * 房内设施。设计稿分 ESSENTIALS / RECREATION / DINING 三组,但
-               * `hotel_room_type.facilities` 是标准设施代码或自定义名称组成的数组，没有分类字段 ——
-               * 按发布内容显示设施。
-               * 稿面这张卡的 gap 是 24(信息卡是 16),故本页单独覆盖。
-               */}
               <View style={[styles.card, styles.amenitiesCard]}>
-                <Text style={styles.sectionTitle}>{t('hotels.lite.room.amenities')}</Text>
-                {amenities.length > 0 ? (
-                  <View style={styles.amenityList}>
-                    {amenities.map(item => (
-                      <View key={item.key} style={styles.amenityItem}>
+                <Text style={styles.sectionTitle}>
+                  {t(hotelOnly ? 'hotels.lite.room.hotelAmenities' : 'hotels.lite.room.amenities')}
+                </Text>
+                {Array.from(groups, ([category, items]) => (
+                  <View key={category} style={styles.amenityList}>
+                    <Text style={styles.amenityGroup}>
+                      {t('hotels.detail.amenityGroups.' + category, { defaultValue: category })}
+                    </Text>
+                    {items.map((item, index) => (
+                      <View key={index} style={styles.amenityItem}>
                         <HomeIcon name={item.icon} size={20} color={colors.primary} />
-                        <Text style={styles.amenityText}>{item.label}</Text>
+                        <Text style={styles.amenityText}>{item.name}</Text>
                       </View>
                     ))}
                   </View>
-                ) : (
-                  <Text style={styles.amenityText}>{t('common.empty')}</Text>
-                )}
+                ))}
+                {!groups.size && <Text style={styles.amenityText}>{t('common.empty')}</Text>}
               </View>
 
               {/* 含早提示:只有房型确实含早才画 */}
@@ -409,6 +409,10 @@ const styles = StyleSheet.create({
 
   sectionTitle: { fontFamily: fonts.interSemi, fontSize: 24, lineHeight: 32, color: colors.heading },
   amenityList: { gap: 20 },
+  amenityGroup: {
+    fontFamily: fonts.interBold, fontSize: 16, lineHeight: 20, letterSpacing: 1.2,
+    color: colors.primary, textTransform: 'uppercase',
+  },
   amenityItem: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   amenityText: {
     flex: 1,

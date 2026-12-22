@@ -42,7 +42,7 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
 import HomeIcon from '@/components/home/HomeIcon';
-import { pickStayRange } from '@/components/hotel/booking/bookingFormat';
+import { DEFAULT_STAY_NIGHTS, pickStayRange } from '@/components/hotel/booking/bookingFormat';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 
@@ -97,8 +97,8 @@ export function nightsBetween(checkIn: string, checkOut: string): number {
   return Math.round((parseKey(checkOut).getTime() - parseKey(checkIn).getTime()) / DAY_MS);
 }
 
-/** 默认区间:今天 → nights 天后(设计稿示例是两晚) */
-export function defaultDateRange(nights = 2): DateRangeValue {
+/** 默认今天入住、明天退房。 */
+export function defaultDateRange(nights = DEFAULT_STAY_NIGHTS): DateRangeValue {
   const today = new Date();
   return { checkIn: dateKey(today), checkOut: dateKey(addDays(today, nights)), flexDays: 0 };
 }

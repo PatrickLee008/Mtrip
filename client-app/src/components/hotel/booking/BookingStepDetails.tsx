@@ -18,6 +18,7 @@ import { AddOnsSection, SpecialRequestsSection } from '@/components/hotel/bookin
 import type { HotelAddon } from '@/types/models';
 import {
   formatWeekdayDate,
+  guestRoomLabel,
   nightsBetween,
   nightsLabel,
 } from '@/components/hotel/booking/bookingFormat';
@@ -27,6 +28,7 @@ interface Props {
   checkIn: string;
   checkOut: string;
   adults: number;
+  childCount: number;
   rooms: number;
   form: LeadGuestForm;
   onChangeForm: (patch: Partial<LeadGuestForm>) => void;
@@ -45,6 +47,7 @@ export default function BookingStepDetails({
   checkIn,
   checkOut,
   adults,
+  childCount,
   rooms,
   form,
   onChangeForm,
@@ -66,7 +69,7 @@ export default function BookingStepDetails({
           checkInLabel={formatWeekdayDate(checkIn, i18n.language)}
           checkOutLabel={checkOut ? formatWeekdayDate(checkOut, i18n.language) : '—'}
           nightsLabel={nightsLabel(t, nightsBetween(checkIn, checkOut))}
-          guestsLabel={t('hotels.booking.dates.guestsRoomsValue', { adults, rooms })}
+          guestsLabel={guestRoomLabel(t, { adults, children: childCount, rooms })}
         />
         <LeadGuestSection
           form={form}

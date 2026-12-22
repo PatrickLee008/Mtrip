@@ -190,8 +190,7 @@ export function useBookingWizard({
   const [loginPrompt, setLoginPrompt] = useState(false);
   /**
    * 入离日期优先用搜索页选好的那组(`HotelResults → HotelDetail → 这里` 透传);
-   * 没带、或带来的是过去的日期(后端 `create` 会以「使用日期不能早于今天」拒掉)就用今天起 2 晚
-   * —— 与搜索页 `defaultDateRange(2)` 同一口径,别再默默挪到明天(见 `normalizeDates` 注释)。
+   * 没带或已经过期时，按搜索页默认区间从今天入住。
    */
   const initialDates = useMemo(() => normalizeDates(params?.checkIn, params?.checkOut), [
     params?.checkIn,

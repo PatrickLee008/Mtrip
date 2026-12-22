@@ -124,11 +124,12 @@ export default function LiteStepConfirm({
   const changeFullName = (text: string) => {
     setFullName(text);
     const trimmed = text.trim();
-    const gap = trimmed.indexOf(' ');
+    const gap = trimmed.search(/\s/);
     const firstName = gap < 0 ? trimmed : trimmed.slice(0, gap);
     const lastName = gap < 0 ? '' : trimmed.slice(gap + 1).trim();
     pushed.current = [firstName, lastName].filter(Boolean).join(' ');
-    onChangeForm({ firstName, lastName });
+    // Lite 只有全名输入框，单名沿用常旅客的无姓标记。清空姓名仍需拦截。
+    onChangeForm({ firstName, lastName, noLastName: !!firstName && !lastName });
   };
 
   const nights = nightsBetween(checkIn, checkOut);

@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 
 import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
+import { priceCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import { formatMoney } from '@/utils/format';
 
@@ -36,12 +37,13 @@ export const LITE_DETAIL_BAR_HEIGHT = 89;
 interface Props {
   /** 起价;<=0 时整行金额不画(接口没给价就不编一个) */
   priceFrom: number;
+  priceCode?: string;
   /** 「-N% TODAY」的 N;不传就不画那一行 */
   discountPercent?: number | null;
   onPress: () => void;
 }
 
-export default function LiteDetailBottomBar({ priceFrom, discountPercent, onPress }: Props) {
+export default function LiteDetailBottomBar({ priceFrom, priceCode, discountPercent, onPress }: Props) {
   const { t } = useTranslation();
   const currency = useSiteStore((s) => s.currency);
 
@@ -51,7 +53,7 @@ export default function LiteDetailBottomBar({ priceFrom, discountPercent, onPres
         <View>
           <Text style={styles.startAt}>{t('hotels.detail.startAt')}</Text>
           {priceFrom > 0 ? (
-            <Text style={styles.price}>{formatMoney(priceFrom, currency)}</Text>
+            <Text style={styles.price}>{formatMoney(priceFrom, priceCurrency(priceCode, currency))}</Text>
           ) : null}
           {discountPercent ? (
             <Text style={styles.discount}>

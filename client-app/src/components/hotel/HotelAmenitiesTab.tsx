@@ -14,7 +14,7 @@ import { StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
-import { hotelInfoIcon } from './hotelInfoIcons';
+import { groupAmenities, hotelInfoIcon } from './hotelInfoIcons';
 import type { GoodsDetail, HotelAmenity } from '@/types/models';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import { detailShared } from '@/components/hotel/detailShared';
@@ -38,19 +38,12 @@ export default function HotelAmenitiesTab({ detail, tiers = [], activeRate }: {
 }) {
   const { t } = useTranslation();
 
-  const groups = new Map<string, HotelAmenity[]>();
   const amenities: HotelAmenity[] = detail
     ? detail.amenities ?? (detail.facilities ?? []).map(name => ({ name }))
     : DETAIL_AMENITY_GROUPS.flatMap(group => group.items.map(item => ({
         name: t(`hotels.detail.amenityList.${item.key}`), category: group.key, icon: item.icon,
       })));
-  for (const item of amenities) {
-    if (!item.name || item.enabled === false) continue;
-    const key = item.category === 'essential' || !item.category ? 'essentials' : item.category;
-    const group = groups.get(key) ?? [];
-    group.push(item);
-    groups.set(key, group);
-  }
+  const groups = groupAmenities(amenities);
 
   return (
     <View style={styles.root}>

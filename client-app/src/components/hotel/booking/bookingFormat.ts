@@ -12,6 +12,17 @@
 import type { TFunction } from 'i18next';
 import type { GoodsSku } from '@/types/models';
 
+export const DEFAULT_STAY_NIGHTS = 1;
+
+type GuestCounts = { adults: number; children?: number; rooms: number };
+
+export function guestRoomLabel(t: TFunction, { adults, children = 0, rooms }: GuestCounts): string {
+  const adult = t(adults === 1 ? 'hotels.guestParts.adult' : 'hotels.guestParts.adults', { n: adults });
+  const child = t(children === 1 ? 'hotels.guestParts.child' : 'hotels.guestParts.children', { n: children });
+  const room = t(rooms === 1 ? 'hotels.guestParts.room' : 'hotels.guestParts.rooms', { n: rooms });
+  return (children > 0 ? [adult, child, room] : [adult, room]).join(t('hotels.guestParts.separator'));
+}
+
 /** 购物车与预订页按晚预估，保留精度到合计后再显示，最终以服务端试算为准。 */
 export function estimatedNightlyPrice(room: GoodsSku): number {
   return room.stay_total_price != null && room.stay_rates?.length
@@ -41,7 +52,7 @@ export function dayAfter(days: number): string {
 /**
  * 校正一组入离日期,返回可以直接下单的 `{checkIn, checkOut}`。
  *
- * 三种情况回落到「今天起 2 晚」(与搜索页 `defaultDateRange(2)` 同一口径):
+ * 三种情况回落到与搜索页相同的默认区间（今天入住，明天退房）:
  * 没传、离店不晚于入住、入住早于今天 —— 最后一条是后端 `order/create` 的硬校验
  * (「使用日期不能早于今天」),搜索页留在页面上的旧日期很容易踩到。
  *
@@ -53,10 +64,10 @@ export function normalizeDates(
   checkIn?: string,
   checkOut?: string,
 ): { checkIn: string; checkOut: string } {
-  const fallback = { checkIn: dayAfter(0), checkOut: dayAfter(2) };
+  const fallback = { checkIn: dayAfter(0), checkOut: dayAfter(DEFAULT_STAY_NIGHTS) };
   if (!checkIn || !checkOut) return fallback;
   if (nightsBetween(checkIn, checkOut) < 1) return fallback;
-  if (checkIn < dayAfter(0)) return fallback;
+  if (checkIn < fallback.checkIn) return fallback;
   return { checkIn, checkOut };
 }
 

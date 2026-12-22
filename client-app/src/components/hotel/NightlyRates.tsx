@@ -8,6 +8,7 @@ import { parseDateKey } from '@/components/hotel/booking/bookingFormat';
 import HomeIcon from '@/components/home/HomeIcon';
 import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
+import { priceCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsSku } from '@/types/models';
 import { formatCalendarDate, formatMoney } from '@/utils/format';
@@ -17,7 +18,7 @@ export default function NightlyRates({ room }: { room: GoodsSku }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
-  const currency = useSiteStore(s => s.currency);
+  const currency = useSiteStore(s => priceCurrency(room.currency, s.currency));
   const rates = room.stay_rates;
   if (!rates || rates.length < 2 || room.stay_total_price == null) return null;
 

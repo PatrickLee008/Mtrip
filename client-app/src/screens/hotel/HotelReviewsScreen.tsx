@@ -40,6 +40,7 @@ import { PAGE_PADDING, SECTION_GAP, colors, radius, shadows } from '@/config/the
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { DETAIL_DEMO } from '@/screens/hotel/detailDemo';
+import { startingCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsDetail } from '@/types/models';
 import { formatMoney } from '@/utils/format';
@@ -277,7 +278,7 @@ export default function HotelReviewsScreen() {
         {priceFrom > 0 ? (
           <View style={styles.priceBlock}>
             <Text style={styles.startAt}>{t('hotels.detail.startAt')}</Text>
-            <Text style={styles.price}>{formatMoney(priceFrom, currency)}</Text>
+            <Text style={styles.price}>{formatMoney(priceFrom, startingCurrency(detail, currency))}</Text>
             <Text style={styles.discount}>
               {t('hotels.detail.discountToday', { percent: DETAIL_DEMO.discountPercent })}
             </Text>

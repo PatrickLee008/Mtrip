@@ -25,6 +25,7 @@ import SelectedRoomsCard from '@/components/hotel/booking/SelectedRoomsCard';
 import {
   cancellationPolicyText,
   formatWeekdayDate,
+  guestRoomLabel,
   nightsBetween,
   nightsLowerLabel,
 } from '@/components/hotel/booking/bookingFormat';
@@ -199,7 +200,7 @@ export default function ReviewBody({
           cover={TEMP_ROOM_COVERS[stay.roomKey] ?? TEMP_ROOM_COVERS.deluxe}
           badge={t('hotels.booking.review.preferred')}
           name={stay.roomName ?? t(`hotels.detail.rooms.names.${stay.roomKey}`)}
-          guestsLabel={t('hotels.booking.review.roomGuests', { guests })}
+          guestsLabel={t(guests === 1 ? 'hotels.results.guestOne' : 'hotels.results.guests', { guests })}
           bedLabel={t('hotels.detail.rooms.beds.king')}
           areaLabel={t('hotels.detail.rooms.area', {
             area: 40,
@@ -228,8 +229,9 @@ export default function ReviewBody({
             iconHeight: 16,
             label: t('hotels.booking.review.guestsRooms'),
             /* 多房间模式下间数是车里的总间数,不是这一段住宿的计数器 */
-            value: t('hotels.booking.review.guestsRoomsValue', {
-              guests,
+            value: guestRoomLabel(t, {
+              adults: stay.adults,
+              children: stay.childCount,
               rooms: hasCart
                 ? (cartRooms ?? []).reduce((sum, room) => sum + room.quantity, 0)
                 : stay.rooms,

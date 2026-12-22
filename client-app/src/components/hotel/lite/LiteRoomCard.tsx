@@ -31,6 +31,7 @@ import NightlyRates from '@/components/hotel/NightlyRates';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
+import { priceCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsSku } from '@/types/models';
 import { formatMoney } from '@/utils/format';
@@ -77,7 +78,7 @@ export default function LiteRoomCard({
   const showToast = useCommonStore((s) => s.showToast);
   const atMax = sku.available !== undefined && quantity >= sku.available;
   const soldOut = sku.available === 0;
-  const currency = useSiteStore((s) => s.currency);
+  const currency = useSiteStore(s => priceCurrency(sku.currency, s.currency));
 
   /**
    * 缩略图:先过 `resolveMediaUri` 把脏值判掉(后台实测填过 `'111'`,非空却加载不出来),

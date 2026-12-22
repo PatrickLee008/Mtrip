@@ -33,6 +33,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { guestRoomLabel } from '@/components/hotel/booking/bookingFormat';
 
 import HomeIcon from '@/components/home/HomeIcon';
 import HotelGuideOverlay from '@/components/hotel/guide/HotelGuideOverlay';
@@ -95,10 +96,7 @@ export default function HotelsLiteScreen() {
     });
   };
 
-  const guestLabel = t('hotels.lite.guestSummary', {
-    adults: guests.adults,
-    rooms: guests.rooms,
-  });
+  const guestLabel = guestRoomLabel(t, guests);
 
   /** 把这次搜的目的地记进最近搜索(去重、最多 3 条) */
   const rememberKeyword = (kw: string) => {
@@ -275,7 +273,7 @@ export default function HotelsLiteScreen() {
               <HomeIcon name="people" size={24} color={colors.primary} />
               <View style={styles.flexCol}>
                 <Text style={styles.fieldLabel}>{t('hotels.lite.guests')}</Text>
-                <Text style={styles.fieldValue} numberOfLines={1}>
+                <Text style={styles.fieldValue}>
                   {guestLabel}
                 </Text>
               </View>
@@ -437,7 +435,7 @@ const styles = StyleSheet.create({
 
   dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   dateField: { flex: 1, minWidth: 134, height: 'auto', minHeight: 60, gap: 8 },
-  guestField: { height: 60, gap: 8 },
+  guestField: { height: 'auto', minHeight: 60, gap: 8 },
   flexCol: { flex: 1, minWidth: 0 },
   fieldLabel: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.textSoft },
   fieldValue: {

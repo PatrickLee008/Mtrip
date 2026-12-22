@@ -20,6 +20,7 @@ import type { HotelAddon } from '@/types/models';
 import { bookingShared } from '@/components/hotel/booking/bookingShared';
 import {
   formatWeekdayDate,
+  guestRoomLabel,
   nightsBetween,
   nightsLabel,
   pickStayRange,
@@ -79,7 +80,7 @@ export default function BookingStepDates({
           checkInLabel={formatWeekdayDate(checkIn, i18n.language)}
           checkOutLabel={checkOut ? formatWeekdayDate(checkOut, i18n.language) : '—'}
           nightsLabel={nightsLabel(t, nights)}
-          guestsLabel={t('hotels.booking.dates.guestsRoomsValue', { adults, rooms })}
+          guestsLabel={guestRoomLabel(t, { adults, children: childCount, rooms })}
         />
         <BookingCalendar checkIn={checkIn} checkOut={checkOut} onPickDate={pickDate} />
       </View>

@@ -30,6 +30,7 @@ import { detailShared } from '@/components/hotel/detailShared';
 import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import { DETAIL_ROOMS, ROOM_FACILITY_ICONS } from '@/screens/hotel/detailDemo';
+import { priceCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import { roomFacility } from './hotelInfoIcons';
 import type { GoodsSku } from '@/types/models';
@@ -176,7 +177,7 @@ export default function HotelRoomsTab({
                 facilities={facilities.map(value => ({ ...roomFacility(value, t), size: 20 }))}
                 strike={null}
                 promo={null}
-                price={formatMoney(room.stay_nightly_price ?? room.base_price, currency)}
+                price={formatMoney(room.stay_nightly_price ?? room.base_price, priceCurrency(room.currency, currency))}
                 perNightLabel={t(room.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.detail.rooms.perNight')}
                 selectLabel={t('hotels.detail.rooms.choose')}
                 maxQuantity={room.available}

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { HomeIconName } from '@/components/home/HomeIcon';
+import type { GoodsDetail, GoodsSku, HotelAmenity } from '@/types/models';
 
 const icons: Record<string, HomeIconName> = {
   wifiFilled: 'wifiFilled', airConditioning: 'airConditioning', outdoorPool: 'outdoorPool', bar: 'bar',
@@ -64,4 +65,38 @@ export function roomFacility(value: string, t: TFunction) {
     return { key: value, label: t('hotels.detail.rooms.amenities.' + code), icon: roomIcons[code] };
   }
   return { key: value, label: value, icon: hotelInfoIcon(value) };
+}
+
+export function groupAmenities<T extends HotelAmenity>(items: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    if (!item.name?.trim() || item.enabled === false) continue;
+    const key = item.category === 'essential' || !item.category ? 'essentials' : item.category;
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  return groups;
+}
+
+function roomCategory(icon: HomeIconName) {
+  if (['swimmingPool', 'outdoorPool', 'gym', 'spa'].includes(icon)) return 'recreation';
+  if (['restaurant', 'coffee', 'coffeeMachine', 'miniBar', 'kitchenette', 'breakfast', 'bar'].includes(icon)) return 'dining';
+  return 'essentials';
+}
+
+// 房型设施只有代码或名称。酒店公共设施保留商户分类，不能算作房内设施。
+export function liteRoomAmenities(detail: GoodsDetail, sku: GoodsSku, t: TFunction): {
+  hotelOnly: boolean;
+  groups: Map<string, { name: string; icon: HomeIconName }[]>;
+} {
+  const room = (sku.facilities ?? []).filter(value => value.trim()).map(value => {
+    const { label, icon } = roomFacility(value, t);
+    return { name: label, icon, category: roomCategory(icon) };
+  });
+  if (room.length) return { hotelOnly: false, groups: groupAmenities(room) };
+
+  const amenities: HotelAmenity[] = detail.amenities ?? (detail.facilities ?? []).map(name => ({ name }));
+  const groups = groupAmenities(amenities.map(item => ({ ...item, icon: hotelInfoIcon(item.name, item.icon) })));
+  return { hotelOnly: groups.size > 0, groups };
 }

@@ -202,6 +202,15 @@ MiniTest::add('OrderNoGenerator 连续生成不重复(1000次)', static function
 });
 
 // ---------- RoomDefaults ----------
+MiniTest::add('RoomDefaults: changing the lowest room keeps its price and currency together', static function (): void {
+    $standard = RoomDefaults::lowerRate(null, 52857.14, 'EUR');
+    MiniTest::assertSame(['price' => 52857.14, 'currency' => 'EUR'], $standard);
+    MiniTest::assertSame($standard, RoomDefaults::lowerRate($standard, 82857.14, 'MMK'));
+    MiniTest::assertSame($standard, RoomDefaults::lowerRate($standard, 52857.14, 'MMK'));
+    $citizen = RoomDefaults::lowerRate($standard, 47500, 'MMK');
+    MiniTest::assertSame(['price' => 47500.0, 'currency' => 'MMK'], $citizen);
+});
+
 MiniTest::add('RoomDefaults: legacy average, daily overrides, checkout exclusion and exact stay total', static function (): void {
     $room = ['base_price' => 50000, 'weekend_price' => 50000, 'base_price_citizen' => 40000];
     $stock = [

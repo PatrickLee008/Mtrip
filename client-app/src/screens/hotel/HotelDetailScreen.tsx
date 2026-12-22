@@ -59,6 +59,7 @@ import { DETAIL_DEMO, DETAIL_REVIEW_SUMMARY, DETAIL_TABS, type DetailTabKey } fr
 import { useCommonStore } from '@/store/commonStore';
 import { cartTripItems, useTripQuote } from '@/screens/hotel/useTripQuote';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
+import { startingCurrency, useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import { useUserStore } from '@/store/userStore';
 import type { GoodsDetail, GoodsSku } from '@/types/models';
@@ -77,6 +78,7 @@ export default function HotelDetailScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'HotelDetail'>>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const checkCurrency = useRoomCurrencyCheck();
   const currency = useSiteStore((s) => s.currency);
   const showToast = useCommonStore((s) => s.showToast);
 
@@ -175,7 +177,8 @@ export default function HotelDetailScreen() {
     price: number,
     sku?: GoodsSku,
     extra?: { name: string; cover?: ImageSourcePropType; attrs: { key: string; icon: HomeIconName; label: string }[] },
-  ) =>
+  ) => {
+    if (!checkCurrency(sku)) return;
     cartToggle({
       roomKey,
       name: extra?.name ?? roomKey,
@@ -184,6 +187,7 @@ export default function HotelDetailScreen() {
       attrs: extra?.attrs ?? [],
       sku,
     });
+  };
 
   const pickedKeys = cartItems.map((item) => item.roomKey);
   /** 房型卡的加减器要按 roomKey 取间数;未选的不在表里(卡片按 0 处理,显示 Choose) */
@@ -424,7 +428,7 @@ export default function HotelDetailScreen() {
         <View style={[styles.bottomBar, { paddingBottom: 16 + insets.bottom }]}>
           <View>
             <Text style={styles.startAt}>{t('hotels.detail.startAt')}</Text>
-            <Text style={styles.price}>{formatMoney(priceFrom, currency)}</Text>
+            <Text style={styles.price}>{formatMoney(priceFrom, startingCurrency(detail, currency, citizen))}</Text>
           </View>
           <Pressable
             style={({ pressed }) => [styles.cta, pressed && styles.pressed]}

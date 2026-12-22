@@ -93,6 +93,7 @@ export interface GoodsItem {
   minPrice: number;
   /** 缅甸公民起价(后端 rowWithPrice 一并下发,无公民价时等于 minPrice) */
   minPriceCitizen?: number;
+  minPriceCitizenCurrency?: string;
   /**
    * 评分与评价数:设计稿搜索结果卡有「Rating: 9.3 (1,230 Review)」一行,
    * 酒店市场列表从真实已显示评价聚合；其他商品/旧响应没有时不渲染。
@@ -170,6 +171,8 @@ export interface GoodsSku {
   id: number;
   goods_id: number;
   base_price: string;
+  /** 同一酒店的存量房型可能使用不同币种。 */
+  currency?: string | null;
   stay_nightly_price?: number;
   /** 每间折扣前的逐晚报价和准确合计。无日期或旧服务端不返回。 */
   stay_total_price?: number;

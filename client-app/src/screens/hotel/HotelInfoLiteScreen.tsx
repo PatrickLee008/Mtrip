@@ -189,6 +189,7 @@ export default function HotelInfoLiteScreen() {
 
       <LiteDetailBottomBar
         priceFrom={detail.minPrice}
+        priceCode={detail.currency}
         onPress={() => navigation.navigate('HotelDetailLite', { id: detail.id })}
       />
     </View>

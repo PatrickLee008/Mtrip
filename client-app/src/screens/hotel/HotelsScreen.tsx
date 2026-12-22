@@ -32,6 +32,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { guestRoomLabel } from '@/components/hotel/booking/bookingFormat';
 
 import SupportChatFab from '@/components/chat/SupportChatFab';
 import HomeIcon from '@/components/home/HomeIcon';
@@ -165,7 +166,7 @@ export default function HotelsScreen() {
                 <View style={styles.fieldCopy}>
                   <Text style={styles.fieldLabel}>{t('hotels.guests')}</Text>
                   <Text style={styles.fieldValue}>
-                    {t(guests.children ? 'hotels.guestsWithChildren' : 'hotels.guestsValue', { ...guests })}
+                    {guestRoomLabel(t, guests)}
                   </Text>
                 </View>
               </Pressable>

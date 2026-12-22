@@ -47,6 +47,7 @@ final class MarketplaceReader
             ->selectRaw('(SELECT MIN(base_price) FROM hotel_room_type r WHERE r.property_id=s.id AND r.site_id=s.site_id AND r.status=1 AND r.publish_status=2 AND r.approved_version>0 AND r.deleted_at IS NULL) as min_price')
             ->selectRaw('(SELECT r.currency FROM hotel_room_type r WHERE r.property_id=s.id AND r.site_id=s.site_id AND r.status=1 AND r.publish_status=2 AND r.approved_version>0 AND r.deleted_at IS NULL ORDER BY r.base_price, r.id LIMIT 1) as min_price_currency')
             ->selectRaw('(SELECT MIN(base_price_citizen) FROM hotel_room_type r WHERE r.property_id=s.id AND r.site_id=s.site_id AND r.status=1 AND r.publish_status=2 AND r.approved_version>0 AND r.deleted_at IS NULL AND r.base_price_citizen>0) as min_price_citizen')
+            ->selectRaw('(SELECT r.currency FROM hotel_room_type r WHERE r.property_id=s.id AND r.site_id=s.site_id AND r.status=1 AND r.publish_status=2 AND r.approved_version>0 AND r.deleted_at IS NULL AND r.base_price_citizen>0 ORDER BY r.base_price_citizen, r.id LIMIT 1) as min_price_citizen_currency')
             // 酒店总分(5 分制口径,App ×2 即 PRD 的 10 分制):每条评价 = 总体 + 清洁/位置/服务/设施 五项之和 ÷ 25 × 10 ÷ 2(即 ÷5),再对所有显示中的评价取平均;
             // 五项没评满的老评价(分项为 0)退回总体评分
             ->selectRaw('(SELECT COALESCE(AVG(CASE WHEN r.rating_cleanliness>0 AND r.rating_location>0 AND r.rating_service>0 AND r.rating_amenities>0 THEN (r.rating+r.rating_cleanliness+r.rating_location+r.rating_service+r.rating_amenities)/5 ELSE r.rating END),0) FROM goods_review r WHERE r.property_id=s.id AND r.site_id=s.site_id AND r.status=1 AND r.deleted_at IS NULL) as rating')
@@ -129,6 +130,7 @@ final class MarketplaceReader
                 'minPrice' => $minPrice,
                 'currency' => (string) $row['min_price_currency'],
                 'minPriceCitizen' => $citizenPrice > 0 ? $citizenPrice : $minPrice,
+                'minPriceCitizenCurrency' => (string) ($row['min_price_citizen_currency'] ?? $row['min_price_currency']),
                 'rating' => (float) ($row['rating'] ?? 0),
                 'reviewCount' => (int) ($row['review_count'] ?? 0),
                 'hasBreakfast' => (int) ($row['breakfast_room_count'] ?? 0) > 0,

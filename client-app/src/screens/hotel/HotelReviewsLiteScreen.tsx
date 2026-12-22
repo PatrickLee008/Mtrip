@@ -134,7 +134,7 @@ export default function HotelReviewsLiteScreen() {
   /** 分项平均分:拿到真实详情后才有值;演示酒店(无 propertyId)保持 undefined → 设计稿演示数值 */
   const [dimensions, setDimensions] = useState<ReviewDimensions | undefined>(undefined);
   const [propertyName, setPropertyName] = useState('');
-  const [priceFrom, setPriceFrom] = useState(0);
+  const [priceFrom, setPriceFrom] = useState<{ amount: number; currency?: string }>({ amount: 0 });
   useEffect(() => {
     let alive = true;
     void fetchHotelDetail(propertyId)
@@ -145,7 +145,7 @@ export default function HotelReviewsLiteScreen() {
         setScore(typeof rating === 'number' && Number.isFinite(rating) ? rating * 2 : 0);
         setDimensions(d.reviewSummary?.dimensions ?? {});
         setPropertyName(d.goods_name ?? '');
-        setPriceFrom(d.minPrice ?? 0);
+        setPriceFrom({ amount: d.minPrice ?? 0, currency: d.currency });
       })
       .catch(() => undefined);
     return () => {
@@ -327,7 +327,8 @@ export default function HotelReviewsLiteScreen() {
       </SafeAreaView>
 
       <LiteDetailBottomBar
-        priceFrom={priceFrom}
+        priceFrom={priceFrom.amount}
+        priceCode={priceFrom.currency}
         discountPercent={DETAIL_DEMO.discountPercent}
         onPress={() => navigation.navigate('HotelDetailLite', { id: propertyId })}
       />

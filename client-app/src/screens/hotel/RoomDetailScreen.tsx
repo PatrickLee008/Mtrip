@@ -52,6 +52,7 @@ import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
+import { priceCurrency, useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsDetail } from '@/types/models';
 import { formatMoney } from '@/utils/format';
@@ -67,7 +68,8 @@ export default function RoomDetailScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const params = useRoute<RouteProp<RootStackParamList, 'RoomDetail'>>().params;
   const insets = useSafeAreaInsets();
-  const currency = useSiteStore((s) => s.currency);
+  const checkCurrency = useRoomCurrencyCheck();
+  const siteCurrency = useSiteStore((s) => s.currency);
   const showToast = useCommonStore((s) => s.showToast);
   const comingSoon = () => showToast(t('home.comingSoon'));
 
@@ -107,6 +109,7 @@ export default function RoomDetailScreen() {
   const cancellation = roomRules.length === 0 && propertyCancellation
     ? propertyCancellation
     : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
+  const currency = priceCurrency(sku.currency, siteCurrency);
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
   /** 与购物车/详情页底栏同口径:缺日期按 1 晚 */
   const nights = nightsBetween(params.checkIn, params.checkOut);
@@ -125,6 +128,7 @@ export default function RoomDetailScreen() {
    * 车若属于别家酒店(理论上不会,本页只从详情页进来)先切上下文 —— `setContext` 换酒店会清车。
    */
   const book = () => {
+    if (!checkCurrency(sku)) return;
     if (cartPropertyId !== detail.id) {
       setCartContext({
         propertyId: detail.id,

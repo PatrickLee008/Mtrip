@@ -43,6 +43,7 @@ import CoverImage from '@/components/home/CoverImage';
 import HomeIcon from '@/components/home/HomeIcon';
 import { PAGE_PADDING, colors, shadows } from '@/config/theme';
 import { fonts, text } from '@/config/typography';
+import { startingCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import type { GoodsItem } from '@/types/models';
 import { resolveMediaUri } from '@/utils/media';
@@ -70,7 +71,7 @@ export interface CardPromo {
 }
 
 type CardHotel = Pick<GoodsItem, 'id' | 'goods_name' | 'cover_image' | 'address' | 'star_level' |
-  'is_recommend' | 'is_hot' | 'minPrice' | 'minPriceCitizen' | 'rating' | 'reviewCount' | 'longStay' | 'currency'>;
+  'is_recommend' | 'is_hot' | 'minPrice' | 'minPriceCitizen' | 'rating' | 'reviewCount' | 'longStay' | 'currency' | 'minPriceCitizenCurrency'>;
 
 interface Props<T extends CardHotel> {
   goods: T;
@@ -117,7 +118,7 @@ export default function HotelResultCard<T extends CardHotel>({
   const { t, i18n } = useTranslation();
   const { width: winW } = useWindowDimensions();
   const siteCurrency = useSiteStore((s) => s.currency);
-  const currency = priceCurrency || goods.longStay?.currency || goods.currency || siteCurrency;
+  const currency = priceCurrency || goods.longStay?.currency || startingCurrency(goods, siteCurrency, citizen);
   const coverUri = unavailable ? resolveMediaUri(goods.cover_image) : null;
   const maskId = 'savedHotelGray' + goods.id;
 
@@ -125,7 +126,8 @@ export default function HotelResultCard<T extends CardHotel>({
   const coverWidth = winW - PAGE_PADDING * 2 - 2 - 2;
 
   const citizenPrice = goods.minPriceCitizen ?? 0;
-  const hasCitizenPrice = citizen && citizenPrice > 0 && citizenPrice < goods.minPrice;
+  const hasCitizenPrice = citizen && citizenPrice > 0 && citizenPrice < goods.minPrice
+    && currency === startingCurrency(goods, siteCurrency);
   const price = longStayNightly(goods.longStay, rooms) ?? (citizen ? goods.minPriceCitizen ?? goods.minPrice : goods.minPrice);
 
   /* 促销小行:调用方没给就按公民价推导 */

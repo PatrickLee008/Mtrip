@@ -166,6 +166,7 @@ export default function HotelBookingScreen() {
             checkIn={current.checkIn}
             checkOut={current.checkOut}
             adults={current.adults}
+            childCount={current.childCount}
             rooms={roomCount}
             form={form}
             onChangeForm={(patch) => setForm((prev) => ({ ...prev, ...patch }))}

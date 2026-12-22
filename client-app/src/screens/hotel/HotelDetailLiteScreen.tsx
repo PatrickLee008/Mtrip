@@ -50,6 +50,7 @@ import type { RootStackParamList } from '@/navigation/types';
 import { cartTripItems, useTripQuote } from '@/screens/hotel/useTripQuote';
 import { useCommonStore } from '@/store/commonStore';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
+import { useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
 import { useUserStore } from '@/store/userStore';
 import type { GoodsDetail, GoodsSku } from '@/types/models';
@@ -64,6 +65,7 @@ export default function HotelDetailLiteScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const params = useRoute<RouteProp<RootStackParamList, 'HotelDetailLite'>>().params;
   const showToast = useCommonStore((s) => s.showToast);
+  const checkCurrency = useRoomCurrencyCheck();
   const currency = useSiteStore((s) => s.currency);
 
   const [detail, setDetail] = useState<GoodsDetail | null>(null);
@@ -242,6 +244,7 @@ export default function HotelDetailLiteScreen() {
                 }
                 /* Choose = 加入选择(置 1 间),之后那枚按钮就地变成加减器 */
                 onChoose={(room) => {
+                  if (!checkCurrency(room)) return;
                   const entry = realRoomCartEntry(room, index, t);
                   cartToggle({ roomKey: entry.roomKey, price: entry.price, sku: entry.sku, ...entry.extra });
                 }}

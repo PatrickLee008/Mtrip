@@ -45,6 +45,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import { guestRoomLabel } from '@/components/hotel/booking/bookingFormat';
 
 import { fetchHotelList, type GoodsSortBy } from '@/api/goods';
 import { TEMP_HOTEL_COVERS, tempCoverFor } from '@/assets/tempImages';
@@ -349,7 +350,7 @@ export default function HotelResultsScreen() {
               <View style={styles.fieldCopy}>
                 <Text style={styles.fieldLabel}>{t('hotels.guests')}</Text>
                 <Text style={styles.fieldValue}>
-                  {t(guests.children ? 'hotels.guestsWithChildren' : 'hotels.guestsValue', { ...guests })}
+                  {guestRoomLabel(t, guests)}
                 </Text>
               </View>
             </Pressable>

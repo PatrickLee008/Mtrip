@@ -25,6 +25,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
+import { guestRoomLabel } from '@/components/hotel/booking/bookingFormat';
 
 import { TEMP_PAY_ICONS, TEMP_ROOM_COVERS } from '@/assets/tempImages';
 import HomeIcon from '@/components/home/HomeIcon';
@@ -130,7 +131,7 @@ function StepGuests({ lite }: StepProps) {
             {t('hotels.guests')}
           </Text>
           <Text style={[styles.fieldValue, lite && styles.fieldValueLite]}>
-            {t('hotels.guestsValue', { adults: 2, rooms: 1 })}
+            {guestRoomLabel(t, { adults: 2, rooms: 1 })}
           </Text>
         </View>
       </View>

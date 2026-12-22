@@ -269,7 +269,7 @@ final class HotelController extends AbstractController
         $children = $this->intInput('children');
         $rooms = Db::table('hotel_room_type')->where('site_id', $siteId)->whereIn('property_id', $ids)
             ->where('status', 1)->where('publish_status', 2)->where('approved_version', '>', 0)->whereNull('deleted_at')
-            ->get(['id', 'property_id', 'base_stock', 'launch_stock', 'base_price', 'base_price_citizen', 'weekend_price', 'currency',
+            ->orderBy('id')->get(['id', 'property_id', 'base_stock', 'launch_stock', 'base_price', 'base_price_citizen', 'weekend_price', 'currency',
                 'max_adults', 'max_children', 'max_guests'])->map(static fn ($r) => (array) $r)->all();
         $stocks = self::stockMap($siteId, $ids, self::shiftDate($checkIn, min($offsets)), self::shiftDate($checkOut, max($offsets) - 1));
         $byProperty = [];
@@ -281,8 +281,7 @@ final class HotelController extends AbstractController
             if ($nights > LongStayOffer::ORDINARY_NIGHTS && ! LongStayOffer::tier($tiers, $propertyId, $nights)) continue;
             foreach ($offsets as $offset) {
                 $start = self::shiftDate($checkIn, $offset);
-                $minPrice = null;
-                $minCitizenPrice = null;
+                $standardRate = $citizenRate = null;
                 $offer = null;
                 foreach ($byProperty[$propertyId] ?? [] as $room) {
                     $tier = LongStayOffer::tier($tiers, $propertyId, $nights, (int) $room['id']);
@@ -298,10 +297,9 @@ final class HotelController extends AbstractController
                         $standardTotal += RoomDefaults::nightlyPrice($room, $date, false, $stock);
                         $citizenTotal += RoomDefaults::nightlyPrice($room, $date, true, $stock);
                     }
-                    $nightly = round($standardTotal / $nights, 2);
-                    $citizenNightly = round($citizenTotal / $nights, 2);
-                    $minPrice = min($minPrice ?? $nightly, $nightly);
-                    $minCitizenPrice = min($minCitizenPrice ?? $citizenNightly, $citizenNightly);
+                    $currency = (string) $room['currency'];
+                    $standardRate = RoomDefaults::lowerRate($standardRate, round($standardTotal / $nights, 2), $currency);
+                    $citizenRate = RoomDefaults::lowerRate($citizenRate, round($citizenTotal / $nights, 2), $currency);
                     if ($tier === null) continue;
                     $original = ($citizen ? $citizenTotal : $standardTotal) * $roomCount;
                     $discount = LongStayOffer::discount($tier, $original);
@@ -311,9 +309,11 @@ final class HotelController extends AbstractController
                             'discount' => $discount, 'total' => $total, 'currency' => $room['currency']];
                     }
                 }
-                if ($minPrice === null) continue;
-                $row['minPrice'] = $minPrice;
-                $row['minPriceCitizen'] = $minCitizenPrice;
+                if ($standardRate === null) continue;
+                $row['minPrice'] = $standardRate['price'];
+                $row['currency'] = $standardRate['currency'];
+                $row['minPriceCitizen'] = $citizenRate['price'];
+                $row['minPriceCitizenCurrency'] = $citizenRate['currency'];
                 $result[] = $row + ['availableCheckIn' => $start, 'availableCheckOut' => self::shiftDate($start, $nights), 'longStay' => $offer];
                 break;
             }
