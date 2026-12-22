@@ -1,0 +1,24 @@
+--- v1.0.16
++++ v1.0.18
+@@ -1,3 +1,3 @@
+ mTrip Product Requirements Document (PRD)
+-Merchant App -  v 1.0.16
++Merchant App -  v 1.0.18
+ Author: Ms. May Shoon Lett Zaw
+@@ -507,2 +507,3 @@
+ Merchants shall be able to create, edit, view, and maintain hotel information, including hotel name, property type, description, star rating, address, location, contact information, website, and Google Map location.
++Property Type shall be a single-select drop-down list containing only the following Phase 1 options: Hotel, Resort, Boutique Hotel, Motel, Guesthouse, Inn, Lodge, and Serviced Apartment.
+ Merchants shall be able to configure hotel amenities, including hotel facilities, guest amenities, and standard property services displayed to customers.
+@@ -526,2 +527,3 @@
+ Merchants shall be able to upload, edit, preview, replace, and delete room images, with support for cover photo selection, image quality validation, approved photo limits, and one optional room video. For room-specific 360-degree media, the Web Portal shall support upload from a computer, while the Mobile App shall support phone-camera capture and gallery selection. Room media setup shall include separate steps for Room Images, VR Tour, and 3D Floor Plan. The VR Tour step shall accept a supported URL or embed link and cover thumbnail. The 3D Floor Plan step shall support base floor-plan image upload and hotspot creation, editing, and deletion.
++Merchants shall be able to configure room pricing, including base price, weekend price increment (percentage or fixed amount), currency, and extra bed pricing. Weekend days are configured by Super Admin and are not editable by merchants (see Module 3).
+ Merchants shall be able to configure room pricing, including base price, weekend price, currency, and extra bed pricing.
+@@ -1062,2 +1064,3 @@
+ Merchants can create and manage multiple hotel properties.
++The Property Type drop-down displays only the eight supported Phase 1 options (Hotel, Resort, Boutique Hotel, Motel, Guesthouse, Inn, Lodge, and Serviced Apartment) and allows the merchant to select one property type.
+ Merchants can create and manage room types with complete room information, media, policies, and amenities.
+@@ -1464 +1467,4 @@
+ Added hotel-level Cancellation Fee ON/OFF toggle and configurable Cancellation Duration (HH:MM). Defined free cancellation when OFF, cancellation fees from booking confirmation when ON with 00:00, and free cancellation at or before the configured deadline when ON with a positive duration. Updated booking policy snapshots, refund rules and acceptance criteria. Revised Hotel Add-on Services to retain Airport Transfer only and remove Breakfast, Laundry Service, Spa and Room Service. Existing commercial and no-show rules remain unchanged.
++1.0.17
++Dec 21, 2026
++Updated the Property Type drop-down list in Module 2 – Hotel & Room Management to eight supported Phase 1 property types. Added corresponding acceptance criteria.

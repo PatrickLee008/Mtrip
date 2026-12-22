@@ -1,0 +1,42 @@
+{
+  "imported_on": "2026-12-22",
+  "report": "../obsidian/mTrip_obsidian/2026-12-22-周末定价与门店类型差异及跨端影响.md",
+  "documents": [
+    {
+      "product": "消费者 App",
+      "version": "1.0.11",
+      "version_date": "2026-12-09",
+      "source_revision": "2026-12-18",
+      "source": "F:/tesa/translate/mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx",
+      "target": "mTrip_ Consumer App PRD_v1.0.11 9 Dec.docx",
+      "sha256": "2db17287c7082f8be838634d7015f6b6555e6dda5293ce3d95bacbbc4149bfed",
+      "action": "re-export",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 消费者 App 知识库/09-导入记录/导入清单-v1.0.11-2026-12-22.json",
+      "notes": "CA 的 Word 重新导出，正文和图示未变。标准版、Lite 的周末报价与促销须遵循后台 v1.0.23 的生效日期。"
+    },
+    {
+      "product": "商户 App / Web",
+      "version": "1.0.18",
+      "version_date": null,
+      "source_revision": null,
+      "source": "F:/tesa/translate/mTrip_Merchant App PRD_v1.0.18.docx",
+      "target": "mTrip_Merchant App PRD_v1.0.18.docx",
+      "sha256": "2ea27f6255bebf1e6447572818b2473580d4362af9e06f534049939d2fac23c0",
+      "action": "updated",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 商户 App 知识库/09-导入记录/导入清单-v1.0.18.json",
+      "notes": "商户 M2 将一期门店类型限定为八选一，房型周末加价可按比例或固定金额设置。商户只读生效日期。封面为 v1.0.18，变更表止于 v1.0.17。"
+    },
+    {
+      "product": "超级管理后台",
+      "version": "1.0.23",
+      "version_date": "2026-12-22",
+      "source_revision": "2026-12-22",
+      "source": "F:/tesa/translate/mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.23.docx",
+      "target": "mTrip_Super_Admin_Portal_PRD_Enterprise_v1.0.23.docx",
+      "sha256": "54df4ec5eeba050f2a306e7ffa20aefc6c8fcc8f16955bb085f50192aec3839a",
+      "action": "updated",
+      "knowledge_manifest": "../obsidian/mTrip_obsidian/mTrip 超级管理后台知识库/09-导入记录/导入清单-v1.0.23.json",
+      "notes": "后台 M18、M12 管理全局和商户专属周末日期。M13 按晚取最高适用价，M14 单独扣减优惠，M24 沿用约定佣金。"
+    }
+  ]
+}

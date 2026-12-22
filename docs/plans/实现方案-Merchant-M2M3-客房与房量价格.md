@@ -1,5 +1,7 @@
 # 实现方案 — Merchant M2/M3 客房管理与房量价格
 
+2026-12-22 需求补充见[周末定价与门店类型对照](<../../obsidian/mTrip_obsidian/2026-12-22-周末定价与门店类型差异及跨端影响.md>)。商户设置加价方式和数值，只读生效的周末日期。下文为早期方案，旧整价迁移及日历价优先级待确认。
+
 > 需求基准:`设计文档/mTrip_Merchant App PRD_v1.0.md`；视觉基准:`UI设计/Hotel Merchant Dashboard` 的 `RoomsScreen` / `AvailabilityScreen`。  
 > 更新时间:2026-08-23
 

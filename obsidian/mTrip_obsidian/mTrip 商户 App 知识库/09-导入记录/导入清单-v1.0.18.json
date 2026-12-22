@@ -1,0 +1,284 @@
+{
+  "version": "1.0.18",
+  "source_revision": null,
+  "updated_on": "2026-12-22",
+  "previous_version": "1.0.16",
+  "previous_manifest": "导入清单-v1.0.16.json",
+  "source_directory": "F:\\tesa\\translate",
+  "source_input": "mTrip_Merchant App PRD_v1.0.18.zh.md",
+  "source_file": "mTrip_Merchant App PRD_v1.0.18_中文版.md",
+  "source_sha256": "7943a031e7aeb5d24c9f4818642f932695732885c111286a9ccd818d9bc49457",
+  "source_lines": 1567,
+  "docx_input": "mTrip_Merchant App PRD_v1.0.18.docx",
+  "docx_file": "mTrip_Merchant App PRD_v1.0.18.docx",
+  "docx_sha256": "2ea27f6255bebf1e6447572818b2473580d4362af9e06f534049939d2fac23c0",
+  "sections": [
+    {
+      "path": "01-产品与范围/PRD 文档信息.md",
+      "start": 1,
+      "end": 18
+    },
+    {
+      "path": "01-产品与范围/产品定位、目标与约束.md",
+      "start": 23,
+      "end": 72
+    },
+    {
+      "path": "01-产品与范围/用户画像.md",
+      "start": 73,
+      "end": 80
+    },
+    {
+      "path": "02-业务流程/用户旅程总览.md",
+      "start": 81,
+      "end": 98
+    },
+    {
+      "path": "02-业务流程/场景1-注册与两阶段审批.md",
+      "start": 99,
+      "end": 158
+    },
+    {
+      "path": "02-业务流程/场景1-账号激活与登录.md",
+      "start": 159,
+      "end": 274
+    },
+    {
+      "path": "02-业务流程/场景2-酒店配置与发布.md",
+      "start": 275,
+      "end": 298
+    },
+    {
+      "path": "02-业务流程/场景3-预订管理与支付.md",
+      "start": 299,
+      "end": 347
+    },
+    {
+      "path": "02-业务流程/端到端平台工作流.md",
+      "start": 348,
+      "end": 359
+    },
+    {
+      "path": "01-产品与范围/组合与业务领域管理.md",
+      "start": 360,
+      "end": 376
+    },
+    {
+      "path": "03-功能模块/M00-商户工作台.md",
+      "start": 377,
+      "end": 445
+    },
+    {
+      "path": "03-功能模块/M01-注册、认证与管理员审批.md",
+      "start": 446,
+      "end": 517
+    },
+    {
+      "path": "03-功能模块/M02-酒店与客房管理.md",
+      "start": 518,
+      "end": 556
+    },
+    {
+      "path": "03-功能模块/M03-供应、库存与定价.md",
+      "start": 557,
+      "end": 661
+    },
+    {
+      "path": "03-功能模块/M04-预订管理.md",
+      "start": 662,
+      "end": 809
+    },
+    {
+      "path": "03-功能模块/M05-经营工作台、收益与结算.md",
+      "start": 810,
+      "end": 868
+    },
+    {
+      "path": "03-功能模块/M06-通知与设置.md",
+      "start": 869,
+      "end": 955
+    },
+    {
+      "path": "03-功能模块/M07-RBAC 与员工管理.md",
+      "start": 956,
+      "end": 1030
+    },
+    {
+      "path": "03-功能模块/M08-促销与活动管理.md",
+      "start": 1031,
+      "end": 1061
+    },
+    {
+      "path": "03-功能模块/M09-评价与评分管理.md",
+      "start": 1062,
+      "end": 1075
+    },
+    {
+      "path": "03-功能模块/M10-商户支持与帮助中心.md",
+      "start": 1076,
+      "end": 1153
+    },
+    {
+      "path": "04-验收标准/AC00-验收说明与商户工作台.md",
+      "start": 1154,
+      "end": 1164
+    },
+    {
+      "path": "04-验收标准/AC01-注册、认证与管理员审批.md",
+      "start": 1165,
+      "end": 1179
+    },
+    {
+      "path": "04-验收标准/AC02-酒店与客房管理.md",
+      "start": 1180,
+      "end": 1199
+    },
+    {
+      "path": "04-验收标准/AC03-供应、库存与定价.md",
+      "start": 1200,
+      "end": 1236
+    },
+    {
+      "path": "04-验收标准/AC04-预订管理.md",
+      "start": 1237,
+      "end": 1247
+    },
+    {
+      "path": "04-验收标准/AC05-经营工作台、收益与结算.md",
+      "start": 1248,
+      "end": 1254
+    },
+    {
+      "path": "04-验收标准/AC06-通知与设置.md",
+      "start": 1255,
+      "end": 1273
+    },
+    {
+      "path": "04-验收标准/AC07-RBAC 与员工管理.md",
+      "start": 1274,
+      "end": 1282
+    },
+    {
+      "path": "04-验收标准/AC08-促销与活动管理.md",
+      "start": 1283,
+      "end": 1303
+    },
+    {
+      "path": "04-验收标准/AC09-评价与评分管理.md",
+      "start": 1304,
+      "end": 1311
+    },
+    {
+      "path": "04-验收标准/AC10-商户支持与帮助中心.md",
+      "start": 1312,
+      "end": 1342
+    },
+    {
+      "path": "05-设计与集成/设计、信息架构与权限矩阵.md",
+      "start": 1343,
+      "end": 1360
+    },
+    {
+      "path": "05-设计与集成/技术考量与同步原则.md",
+      "start": 1361,
+      "end": 1382
+    },
+    {
+      "path": "05-设计与集成/PMS 与 Channel Manager 集成.md",
+      "start": 1383,
+      "end": 1444
+    },
+    {
+      "path": "05-设计与集成/实时通知、配额与扩展性.md",
+      "start": 1445,
+      "end": 1465
+    },
+    {
+      "path": "06-规划与治理/成功指标.md",
+      "start": 1466,
+      "end": 1477
+    },
+    {
+      "path": "06-规划与治理/原文待决问题.md",
+      "start": 1478,
+      "end": 1487
+    },
+    {
+      "path": "06-规划与治理/原文问答.md",
+      "start": 1488,
+      "end": 1502
+    },
+    {
+      "path": "06-规划与治理/功能时间线与阶段划分.md",
+      "start": 1503,
+      "end": 1518
+    },
+    {
+      "path": "06-规划与治理/参考范围与 PRD 检查清单.md",
+      "start": 1519,
+      "end": 1546
+    },
+    {
+      "path": "06-规划与治理/版本变更历史.md",
+      "start": 1547,
+      "end": 1567
+    }
+  ],
+  "images": [
+    {
+      "path": "08-原始资料/images/img_001.png",
+      "sha256": "97f3959caf44375594a88747b1105a787d8d9e37bd21672cde68a3d7121a20d1"
+    },
+    {
+      "path": "08-原始资料/images/img_002.png",
+      "sha256": "89f02ea5746c076e351e776d2fdfba0279d91e2b07fddc6934c470ae3a1db671"
+    },
+    {
+      "path": "08-原始资料/images/img_003.png",
+      "sha256": "14b1a3cff1ffe134e7d7e9d0afa8c42d17737b51322643691be78d6af97fbba4"
+    },
+    {
+      "path": "08-原始资料/images/img_004.png",
+      "sha256": "20d2297858c2c5eedaaed792b6ebfe48f24313e4220ea1f6be1956db88249df3"
+    },
+    {
+      "path": "08-原始资料/images/img_005.png",
+      "sha256": "49d1cfbee37f6036f96f122b48ac279ba6d87976a1f4c2755e8d1a66dbb8f130"
+    },
+    {
+      "path": "08-原始资料/images/img_006.png",
+      "sha256": "ef08908b4b5ccc77d49a6e3925177e9c6a0f58a7baa31af9a6b824de12653cae"
+    },
+    {
+      "path": "08-原始资料/images/img_007.png",
+      "sha256": "ecbb891fd9b35beeda421ff4a42fe871a9f71a5c06c8f08c1066a63f0d44ecdb"
+    },
+    {
+      "path": "08-原始资料/images/img_008.png",
+      "sha256": "6fad3231c087b5581125a09abb146d3dfcc82802d13a4d3b340d6f9d74a17e5d"
+    },
+    {
+      "path": "08-原始资料/images/img_009.png",
+      "sha256": "4223732a17f98853b99fda2c4e19cdd50fe234cc9fba595ade0701d7e7593231"
+    },
+    {
+      "path": "08-原始资料/images/img_010.png",
+      "sha256": "fd8d1c79a7560344d121abc6ceb9534f90b67a15f482dc456de75115999d38cd"
+    }
+  ],
+  "omitted_lines": [
+    19,
+    20,
+    21,
+    22
+  ],
+  "changed_sections": [
+    "01-产品与范围/PRD 文档信息.md",
+    "03-功能模块/M02-酒店与客房管理.md",
+    "04-验收标准/AC02-酒店与客房管理.md",
+    "06-规划与治理/版本变更历史.md"
+  ],
+  "version_history_latest": "1.0.17",
+  "version_history_date": "2026-12-21",
+  "notes": "商户 M2 将一期门店类型限定为八选一，房型周末加价可按比例或固定金额设置。商户只读生效日期。封面为 v1.0.18，变更表止于 v1.0.17。"
+}

@@ -1,0 +1,127 @@
+--- v1.0.22
++++ v1.0.23
+@@ -1,3 +1,3 @@
+ mTrip Product Requirements Document (PRD)
+-Super Admin-  v 1.0.22
++Super Admin-  v 1.0.23
+ Author: Ms. May Shoon Lett Zaw
+@@ -263,2 +263,3 @@
+ •  Administrator reviews a submitted hotel cancellation policy update, compares the current and proposed Cancellation Duration and Cancellation Description, then approves or rejects the update. Only the approved version applies to new bookings; the merchant receives the decision.
++• Upon merchant request, Super Admin can configure, update, or remove merchant-specific weekend days (Modules 12 and 18).
+ •   Administrators can also send the merchant a direct notification (for example, about a policy update or a resolved issue) using the built-in notification composer.
+@@ -432,2 +433,6 @@
+ Allow authorized users to view configuration history and prevent unauthorized changes through RBAC. Do not expose merchant VAT/tax backend defaults as editable Super Admin controls.
++Weekend Day Configuration (Merchant-Specific)
++In Merchant Management > All Merchants > Merchant Profile, provide a Weekend Day Configuration section for hotel merchants. Display the global weekend days, configuration source (Global or Merchant-Specific), and effective weekend days.
++Authorized Super Admin users may select a merchant-specific combination of days from Monday to Sunday upon merchant request, save the override, edit it, or remove it to restore inheritance of the current global settings. The override supersedes the global selection for that merchant only.
++Record the merchant, previous and new configuration, administrator, timestamp and reason in the audit history. Merchants may request changes but may not edit weekend-day settings directly. The merchant retains ownership of room pricing increments.
+ Impersonate a merchant account for troubleshooting, investigation, and operational support.
+@@ -564,2 +569,4 @@
+ Retain the request status (Pending Review, Approved or Rejected), versions, decision history and audit records. A corrected resubmission must be reviewed before publication; previous decisions remain available for audit.
++Merchant-specific weekend days override global weekend days. Merchants without an override follow the global settings. Changes do not affect other merchants or confirmed bookings.
++Super Admin configures weekend days, while merchants configure weekend price increments. Existing commission, transaction fee, Pay at Hotel, no-show and cancellation rules remain unchanged.
+ Only authorized Super Administrators can impersonate merchants.
+@@ -658,2 +665,3 @@
+ Approval publishes the new property-specific policy for new bookings only; pending or rejected requests and other properties remain unaffected, and previously confirmed bookings retain their captured policy. Decision, previous/new values, timestamps and reviewer are auditable; the merchant is notified.
++Authorized administrators can view the global and effective weekend days for a selected hotel merchant, save a different merchant-specific selection, or remove the override to restore global inheritance. Changes are audit logged; other merchants and confirmed bookings remain unaffected, and unauthorized users cannot edit the setting.
+ Authorized Super Administrator can activate, suspend, reactivate, blacklist, and restore merchant accounts according to permitted account status transitions.
+@@ -724,2 +732,3 @@
+ View the captured cancellation policy and approved Cancellation Duration, scheduled check-in date/time, hotel time zone, free-cancellation deadline, actual cancellation timestamp, applicable cancellation fee, and refund outcome in Booking Details and Booking History.
++View the room pricing breakdown for each booking, including the date, base room price, applicable pricing rules, applied nightly rate, weekend configuration (Global or Merchant-Specific), room subtotal, applicable discounts, final room amount, and mTrip commission. This should be displayed in Booking Details for Super Admin to review and investigate pricing-related issues.
+ Refund Management
+@@ -884,2 +893,14 @@
+ View booking-related audit logs.
++Hotel Nightly Pricing and Booking Calculation
++Apply the weekend days configured by Super Admin (Module 18). Merchant-specific weekend days take priority over global weekend days.
++Merchants can configure weekend pricing by adding an incremental value to the original room price using one of the following methods:
++Percentage-Based (%): Add a percentage on top of the original room price.
++Fixed Amount: Add a fixed amount on top of the original room price.
++When multiple pricing rules apply to the same night, the highest calculated room price takes priority. Price increments must not be combined.
++Example: Original room price = 100,000 MMK, Peak Season (+20%) = 120,000 MMK, Weekend (+30%) = 130,000 MMK. The applicable nightly price is 130,000 MMK.
++For multi-night bookings, calculate each night independently and sum the applicable nightly rates. The checkout date is not charged as an additional night.
++Deduct eligible discounts according to the existing promotion and discount rules.
++Example: A three-night booking with two regular nights and one weekend night costs 100,000 + 100,000 + 130,000 = 330,000 MMK before discounts. If a 10,000 MMK discount applies, the final room amount is 320,000 MMK.
++mTrip applies the agreed commission rate with the merchant. Weekend and peak season pricing do not introduce additional commission rates.
++Existing transaction fee, Pay at Hotel, cancellation, no-show, subsidy and settlement rules remain unchanged.
+ Business Rules
+@@ -890,2 +911,3 @@
+ Example: scheduled check-in 14:00 and Cancellation Duration 06:00 gives a proposed free-cancellation deadline of 08:00 on the check-in date. An eligible cancellation received at or before 08:00 incurs no cancellation penalty; later requests follow the captured fee rules. Commercial, refund and no-show rules in this module remain unchanged.
++At booking confirmation, capture the effective weekend days and configuration source, applied nightly rates and pricing rules, discounts and applicable commercial terms. Later configuration or room-pricing changes must not reprice confirmed bookings.
+ Manual booking actions are restricted to authorized administrators based on assigned roles and permissions.
+@@ -923,2 +945,4 @@
+ Verify the five Pay at Hotel outcomes in Section 6, including refund amounts, transaction fee treatment, merchant settlement and refund destination. Confirm that partial cancellation and partial refund actions are unavailable.
++When global weekend days are set to Saturday and Sunday, weekend pricing applies to Saturday and Sunday nights. If a merchant-specific override is set to Friday and Saturday, weekend pricing applies to Friday and Saturday nights instead. For a Friday check-in and Sunday checkout with a base room price of 50,000 MMK and a weekend increment of 10,000 MMK, the total is 110,000 MMK under the global configuration and 120,000 MMK under the merchant-specific override.
++If the global weekend setting is blank and no merchant-specific override exists, no weekend pricing increment applies. When multiple pricing rules overlap, the highest calculated nightly price takes priority. For example, with a base room price of 100,000 MMK, a 20% peak season increment and a 30% weekend increment, the applicable nightly price is 130,000 MMK. The system must correctly calculate percentage-based and fixed-amount increments, individual nightly rates, applicable discounts and agreed mTrip commission. Previously confirmed booking prices remain unchanged.
+ Module 14: Campaign & Promotion Management
+@@ -970,2 +994,3 @@
+ Merchants create, edit, enable, disable, end and delete their own self-funded Percentage, Fixed Amount and Promo Code promotions through the Merchant Dashboard without requesting Super Admin approval. Funding Type and Co-Fund configuration are not available to merchants. This approval-free/read-only rule applies to ordinary non-Long-Stay merchant promotions; Long Stay follows the dedicated approval workflow.
++Weekend and Weekday Promotions use the effective weekend-day configuration for the merchant (Module 18); other occupied days are weekdays. These promotions represent discounts, not room-price increments. Existing promotion eligibility, funding, priority, validity and claim-protection rules remain unchanged; do not treat discounts as competing upward price rules.
+ Super Admin-created promotions and platform/co-funded campaigns are managed separately by authorized Super Admin users. Any mTrip-funded contribution requires the established independent Platform Fund Usage approval, reservation and utilization controls.
+@@ -1017,3 +1042,4 @@
+ Super Admin can view merchant self-funded Valid From/To timestamps and lifecycle statuses without approving or rejecting merchant promotion submissions. This approval-free/read-only rule applies to ordinary non-Long-Stay merchant promotions; Long Stay follows the dedicated approval workflow.
+-Super Admin can view merchant promotion change history and claim-linked original versions in read-only mode.
++Super Admin can view merchant promotions, change history and claim-linked original versions in read-only mode.
++Weekend/weekday eligibility must use the same effective day classification as booking pricing across supported Merchant and Consumer channels; do not use a separate hardcoded Friday/Saturday or Saturday/Sunday convention.
+ Merchant promotion changes apply prospectively without an approval hold; previously claimed customer benefits remain redeemable under original terms.
+@@ -1037,2 +1063,3 @@
+ Super Administrator can create and manage campaigns and review merchant-created promotion requests without merchant-selected Funding Type. Super Admin can approve/reject the promotion and, where Co-Fund is proposed, configure the proposed mTrip contribution and submit a Platform Fund Usage Request. An Authorized Budget Approver (Finance/Operations according to RBAC), separate from the Super Admin promotion-approval permission, can approve or reject use of the Platform Campaign Fund. The system prevents platform-fund reservation/utilization before funding approval, prevents approved funding from exceeding available budget, reserves approved mTrip funding, tracks reserved/utilized/released/available balances, enforces the protected minimum payable amount and maximum merchant-funded discount, prevents unauthorized 100% free/over-limit promotions, records both approval decisions in the audit log, updates statuses, and notifies the merchant as applicable.
++Weekend and Weekday Promotion eligibility follows the effective weekend days for that merchant. Eligible discounts are applied separately from the highest applicable incremental room price under existing promotion rules.
+ Module 15: Affiliate & Influencer Management
+@@ -1330,2 +1357,8 @@
+ Multi-Hotel Checkout Payment Countdown: The Consumer App shall start a live 10-minute payment countdown when the consumer opens the multi-hotel payment page. If payment is not successful before the countdown expires, the consumer shall be redirected to the price review page to review the current price again. The countdown must not remain static.
++Weekend Pricing Configuration – Global Weekend Days
++Provide a Global Weekend Days setting under Hotel Booking Configuration. Allow authorized Super Admin users to select any combination of Monday through Sunday, including no selected days, and save or update the configuration. The initial default is blank (no weekend days configured).
++Show the saved global selection and its last updated information. The global setting is standardized across all hotel merchants and connected mTrip platforms unless a merchant-specific override is present.
++Support merchant-specific overrides on request through Module 12. Super Admin can select a different day combination for an individual hotel merchant; removal of the override restores inheritance. The global setting does not overwrite an existing merchant-specific override.
++Example: Global = Saturday/Sunday; Merchant A has no override and inherits Saturday/Sunday; MerchantB has a Friday/Saturday override and uses Friday/Saturday. There is no hardcoded weekend in mTrip.
++The Merchant Dashboard and mobile app shall reflect the effective weekend days as read-only configuration. Merchants manage their own percentage or fixed-amount price increment against the original room price; Super Admin controls only the day definition. Consumer App Standard Mode, Lite Mode and backend pricing calculations must consume the same effective configuration.
+ Integration Configuration
+@@ -1357,2 +1390,5 @@
+ For multi-hotel checkout, the payment countdown begins on entry to the payment page and expires after 10 minutes unless payment succeeds. On expiry, the consumer returns to price review; the Consumer App and backend must apply the same expiry rule.
++Effective weekend days are resolved from the saved merchant-specific override when one exists; otherwise use the global selection. With no global days and no override, all occupied nights are treated as non-weekend. Never fall back to hardcoded calendar days.
++The selected day values must be valid, unique days of the week. Only authorized Super Admin users may save global or merchant-specific weekend-day configuration. All changes must be audit logged with previous/new settings, scope, editor and timestamp.
++Saved configuration changes must synchronize across the Merchant Dashboard, Merchant App, Consumer App Standard Mode, Lite Mode and booking calculation service. Re-evaluate unconfirmed pricing against current rules per the existing checkout flow; confirmed booking price snapshots remain unchanged.
+ Acceptance Criteria
+@@ -1376,2 +1412,8 @@
+ Multi-hotel checkout displays an active 10-minute countdown from payment-page entry; expiry without successful payment redirects the consumer to price review, and frontend/backend expiry handling is consistent.
++Authorized Super Admin users can configure, update and view global weekend days, including leaving the setting blank. Unauthorized users cannot modify the configuration.
++Merchant-specific weekend days take priority over global weekend days. Removing the merchant-specific setting restores the current global setting.
++If both global and merchant-specific weekend days are not configured, no weekend pricing increment applies.
++Weekend day definitions and nightly price calculations must remain consistent across the Merchant App, Consumer App and Backend.
++All configuration changes must be recorded in the Audit History, including previous and updated values, configuration scope, administrator, date and time.
++Previously confirmed booking prices and commercial terms must remain unchanged.
+ Module 19: Inventory & Availability Management (Monitoring Only)
+@@ -1712,2 +1754,3 @@
+ Platform commission must be calculated according to the applicable commission configuration.
++For hotel room pricing, use the recorded booking amount and agreed applicable commission configuration under Module 13. Weekend and peak-season rate increases do not add a separate mTrip commission rate. Preserve existing discount funding, transaction fee, refund and settlement calculations.
+ Net transaction amounts must reflect the gross transaction amount less applicable platform commission and financial adjustments.
+@@ -1863,2 +1906,3 @@
+ Authorized administrators can review and approve/reject submitted property-specific Cancellation Duration and description changes with rejection reason, decision history, merchant notification and prospective-only publication. Existing bookings and other properties are unaffected.
++Authorized Super Admin can view and maintain merchant-specific weekend-day settings, restore global inheritance and view audit history. Merchants cannot edit the day definition; other merchants are unaffected.
+ Super Administrator can view marketplace listings by supported business type.
+@@ -1892,2 +1936,3 @@
+ Booking cancellation eligibility is determined using the captured approved duration, deadline, property time zone and cancellation timestamp; booking history shows the fee and refund outcome and confirmed bookings retain their original policy.
++Booking details retain independent nightly rates, highest applicable incremental price (no stacking), eligible discounts and agreed commission. Standard Mode and Lite Mode must calculate the same price using the effective weekend days; later changes do not reprice confirmed bookings.
+ Module 14: Campaign & Promotion Management
+@@ -1906,2 +1951,3 @@
+ Super Administrator can monitor merchant-created promotions without modifying their configuration or invalidating previously claimed customer entitlements.
++Weekend and Weekday Promotions follow the effective merchant weekend days and are deducted separately under existing promotion rules.
+ Module 15: Affiliate & Influencer Management
+@@ -1956,2 +2002,3 @@
+ Super Administrator can configure Location-Based Services (LBS) settings.
++Authorized Super Admin can configure any global weekend days (default blank) and manage merchant-specific overrides with correct inheritance, cross-platform synchronization and audit history; no hardcoded weekends are used.
+ Module 19: Inventory & Availability Management
+@@ -2018,2 +2065,3 @@
+ Relevant financial administrative actions are recorded in the audit log.
++Hotel settlement uses the captured booking financial breakdown and agreed commission, without a separate weekend or peak-season commission rate.
+ Module 25: Wallet Management
+@@ -2047,2 +2095,3 @@
+ Configuration Management Service
++Hotel pricing integration: use a single authoritative effective weekend-day configuration and consistent per-night pricing calculation across the Super Admin Portal, Merchant Dashboard, Merchant App, Consumer App Standard Mode, Lite Mode and backend booking services. Capture applied configuration and price components at booking confirmation.
+ File Storage Service (Merchant Documents)
+@@ -2144,2 +2193,5 @@
+ Aligned with Merchant App PRD v1.0.16. Added property-level Cancellation Duration (HH:MM) and Cancellation Description review/approval in Module 12, post-approval routing in Module 11, booking-specific deadline and audit visibility in Module 13, refund calculation and reconciliation in Module 24, platform template clarification in Module 18, related scenario and acceptance criteria, and pending Product/Finance decisions. Existing commercial and no-show rules remain unchanged.
++1.0.23
++Dec 22, 2026
++Added global and merchant-specific weekend day configurations with a blank default (Modules 18 and 12). Defined percentage-based and fixed-amount pricing increments, pricing priority, multi-night booking calculations, applicable discounts and agreed mTrip commission (Module 13). Updated promotion and financial rules, acceptance criteria and open issues accordingly
+ Open Issues
