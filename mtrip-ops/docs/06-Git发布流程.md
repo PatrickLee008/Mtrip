@@ -1,54 +1,21 @@
 # Git 发布流程
 
-## 发布为什么需要 Git
+## 常规发布
 
-Mtrip 的自动部署脚本 `scripts/auto-deploy.sh` 本身就是以 Git 为入口:
+1. 确认服务器分支、HEAD 和工作区。自动部署只允许干净工作区快进，忽略 deploy/web 下的发布产物。日常部署无需提前 Pull，避免挂载源码提前变化。
+2. 点击“预检发布范围”。Ops 执行 `scripts/auto-deploy.sh --dry-run --apply-db`，获取当前分支远端信息，比对上次成功发布点，读取迁移账本。预检不合并代码，不构建、迁移或重启。
+3. 按风险单独执行数据库备份。自动部署不会代为执行数据库备份。
+4. 确认执行自动部署。Ops 运行 `scripts/auto-deploy.sh --apply-db`，重新比对范围，按需预构建网页与镜像、执行待办迁移、切换服务并探活，再更新网页并复查。移动端只发布 H5。
+5. 核对本次结果和成功点。服务或网页切换后每轮探活最多 5 次，间隔 2 秒。需要时使用手动复查。切换失败会尝试恢复，已执行的迁移不会自动回退。
 
-1. 检查工作区必须干净。
-2. `git fetch origin <branch>`。
-3. 判断本地是否落后远端。
-4. 只允许 `ff-only` 快进。
-5. 根据 before/after diff 决定前端构建、后端重启、APP 孪生池同步、网关重启和 DB 告警。
+## 指定目标与手动操作
 
-因此 Ops 发布页新增 Git 操作区,用于在部署前明确仓库状态。
+- 指定目标使用服务器当前工作区，跳过拉取和洁净检查，可能带入未提交的内容。预检只看计划，执行才确认。dev 默认不迁移，prod 默认会执行待办迁移。指定发布不更新自动发布成功点。
+- 商户 H5 选 merchant-app，商户 Web 选 merchant-web。后端主池与 APP 池需分别选择。服务切换可联动刷新网关。
+- Git 状态、Fetch 和最近提交用于排查。高级操作 Pull 只允许快进。单服务日志、重启和重建直接执行 mtrip.sh，不走自动部署流程。
 
-## 当前 Ops 已接入
+## 权限与结果
 
-- Git 状态:`git status -sb`
-- Fetch:`git fetch --prune origin`
-- Pull:`git pull --ff-only`
-- 最近提交:`git log --oneline -8`
-- 发布 dry-run:`scripts/auto-deploy.sh --dry-run`
-- DB 备份:`scripts/db-backup.sh`
-- Health:`deploy/mtrip.sh health`
-- 单服务操作:`mtrip.sh logs/restart/build <service>`
+仅运维和管理员可进入发布页。动作开关关闭时不执行命令，开启后仍受白名单、权限和 CSRF 校验限制，命令执行记录见操作审计。
 
-所有命令都走白名单,页面不能传任意 shell。
-
-## 安全策略
-
-- 默认 `enableActions=false`,页面只展示状态。
-- 开启动作后,Git pull 也只允许 `--ff-only`,不做 rebase、merge commit、reset。
-- 如果工作区 dirty,发布页会提示,不建议继续 pull/deploy。
-- 所有动作写 `data/audit.log`。
-
-## 后续完整发布编排
-
-目标流程:
-
-1. Git status:确认分支、HEAD、dirty 状态。
-2. Git fetch:拉远端引用。
-3. Dry-run:展示会变更哪些服务。
-4. DB backup:发布前备份。
-5. Deploy:执行 `auto-deploy.sh`。
-6. Health:发布后健康检查。
-7. Release manifest:写入 `deploy/release.json`。
-8. Audit:保存完整发布记录。
-
-单服务发布目标:
-
-1. 选择服务。
-2. 展示该服务最近提交/相关 diff。
-3. 选择 restart 或 build。
-4. 自动检测是否需要同步 `*-app` 孪生服务。
-5. 执行后检查 health 与日志错误。
+部署命令整体限时 15 分钟。预检通过、占锁跳过和发布成功分别展示。超时或信息不完整时先核对审计、服务器进程和发布记录，再判断是否重试。原始输出中可能有较早的警告，不能仅凭单次探活或标准错误输出判断最终状态。

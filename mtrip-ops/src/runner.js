@@ -9,7 +9,7 @@ import { knownServices } from './collectors.js';
 const DEPLOY_TIMEOUT = 15 * 60 * 1000;
 
 /** 可作为 auto-deploy.sh 强制发布目标的前端工程(与该脚本的 FE_WEBS 一致) */
-const FRONTEND_TARGETS = ['admin-web', 'merchant-web', 'supplier-web', 'client-app'];
+const FRONTEND_TARGETS = ['admin-web', 'merchant-web', 'supplier-web', 'client-app', 'merchant-app'];
 
 const BASE_COMMANDS = {
   // --apply-db 开启迁移。部署模式由脚本读取 deploy/.env，预览与执行使用相同规则。
@@ -69,7 +69,7 @@ export async function runWhitelistedCommand(config, name, payload = {}, actor = 
   const who = { user: actor.user || '-', ip: actor.ip || '-' };
 
   if (!config.enableActions) {
-    return { ok: false, code: 403, stdout: '', stderr: 'Actions are disabled. Set enableActions=true to allow command execution.' };
+    return { name, ok: false, code: 403, stdout: '', stderr: 'Actions are disabled. Set enableActions=true to allow command execution.' };
   }
 
   let spec = BASE_COMMANDS[name]?.(config);
@@ -82,14 +82,18 @@ export async function runWhitelistedCommand(config, name, payload = {}, actor = 
   if (!spec) {
     // 未知/越权命令也要留痕:这类请求往往就是探测行为
     await appendAudit(config, { ...who, type: 'command-rejected', name, payload });
-    return { ok: false, code: 404, stdout: '', stderr: `Unknown or forbidden command: ${name}` };
+    return { name, ok: false, code: 404, stdout: '', stderr: `Unknown or forbidden command: ${name}` };
   }
 
   await appendAudit(config, { ...who, type: 'command-start', name, payload, command: spec.command, args: spec.args, cwd: spec.cwd });
 
   return new Promise((resolve) => {
     execFile(spec.command, spec.args, { cwd: spec.cwd, timeout: spec.timeout || 180000, maxBuffer: 1024 * 1024 * 4 }, async (error, stdout, stderr) => {
-      const result = { ok: !error, code: error?.code ?? 0, stdout: String(stdout || ''), stderr: String(stderr || error?.message || '') };
+      const interrupted = Boolean(error?.killed || error?.signal || error?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
+      const result = {
+        name, ok: !error, interrupted, code: error ? (error.code ?? error.signal ?? 'interrupted') : 0,
+        stdout: String(stdout || ''), stderr: String(stderr || error?.message || '')
+      };
       await appendAudit(config, { ...who, type: 'command-end', name, payload, ok: result.ok, code: result.code });
       resolve(result);
     });

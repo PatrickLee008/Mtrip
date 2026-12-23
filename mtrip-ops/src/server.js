@@ -73,7 +73,8 @@ async function serveStatic(res, pathname) {
     return;
   }
   const body = await fs.readFile(file);
-  const type = pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/octet-stream';
+  const type = pathname.endsWith('.css') ? 'text/css; charset=utf-8'
+    : pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'application/octet-stream';
   res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' });
   res.end(body);
 }
@@ -100,22 +101,15 @@ function clientIp(req) {
   return forwarded || req.socket.remoteAddress || '-';
 }
 
-/**
- * 只接受 POST 的路径。登录后是用 302(GET)跳回 next 的,
- * 把这些路径塞进 next 会 404 —— 例如会话过期时用户正好点了「执行 health」,
- * next 就成了 /actions/mtrip-health,登录后 GET 它必然找不到。
- */
-const POST_ONLY_PREFIXES = ['/actions/', '/users/', '/logout'];
-
-/**
- * 登录后的跳转目标:必须是站内相对路径(防开放重定向),
- * 且必须是一个能用 GET 打开的页面(防跳到只收 POST 的动作端点)。
- */
-function safeNext(value) {
-  const next = String(value || '');
-  if (!next.startsWith('/') || next.startsWith('//')) return '/';
-  if (POST_ONLY_PREFIXES.some((prefix) => next.startsWith(prefix))) return '/';
-  return next;
+// 两条登录路径共用同一份页面白名单。next 只保留站内页面和查询参数，不重放动作。
+function safeNext(value, user) {
+  if (!value || !value.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(value)) return '/';
+  const page = value.split(/[?#]/, 1)[0];
+  if (!/^\/(?:services|logs|audit|actions|users|docs(?:\/0[1-7])?)?$/.test(page)) return '/';
+  if (user && page === '/actions' && !can(user, 'action')) return '/';
+  if (user && page === '/users' && !can(user, 'admin')) return '/';
+  // URL 负责把中文等查询内容编码为合法的 Location 响应头。
+  return page + new URL(value, 'http://localhost').search;
 }
 
 function filtersFrom(url) {
@@ -147,9 +141,11 @@ async function renderActionsWithResult(res, user, result, selected = {}) {
 // 鉴权处理
 // ---------------------------------------------------------------------------
 
-async function handleLogin(req, res, url) {
+async function handleLogin(req, res, url, session) {
   if (req.method === 'GET') {
-    send(res, 200, renderLogin({ next: safeNext(url.searchParams.get('next')) }));
+    const next = safeNext(url.searchParams.get('next'), session);
+    if (session) return redirect(res, next);
+    send(res, 200, renderLogin({ next }));
     return;
   }
 
@@ -164,7 +160,7 @@ async function handleLogin(req, res, url) {
   }
 
   const sid = createSession(result.user, ip);
-  redirect(res, next, { 'set-cookie': sessionCookie(sid) });
+  redirect(res, safeNext(next, result.user), { 'set-cookie': sessionCookie(sid) });
 }
 
 /**
@@ -224,14 +220,15 @@ async function handle(req, res) {
       return;
     }
 
+    res.setHeader('Cache-Control', 'no-store');
+    const sid = parseCookies(req.headers.cookie)[cookieName()];
+    const session = getSession(config, sid);
     if (url.pathname === '/login') {
-      await handleLogin(req, res, url);
+      await handleLogin(req, res, url, session);
       return;
     }
 
     // —— 以下全部需要登录 ——
-    const sid = parseCookies(req.headers.cookie)[cookieName()];
-    const session = getSession(config, sid);
     if (!session) {
       if (url.pathname.startsWith('/api/')) {
         sendJson(res, 401, { error: 'unauthorized' });
@@ -276,13 +273,17 @@ async function handle(req, res) {
       if (url.pathname === '/actions/service') {
         const service = String(form.get('service') || '');
         const command = String(form.get('command') || '');
+        if (!['service-logs', 'service-restart', 'service-build'].includes(command)) {
+          return send(res, 400, '请选择单服务操作');
+        }
         await renderActionsWithResult(res, session, await runWhitelistedCommand(config, command, { service }, actor), { service });
         return;
       }
       if (url.pathname === '/actions/deploy-target') {
         const target = String(form.get('target') || '');
-        // 同一个表单两个 submit 按钮:mode=dry 走预检,其余一律真发布
-        const name = form.get('mode') === 'dry' ? 'deploy-target-dry' : 'deploy-target';
+        const mode = form.get('mode');
+        if (mode !== 'dry' && mode !== 'run') return send(res, 400, '请选择预检或发布');
+        const name = mode === 'dry' ? 'deploy-target-dry' : 'deploy-target';
         await renderActionsWithResult(res, session, await runWhitelistedCommand(config, name, { target }, actor), { target });
         return;
       }
@@ -403,6 +404,7 @@ async function handle(req, res) {
 await fs.mkdir(config.dataDir, { recursive: true });
 await bootstrap(config);
 
-http.createServer(handle).listen(config.port, config.host, () => {
-  console.log(`Mtrip Ops listening on http://${config.host}:${config.port}`);
+const server = http.createServer(handle);
+server.listen(config.port, config.host, () => {
+  console.log(`Mtrip Ops listening on http://${config.host}:${server.address().port}`);
 });

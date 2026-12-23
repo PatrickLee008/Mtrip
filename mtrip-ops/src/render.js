@@ -10,21 +10,25 @@ export function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
+function icon(path) {
+  return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
+
 // 导航按权限过滤:viewer 看不到「发布」,非 admin 看不到「用户」。
 // 这只是界面收敛,真正的拦截在 server.js 的路由权限表 —— 两处都要有。
 function nav(user) {
   const links = [
-    ['/', '总览', 'view'],
-    ['/services', '服务', 'view'],
-    ['/logs', '日志', 'view'],
-    ['/actions', '发布', 'action'],
-    ['/audit', '审计', 'view'],
-    ['/users', '用户', 'admin'],
-    ['/docs', '计划', 'view']
+    ['/', '总览', 'view', 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
+    ['/services', '服务', 'view', 'M3 3h18v7H3z M3 14h18v7H3z M7 6.5h1 M7 17.5h1'],
+    ['/logs', '日志', 'view', 'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3'],
+    ['/actions', '发布', 'action', 'M12 16V3 M6 9l6-6 6 6 M4 15v5h16v-5'],
+    ['/audit', '审计', 'view', 'M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 11l3 3 5-5'],
+    ['/users', '用户', 'admin', 'M15 21v-2a6 6 0 0 0-12 0v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M16 4a4 4 0 0 1 0 7 M18 15q4 1 4 6'],
+    ['/docs', '计划', 'view', 'M5 4h14v17H5z M9 2v4 M15 2v4 M5 9h14 M9 14l2 2 4-4']
   ];
   return links
     .filter(([, , perm]) => can(user, perm))
-    .map(([href, label]) => `<a href="${href}">${label}</a>`)
+    .map(([href, label, , glyph]) => `<a href="${href}">${icon(glyph)}${label}</a>`)
     .join('\n    ');
 }
 
@@ -72,10 +76,16 @@ export function layout(title, body, user = null) {
     document.body.dataset.theme = opsTheme;
     document.body.dataset.density = opsDensity;
   </script>
+  <header class="mobile-bar" hidden>
+    <button type="button" aria-label="打开导航" aria-expanded="false" aria-controls="mobile-nav" aria-haspopup="dialog">${icon('M3 5h18 M3 12h18 M3 19h18')}</button>
+    <strong>Mtrip Ops</strong><span>${escapeHtml(title)}</span>
+  </header>
+  <dialog id="mobile-nav" aria-label="运维导航"></dialog>
   <div class="shell">
     <aside class="rail">
       <div class="brand"><span class="brand-mark">MO</span><div><strong>Mtrip Ops</strong><small>Control room</small></div></div>
-      <nav>${nav(user)}</nav>
+      <button class="rail-close" type="button" aria-label="收起导航">${icon('M5 5l14 14 M19 5L5 19')}</button>
+      <nav aria-label="主导航">${nav(user)}</nav>
       ${themeSwitcher()}
       ${railUser(user)}
     </aside>
@@ -98,12 +108,61 @@ function serviceScore(row) {
   return 'neutral';
 }
 
+// 退出码反映命令状态。部署是否完成还要看脚本的最终标记，不能按 stderr 是否为空判断。
+export function actionSummary({ name, ok, interrupted, stdout = '', stderr = '' }) {
+  const dry = name === 'deploy-dry-run' || name === 'deploy-target-dry';
+  const deploy = dry || name === 'deploy-auto' || name === 'deploy-target';
+  const unknown = ['warn', '结果待核实', '请核对操作审计、服务器进程和发布记录，再决定是否重试。'];
+  if (interrupted) return ['warn', '命令中断或超时，结果待核实', unknown[2]];
+  if (!deploy) {
+    const label = { 'db-backup': '数据库备份', 'mtrip-health': '全局健康检查' }[name] || '命令执行';
+    return ok ? ['good', label + '成功', '详细信息见命令输出。'] : ['bad', label + '失败', '请检查命令输出。'];
+  }
+
+  const last = stdout.trimEnd().split('\n').pop();
+  if (!ok) {
+    const title = dry ? '预检失败' : '发布失败';
+    if (stderr.includes('回退未全部成功')) return ['bad', title, '回退未完成，请先核对恢复资料和服务状态。'];
+    if (stdout.includes('已恢复切换前的版本')) return ['bad', title, '已恢复切换前的版本，已执行的迁移保留。'];
+    if (/\[FAIL\].*预构建/.test(stderr)) return ['bad', title, '预构建阶段停止，尚未执行本轮迁移或切换。'];
+    if (stderr.includes('数据库迁移失败')) return ['bad', title, '请核对迁移账本，部分数据库变更可能已生效。'];
+    return ['bad', title, '请检查命令输出，确认失败阶段和恢复情况。'];
+  }
+  if (last.includes('已有一个 auto-deploy 在运行') && last.endsWith('本次跳过')) {
+    return ['warn', '本次已跳过', '已有部署任务在运行，请等待该任务结束。'];
+  }
+  if (last.endsWith('代码与上次成功发布点一致，无需部署')) return ['good', '无需部署', '代码与成功版本一致。'];
+  if (dry) {
+    return last.includes('[dry-run] 仅打印决策')
+      ? ['good', '预检完成，尚未发布', '请核对下方发布范围和迁移计划。实际执行时会重新比对。']
+      : unknown;
+  }
+  if (!last.includes('[OK] 自动部署完成:') || /\[FAIL\]/.test(stderr)) return unknown;
+  const migrated = stdout.match(/全部迁移成功，共执行 (\d+) 个版本，完整账本复核通过/);
+  const db = migrated ? '已执行 ' + migrated[1] + ' 项迁移，账本已复核。' : '';
+  const retry = stdout.match(/第 ([2-5]) 次探活通过，服务已就绪/);
+  const recovered = retry ? '探活重试后恢复（第 ' + retry[1] + ' 次通过）。' : '';
+  if (name === 'deploy-target') return ['good', '指定目标发布完成', recovered + db + '未更新自动发布成功点。'];
+  const point = stdout.match(/\[OK\] 已记录完整发布成功点: ([a-f0-9]{7,40})\s*$/m);
+  return point ? ['good', '发布成功 · ' + point[1], recovered + db + '已记录完整发布成功点。'] : unknown;
+}
+
+function resultPanel(result) {
+  if (!result) return '';
+  const [tone, title, detail] = actionSummary(result);
+  return `<section class="panel action-result ${tone}" role="status">
+    <div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p></div>
+    <a href="#command-output">查看命令输出 ↓</a>
+  </section>`;
+}
+
 function commandOutput(result) {
-  if (!result) return '尚未执行命令。默认禁用动作,需在 ops.config.json 设置 enableActions=true。';
+  if (!result) return '尚未执行命令。';
   if (typeof result === 'string') return result;
   const sections = [result.stdout?.trimEnd()];
   if (result.stderr) sections.push(`标准错误输出（单独收集，可能包含较早的警告）\n${result.stderr.trimEnd()}`);
-  sections.push(result.ok ? '[OK] 命令执行成功' : '[FAIL] 命令执行失败');
+  const [tone, title] = actionSummary(result);
+  sections.push('[' + { good: 'OK', bad: 'FAIL', warn: 'WARN' }[tone] + '] ' + title);
   return sections.filter(Boolean).join('\n\n');
 }
 
@@ -245,8 +304,9 @@ export function renderLogs({ files, services, filters, rows, selected, content, 
 }
 
 function deployTargetOptions(groups, selected = '') {
+  const labels = { 'client-app': '消费者 H5 · client-app', 'merchant-app': '商户 H5 · merchant-app', 'merchant-web': '商户 Web · merchant-web' };
   return groups.map((group) => `<optgroup label="${escapeHtml(group.label)}">${
-    group.targets.map((target) => `<option value="${escapeHtml(target)}" ${target === selected ? 'selected' : ''}>${escapeHtml(target)}</option>`).join('')
+    group.targets.map((target) => `<option value="${escapeHtml(target)}" ${target === selected ? 'selected' : ''}>${escapeHtml(labels[target] || target)}</option>`).join('')
   }</optgroup>`).join('');
 }
 
@@ -257,59 +317,61 @@ export function renderActions({ config, result, services, selectedService, selec
     : '';
   // 工作区脏时 ff-only 会中止,提前提示,省得点了才在输出里看到失败
   const dirtyWarn = git?.dirty
-    ? `<section class="risk-banner"><strong>工作区有 ${git.dirtyCount} 个未提交改动</strong><span>「自动部署」走 ff-only 策略,会在洁净门禁处直接中止(<code>deploy/web</code> 下的发布产物已被排除,不计入)。请先处理,或改用下方「指定目标发布」——它跳过门禁,直接用当前工作区内容发布。</span></section>`
+    ? `<section class="risk-banner"><strong>工作区有 ${git.dirtyCount} 个未提交改动</strong><span>「自动部署」走 ff-only 策略,会在洁净门禁处直接中止(<code>deploy/web</code> 下的发布产物已被排除,不计入)。请先处理改动再自动部署。指定发布可能携带未提交内容。</span></section>`
     : '';
 
   return layout('发布', `
     <header class="page-head"><div><p class="eyebrow">Release desk</p><h1>发布管理</h1><p>分支 <code>${escapeHtml(git?.branch || 'unknown')}</code> · HEAD <code>${escapeHtml(git?.sha || 'unknown')}</code> · 动作开关 <code>enableActions=${escapeHtml(config.enableActions)}</code></p></div><a class="button secondary" href="/audit">查看审计</a></header>
     ${disabledBanner}
     ${dirtyWarn}
-    <section class="release-flow">
-      <div><b>1</b><span>查看 Git 状态</span></div><div><b>2</b><span>发布预检 dry-run</span></div><div><b>3</b><span>数据库备份</span></div><div><b>4</b><span>自动部署 / 指定发布</span></div><div><b>5</b><span>Health 验证</span></div>
+    ${resultPanel(result)}
+    <section class="release-flow" aria-label="建议操作顺序">
+      <div><b>1</b>核对分支</div><div><b>2</b>预检范围</div><div><b>3</b>按需单独备份</div><div><b>4</b>确认发布</div><div><b>5</b>查看最终结果</div>
     </section>
 
     <section class="deploy-grid">
       <article class="panel deploy-card primary">
         <div class="deploy-head"><h2>自动部署</h2><span class="badge warn">高风险</span></div>
-        <p><strong>比对变更 → 预构建网页和镜像 → 迁移数据库 → 切换服务和网页 → 探活并记录成功点</strong></p>
+        <p>自动获取远端代码，与上次成功发布点比对。<strong>无需先 Pull。</strong> 工作区须干净，分支只允许快进。</p>
         <ul class="deploy-notes">
-          <li>只允许干净工作区快进。即使代码已是最新，也会比对上次成功点和迁移账本。</li>
-          <li>预构建失败会立即停止。切换后探活失败会尝试恢复原网页、源码和服务，保留已完成的迁移。</li>
-          <li>服务及共享包根目录下的测试不触发部署。共享业务逻辑变更会同步 APP 孪生。</li>
-          <li><code>--apply-db</code> 开启迁移，部署模式取自 <code>deploy/.env</code>，默认 dev。</li>
-          <li><code>.env</code> 和 Compose 配置变更仍需人工核对并重建容器。</li>
+          <li>预检只分析影响并读取迁移账本，不合并代码、构建、迁移或重启。正式发布时重新比对。</li>
+          <li>先按需预构建网页和镜像，再执行待办迁移。预构建失败会停止发布。</li>
+          <li>按变更切换服务并探活，再更新网页并复查。全部通过后记录成功点。切换失败会尝试恢复，已执行的迁移保留。</li>
+          <li>共享业务改动会同步 APP 池。移动端只发布 H5，原生安装包另行构建。</li>
         </ul>
         <div class="deploy-actions">
-          <form method="post" action="/actions/deploy-dry-run">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>预检 dry-run</button></form>
-          <form method="post" action="/actions/deploy-auto" onsubmit="return confirm('将预构建网页和镜像，再执行数据库迁移、切换服务和网页并探活。回退会保留已执行的迁移。确认继续?')">${csrfField(user)}<button type="submit" ${disabled ? 'disabled' : ''}>执行自动部署</button></form>
+          <form method="post" action="/actions/deploy-dry-run">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>预检发布范围</button></form>
+          <form method="post" action="/actions/deploy-auto" onsubmit="return confirm('将按最新变更执行自动部署，包括待办迁移。数据库需单独备份，回退时保留已执行的迁移。确认继续？')">${csrfField(user)}<button type="submit" ${disabled ? 'disabled' : ''}>执行自动部署</button></form>
         </div>
-        <p class="small-text">先跑一次 dry-run 看决策,确认无误再执行。构建耗时上限 15 分钟。</p>
+        <p class="small-text">整条部署命令限时 15 分钟。超时后请先核实服务器状态。</p>
       </article>
 
       <article class="panel deploy-card">
         <div class="deploy-head"><h2>指定目标发布</h2><span class="badge warn">高风险</span></div>
-        <p>执行 <code>scripts/auto-deploy.sh &lt;目标&gt;</code>:<strong>跳过 git 拉取、落后判断与工作区洁净门禁</strong>,直接用当前工作区内容发布指定项目。</p>
+        <p>直接使用<strong>服务器当前工作区</strong>，跳过远端拉取、版本比对和洁净检查，可能包含未提交改动。</p>
         <ul class="deploy-notes">
-          <li>前端构建成功后更新站点并探活。指定发布不推进自动发布成功点。</li>
-          <li>后端在 dev 模式重启，在 prod 模式重建。要同步 APP 池，请另行发布对应的 <code>*-service-app</code>。</li>
-          <li>服务切换后会刷新网关，避免缓存旧 IP。</li>
+          <li>网页构建后更新站点并探活。消费者和商户移动端均只发布 H5。</li>
+          <li>主池和 APP 池需分别选择。服务切换会联动刷新网关。</li>
+          <li>dev 默认重启服务，不执行迁移。prod 默认重建服务并执行待办迁移。请先预检确认模式。</li>
+          <li>指定发布不会更新自动发布成功点。</li>
         </ul>
-        <form class="deploy-target-form" method="post" action="/actions/deploy-target" onsubmit="return confirm('将对所选目标执行真实发布。确认继续?')">
+        <form class="deploy-target-form" method="post" action="/actions/deploy-target"
+          onsubmit="return event.submitter?.value === 'dry' || (event.submitter?.value === 'run' &amp;&amp; confirm('确认发布 ' + this.elements.target.value + '？将使用服务器当前工作区，prod 模式还会执行待办迁移。'))">
           ${csrfField(user)}
-          <select name="target">${deployTargetOptions(deployGroups, selectedTarget)}</select>
-          <button class="secondary" type="submit" name="mode" value="dry" ${disabled ? 'disabled' : ''} formnovalidate>预检</button>
-          <button type="submit" name="mode" value="run" ${disabled ? 'disabled' : ''}>立即发布</button>
+          <select name="target" aria-label="发布目标">${deployTargetOptions(deployGroups, selectedTarget)}</select>
+          <button class="secondary" type="submit" name="mode" value="dry" ${disabled ? 'disabled' : ''}>预检</button>
+          <button type="submit" name="mode" value="run" ${disabled ? 'disabled' : ''}>发布所选目标</button>
         </form>
       </article>
     </section>
 
     <section class="release-grid">
-      <article class="panel release-card git-card"><h2>Git 仓库</h2><div class="git-state ${git?.dirty ? 'dirty' : 'clean'}">${git?.dirty ? `工作区有 ${git.dirtyCount} 个改动` : '工作区干净'}</div><p class="mono small-text">${escapeHtml(git?.remoteLine || '')}</p><div class="deploy-actions"><form method="post" action="/actions/git-status">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>Git 状态</button></form><form method="post" action="/actions/git-fetch">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>Fetch</button></form><form method="post" action="/actions/git-pull-ff-only">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>Pull --ff-only</button></form></div></article>
-      <article class="panel release-card"><h2>发布前备份</h2><p>执行 <code>scripts/db-backup.sh</code>,生成 MySQL 逻辑备份。<strong>高风险发布前建议先跑。</strong></p><form method="post" action="/actions/db-backup">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>执行备份</button></form></article>
-      <article class="panel release-card"><h2>全局健康检查</h2><p>执行 <code>deploy/mtrip.sh health</code>,验证主池、网关与 APP 孪生池。<strong>发布后建议立即跑。</strong></p><form method="post" action="/actions/mtrip-health">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>执行 health</button></form></article>
+      <article class="panel release-card git-card"><h2>Git 仓库</h2><div class="git-state ${!git?.ok || git.dirty ? 'dirty' : 'clean'}">${!git?.ok ? 'Git 状态不可用' : git.dirty ? `工作区有 ${git.dirtyCount} 个改动` : '工作区干净'}</div><p class="mono small-text">${escapeHtml(git?.remoteLine || '')}</p><div class="deploy-actions"><form method="post" action="/actions/git-status">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>Git 状态</button></form><form method="post" action="/actions/git-fetch">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>Fetch</button></form></div><details><summary>高级操作</summary><p>手动拉取会提前更新挂载源码。</p><form method="post" action="/actions/git-pull-ff-only" onsubmit="return confirm('将直接更新服务器工作区，确认手动 Pull？')">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>Pull --ff-only</button></form></details></article>
+      <article class="panel release-card"><h2>发布前备份</h2><p>自动部署不包含数据库备份。高风险变更建议先单独生成 MySQL 逻辑备份。</p><form method="post" action="/actions/db-backup">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>单独备份数据库</button></form></article>
+      <article class="panel release-card"><h2>全局健康检查</h2><p>服务或网页切换后会自动探活，每轮最多 5 次，间隔 2 秒。需要时可手动复查主池、网关和 APP 池。</p><form method="post" action="/actions/mtrip-health">${csrfField(user)}<button class="secondary" type="submit" ${disabled ? 'disabled' : ''}>手动复查</button></form></article>
       <article class="panel release-card service-action"><h2>单服务操作(mtrip.sh)</h2><p>不经 auto-deploy,直接对单个容器做操作:看日志、热重启、单服务 build。</p><form method="post" action="/actions/service">${csrfField(user)}<select name="service">${serviceOptions(services, selectedService)}</select><select name="command"><option value="service-logs">查看容器日志</option><option value="service-restart">热重启服务</option><option value="service-build">单服务 build</option></select><button type="submit" ${disabled ? 'disabled' : ''}>执行</button></form></article>
       <article class="panel wide git-log"><div class="panel-head"><h2>最近提交</h2><span>git log --oneline -8</span></div><pre>${escapeHtml(git?.log || git?.error || '暂无 Git 信息')}</pre></article>
-      <article class="panel wide"><div class="panel-head"><h2>命令输出</h2><span>audit: data/audit.log</span></div><pre>${escapeHtml(commandOutput(result))}</pre></article>
+      <article id="command-output" class="panel wide"><div class="panel-head"><h2>命令输出</h2><span>audit: data/audit.log</span></div><pre>${escapeHtml(commandOutput(result))}</pre></article>
     </section>`, user);
 }
 

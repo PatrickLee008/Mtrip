@@ -272,7 +272,11 @@ export function parseCookies(header) {
   for (const part of String(header || '').split(';')) {
     const idx = part.indexOf('=');
     if (idx < 0) continue;
-    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    try {
+      out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    } catch {
+      // 无效 Cookie 按缺失处理，其他 Cookie 仍可正常读取。
+    }
   }
   return out;
 }

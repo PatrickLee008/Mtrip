@@ -512,14 +512,14 @@ export async function collectGitInfo(config) {
   const [branch, sha, status, remote, log] = await Promise.all([
     run(['rev-parse', '--abbrev-ref', 'HEAD']),
     run(['rev-parse', '--short=12', 'HEAD']),
-    run(['status', '--short']),
+    run(['status', '--short', '--', '.', ':!deploy/web']),
     run(['status', '-sb']),
     run(['log', '--oneline', '-8'])
   ]);
   const remoteLine = remote.stdout.split(/\r?\n/)[0] || '';
   const dirtyFiles = status.stdout.split(/\r?\n/).filter(Boolean);
   return {
-    ok: branch.ok && sha.ok,
+    ok: branch.ok && sha.ok && status.ok,
     branch: branch.stdout.trim() || 'unknown',
     sha: sha.stdout.trim() || 'unknown',
     dirty: dirtyFiles.length > 0,
