@@ -1,0 +1,20 @@
+.gallery { width: 375px; height: 272px; margin: -8px -16px 22px; }
+.gallery .hotel-photo, .overview-photo .hotel-photo { width: 100%; height: 100%; border-radius: 0; }
+.overview-photo { height: 170px; border-radius: 14px; overflow: hidden; }
+.property-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; color: #4169ed; font-size: 15px; font-weight: 600; margin-top: 14px; }
+.edit { margin-top: 14px; padding-top: 14px; border-top: 1px solid #dce5ff; gap: 8px; font-size: 14px; }
+.edit .accent { max-width: 40%; }
+.tabs { margin: 14px 0; border-bottom: 1px solid #ccd8f6; }
+.tab { display: inline-block; margin-right: 22px; padding: 14px 4px; color: #53637a; }
+.selected { color: #4169ed; border-bottom: 2px solid #4169ed; font-weight: 600; }
+.room-card, .review { margin-bottom: 18px; overflow: hidden; }
+.room-title { font-size: 19px; font-weight: 700; margin-bottom: 4px; }
+.room-intro .hotel-photo { height: 175px; width: 343px; margin: -18px -18px 14px; border-radius: 0; }
+.lite .room-intro { display: flex; gap: 14px; }
+.lite .room-intro .hotel-photo { margin: 0; height: 96px; width: 96px; border-radius: 12px; }
+.rate { border-top: 1px solid #dce5ff; margin-top: 12px; padding-top: 10px; }
+.rate-link { color: #4169ed; font-size: 16px; font-weight: 600; padding: 14px 0 4px; }
+.extra, .rate-details { margin-top: 10px; }
+.rate-details .row { margin-top: 8px; font-size: 15px; }
+.subtotal { font-weight: 700; border-top: 1px solid #dce5ff; padding-top: 10px; }
+.info-line { padding: 10px 0; white-space: pre-wrap; }

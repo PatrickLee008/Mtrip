@@ -10,10 +10,18 @@ for (const name of ['hotels', 'food', 'cars', 'package']) {
 fs.copyFileSync(path.join(source, 'images/logo.png'), path.join(target, 'images/logo.png'));
 const resources = {};
 for (const locale of ['en-US', 'my-MM', 'zh-CN']) {
-  const { tab, home, common } = require(path.join(source, 'i18n', locale + '.json'));
+  const { tab, home, common, hotels: h } = require(path.join(source, 'i18n', locale + '.json'));
+  const { demo, ...results } = h.results;
+  const { title, checkIn, checkOut, guests, guestParts, myanmarCitizen, citizenTip,
+    search, stayLonger, nights, longStay, filter, lite, detail } = h;
+  const { preview, ...liteLabels } = lite;
   resources[locale] = {
     tab, common, lite: home.lite, quickAction: home.quickAction,
     comingSoon: home.comingSoon, perNight: home.stays.perNight,
+    hotels: { title, checkIn, checkOut, guests, guestParts, myanmarCitizen, citizenTip,
+      search, stayLonger, nights, longStay, results, filter, lite: liteLabels,
+      detail: { tabs: detail.tabs, rooms: detail.rooms, reviews: { noReviews: detail.reviews.noReviews },
+        nearby: { modes: detail.nearby.modes } } },
   };
 }
 fs.writeFileSync(path.join(target, 'locales.json'), JSON.stringify(resources, null, 2) + '\n');

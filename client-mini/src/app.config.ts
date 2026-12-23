@@ -1,6 +1,6 @@
 export default defineAppConfig({
   pages: ['pages/home/index', 'pages/my-pick/index', 'pages/promotions/index', 'pages/more/index'],
-  subPackages: [{ root: 'packages/hotel', pages: ['list/index'] }],
+  subPackages: [{ root: 'packages/hotel', pages: ['search/index', 'list/index', 'detail/index'] }],
   window: {
     navigationBarBackgroundColor: '#ebf0ff',
     navigationBarTextStyle: 'black',

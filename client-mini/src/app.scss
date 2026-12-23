@@ -50,8 +50,15 @@ page {
 .field { flex: 1; min-width: 0; margin-right: 8px; }
 .notice { margin: 12px 0; font-size: 15px; color: #704724; }
 .hotel { padding: 12px; margin-bottom: 14px; }
-.photo { width: 98px; height: 100px; border-radius: 14px; background: #d9e1fb; }
+.hotel-photo { width: 98px; height: 100px; position: relative; border-radius: 14px; overflow: hidden; background: #d9e1fb; }
+.photo { width: 100%; height: 100%; display: block; }
+.image-note { position: absolute; bottom: 8px; left: 8px; color: white; background: rgba(12,24,48,.65); border-radius: 8px; font-size: 11px; padding: 2px 6px; }
 .hotel-body { flex: 1; margin-left: 14px; min-width: 0; overflow-wrap: anywhere; }
-.hotel-body text { display: block; }
 .hotel-name { font-weight: bold; color: #061c34; }
-.price { margin-top: 6px; font-weight: bold; color: #0036ad; }
+.hotel-meta { font-size: 13px; margin: 5px 0; }
+.stars { letter-spacing: 1px; color: #dc8600; margin-right: 8px; }
+.price { margin-top: 6px; font-weight: bold; color: $primary; }
+.unit { font-size: 14px; color: #67718a; font-weight: 400; }
+.offer { background: #eff3ff; color: #3459ce; font-size: 14px; line-height: 1.65; padding: 9px 12px; border-radius: 12px; margin: 9px 0; }
+.was { text-decoration: line-through; color: #64748b; margin-right: 6px; }
+.now { font-weight: 700; color: #061c34; }
