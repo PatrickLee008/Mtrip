@@ -17,7 +17,8 @@
       "bundleIdentifier": "com.mtrip.merchantapp"
     },
     "android": {
-      "package": "com.mtrip.merchantapp"
+      "package": "com.mtrip.merchantapp",
+      "icon": "./assets/images/app-icon.png"
     },
     "web": {
       "bundler": "metro"

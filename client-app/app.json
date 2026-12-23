@@ -19,6 +19,7 @@
     },
     "android": {
       "package": "com.mtrip.clientapp",
+      "icon": "./assets/images/app-icon.png",
       "intentFilters": [
         {
           "action": "VIEW",
