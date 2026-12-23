@@ -57,11 +57,10 @@ import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { DETAIL_DEMO, DETAIL_REVIEW_SUMMARY, DETAIL_TABS, type DetailTabKey } from '@/screens/hotel/detailDemo';
 import { useCommonStore } from '@/store/commonStore';
-import { cartTripItems, useTripQuote } from '@/screens/hotel/useTripQuote';
+import { cartTripItems, useCartQuote } from '@/screens/hotel/useTripQuote';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
 import { startingCurrency, useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
-import { useUserStore } from '@/store/userStore';
 import type { GoodsDetail, GoodsSku } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { resolveMediaUri } from '@/utils/media';
@@ -89,7 +88,6 @@ export default function HotelDetailScreen() {
    * 放在 `roomCartStore` 而不是本页 state —— 购物车页要读同一份,两份状态必然对不上。
    */
   const cartItems = useRoomCartStore((s) => s.items);
-  const isLogin = useUserStore((s) => s.isLogin);
   const cartToggle = useRoomCartStore((s) => s.toggle);
   /** 房型卡加减器:0 会被 store 当作移出(与购物车页同一个 action,行为不会走偏) */
   const cartSetQuantity = useRoomCartStore((s) => s.setQuantity);
@@ -169,7 +167,7 @@ export default function HotelDetailScreen() {
     });
 
   /**
-   * Choose:把房型加进车并置 1 间(只在间数为 0 时出现,所以 `toggle` 在这里等同于「加入」)。
+   * Choose:首次选房采用搜索间数。
    * 一并把卡片上要复用的封面与属性带进车里 —— 购物车页不再重新请求详情。
    */
   const chooseRoom = (
@@ -186,7 +184,7 @@ export default function HotelDetailScreen() {
       cover: extra?.cover,
       attrs: extra?.attrs ?? [],
       sku,
-    });
+    }, sku ? rooms : undefined);
   };
 
   const pickedKeys = cartItems.map((item) => item.roomKey);
@@ -215,7 +213,7 @@ export default function HotelDetailScreen() {
         : [],
     [cartAllReal, propertyId, cartItems, cartCheckIn, cartCheckOut, citizen],
   );
-  const { quote: cartQuote } = useTripQuote(cartQuoteItems, 0, isLogin && cartQuoteItems.length > 0);
+  const cartQuote = useCartQuote(cartQuoteItems);
   const cartTotal = cartQuote?.payAmount ?? cartEstimate;
 
   /**
@@ -299,6 +297,7 @@ export default function HotelDetailScreen() {
                     navigation.navigate('RoomDetail', {
                       goodsId: detail.id,
                       skuId: room.id,
+                      rooms,
                       citizen,
                       checkIn: route.params?.checkIn,
                       checkOut: route.params?.checkOut,

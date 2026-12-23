@@ -42,11 +42,10 @@ import RoomStepper from '@/components/hotel/RoomStepper';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
-import { cartTripItems, useTripQuote } from '@/screens/hotel/useTripQuote';
+import { cartTripItems, useCartQuote } from '@/screens/hotel/useTripQuote';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
 import { useSiteStore } from '@/store/siteStore';
 import { useCommonStore } from '@/store/commonStore';
-import { useUserStore } from '@/store/userStore';
 import { formatDayMonth, nightsLabel, roomSubtotalLabel } from '@/components/hotel/booking/bookingFormat';
 import { formatMoney } from '@/utils/format';
 
@@ -69,7 +68,6 @@ export default function RoomCartScreen() {
   /** 待确认移除的房型(设计稿 Alert Overlay 2659:12483) */
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
 
-  const isLogin = useUserStore((s) => s.isLogin);
   const liteMode = useCommonStore((s) => s.liteMode);
 
   const nights = nightsBetween(checkIn, checkOut);
@@ -86,7 +84,7 @@ export default function RoomCartScreen() {
         : [],
     [allReal, propertyId, items, checkIn, checkOut, citizen],
   );
-  const { quote } = useTripQuote(quoteItems, 0, isLogin && quoteItems.length > 0);
+  const quote = useCartQuote(quoteItems);
   const estimate = items.reduce((sum, item) => sum + item.price * item.quantity * nights, 0);
   const subtotal = quote?.original ?? estimate;
   const longstayDiscount = quote?.longstayDiscount ?? 0;

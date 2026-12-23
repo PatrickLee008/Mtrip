@@ -12,9 +12,11 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 
 import { apiTripQuote, type TripQuoteItem, type TripQuoteResult } from '@/api/trip';
 import type { CartRoom } from '@/store/roomCartStore';
+import { useUserStore } from '@/store/userStore';
 
 /**
  * 购物车房型 → Trip 行(不含联系人)。试算与 `trip/create` 都从这里取,保证试算的就是将要提交的内容。
@@ -44,6 +46,13 @@ interface QuoteState {
   couponId: number;
   payAtHotel: boolean;
   quote: TripQuoteResult;
+}
+
+/** 购物车同时被多个已挂载的页面订阅。只让当前页面发起试算，避免与结账请求争用同一接口。 */
+export function useCartQuote(items: TripQuoteItem[]) {
+  const focused = useIsFocused();
+  const isLogin = useUserStore(s => s.isLogin);
+  return useTripQuote(items, 0, focused && isLogin && items.length > 0).quote;
 }
 
 /**

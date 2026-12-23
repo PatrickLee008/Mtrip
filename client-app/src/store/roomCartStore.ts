@@ -97,8 +97,8 @@ interface RoomCartState {
     checkOut?: string;
     citizen?: boolean;
   }) => void;
-  /** Choose / Remove:已在车里就整条移出,否则加 1 间 */
-  toggle: (room: Omit<CartRoom, 'quantity'>) => void;
+  /** 首次选房采用搜索间数，之后以用户在加减器上的选择为准。 */
+  toggle: (room: Omit<CartRoom, 'quantity'>, rooms?: number) => void;
   /** 加减器;qty <= 0 表示移出(由调用方先弹确认框) */
   setQuantity: (roomKey: string, quantity: number) => void;
   remove: (roomKey: string) => void;
@@ -161,6 +161,11 @@ export function nightsBetween(checkIn?: string, checkOut?: string): number {
   return nights > 0 ? nights : 1;
 }
 
+export function initialRoomQuantity(rooms = 1, available?: number) {
+  const requested = Number.isInteger(rooms) && rooms > 0 ? rooms : 1;
+  return available == null ? requested : Math.max(0, Math.min(requested, available));
+}
+
 export const useRoomCartStore = create<RoomCartState>((set, get) => ({
   propertyId: undefined,
   hotelName: '',
@@ -183,13 +188,15 @@ export const useRoomCartStore = create<RoomCartState>((set, get) => ({
     });
   },
 
-  toggle: (room) =>
+  toggle: (room, rooms) =>
     set((state) => {
       const exists = state.items.some((item) => item.roomKey === room.roomKey);
+      const quantity = initialRoomQuantity(rooms, room.sku?.available);
+      if (!exists && !quantity) return state;
       return {
         items: exists
           ? state.items.filter((item) => item.roomKey !== room.roomKey)
-          : [...state.items, { ...room, quantity: 1 }],
+          : [...state.items, { ...room, quantity }],
       };
     }),
 

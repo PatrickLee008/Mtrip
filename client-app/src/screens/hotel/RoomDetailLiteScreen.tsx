@@ -46,7 +46,7 @@
  *   - 三处 `backdrop-filter`(顶栏胶囊 blur4、大图胶囊 blur6、圆点条 blur6)RN 无原生支持,只保留底色。
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -61,13 +61,12 @@ import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import NightlyRates from '@/components/hotel/NightlyRates';
 import HomeIcon from '@/components/home/HomeIcon';
 import { liteRoomAmenities } from '@/components/hotel/hotelInfoIcons';
-import { nightsBetween } from '@/components/hotel/booking/bookingFormat';
+import SelectedRoomPrices from '@/components/hotel/SelectedRoomPrices';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
-import { priceCurrency, useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
-import { useSiteStore } from '@/store/siteStore';
+import { useRoomSelection } from './useRoomSelection';
 import type { GoodsDetail, GoodsSku } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { resolveMediaUri } from '@/utils/media';
@@ -81,8 +80,6 @@ export default function RoomDetailLiteScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const params = useRoute<RouteProp<RootStackParamList, 'RoomDetailLite'>>().params;
-  const checkCurrency = useRoomCurrencyCheck();
-  const siteCurrency = useSiteStore((s) => s.currency);
   const showToast = useCommonStore((s) => s.showToast);
   const comingSoon = () => showToast(t('home.comingSoon'));
 
@@ -110,12 +107,8 @@ export default function RoomDetailLiteScreen() {
 
   const sku: GoodsSku | undefined = detail?.skus.find((s) => s.id === params.skuId);
 
-  /** 有入离日期就按晚数算合计,没有就只显示单价(不编税费,见文件头说明) */
-  const nights = useMemo(
-    () =>
-      params.checkIn && params.checkOut ? Math.max(1, nightsBetween(params.checkIn, params.checkOut)) : 0,
-    [params.checkIn, params.checkOut],
-  );
+  const selection = useRoomSelection(detail, params);
+  const { currency, total, nights } = selection;
 
   if (loading) return <LoadingView />;
   if (error || !detail || !sku) return <ErrorView message={error} onRetry={() => void load()} />;
@@ -126,9 +119,7 @@ export default function RoomDetailLiteScreen() {
     ? propertyCancellation
     : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
   const { groups, hotelOnly } = liteRoomAmenities(detail, sku, t);
-  const currency = priceCurrency(sku.currency, siteCurrency);
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
-  const total = sku.stay_total_price ?? (nights > 0 ? price * nights : price);
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
   const images = (sku.images ?? [])
     .map((uri) => resolveMediaUri(uri))
@@ -136,7 +127,7 @@ export default function RoomDetailLiteScreen() {
   const cover = images[0] ? { uri: images[0] } : TEMP_HOTEL_COVERS[0];
 
   const reserve = () => {
-    if (!checkCurrency(sku)) return;
+    if (!selection.reserve()) return;
     navigation.navigate('HotelBookingLite', {
       propertyId: detail.id,
       roomTypeId: sku.id,
@@ -271,7 +262,7 @@ export default function RoomDetailLiteScreen() {
                   <Text style={styles.summaryLabel}>{t('hotels.lite.room.pricePerNightPlain')}</Text>
                   <Text style={styles.summaryValue}>{formatMoney(price, currency)}</Text>
                 </View>
-                {nights > 0 ? (
+                {params.checkIn && params.checkOut ? (
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryLabel}>{t('hotels.lite.room.nights')}</Text>
                     <Text style={styles.summaryValue}>{nights}</Text>
@@ -279,6 +270,7 @@ export default function RoomDetailLiteScreen() {
                 ) : null}
 
                 <NightlyRates room={sku} />
+                <SelectedRoomPrices {...selection} />
                 <View style={styles.totalRow}>
                   <Text style={styles.totalLabel}>{t('hotels.lite.totalPrice')}</Text>
                   <Text style={styles.totalValue}>{formatMoney(total, currency)}</Text>
@@ -288,7 +280,7 @@ export default function RoomDetailLiteScreen() {
                   style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
                   onPress={reserve}
                 >
-                  <Text style={styles.ctaText}>{t('hotels.lite.room.bookThisRoom')}</Text>
+                  <Text style={styles.ctaText}>{t(selection.lines.length > 1 ? 'hotels.booking.continue' : 'hotels.lite.room.bookThisRoom')}</Text>
                 </Pressable>
 
                 <Text style={styles.footnote}>{cancellation}</Text>
@@ -316,7 +308,7 @@ function Meta({ icon, text }: { icon: 'people' | 'bedSize' | 'roomArea'; text: s
   return (
     <View style={styles.meta}>
       <HomeIcon name={icon} size={20} color={colors.textSoft} />
-      <Text style={styles.metaText} numberOfLines={1}>
+      <Text style={styles.metaText}>
         {text}
       </Text>
     </View>
@@ -397,9 +389,10 @@ const styles = StyleSheet.create({
   priceValue: { flexShrink: 0, maxWidth: '65%', textAlign: 'right', fontFamily: fonts.interBold, fontSize: 20, lineHeight: 24, color: colors.primary },
   divider: { height: 1, backgroundColor: colors.softBlue },
 
-  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 10 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
   metaText: {
+    flexShrink: 1,
     fontFamily: fonts.interMedium,
     fontSize: 16,
     lineHeight: 20,

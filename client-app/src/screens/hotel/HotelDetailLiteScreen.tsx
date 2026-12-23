@@ -24,8 +24,7 @@
  *          右 购物车(1px 主色描边圆角 12 p12,32 图标,角标 left31/top-8/w24/r99)
  *            + Continue(主色圆角 12 px32 py16,Inter 700/20/24 白)
  *
- * ⚠️ **多房间的合计只是展示**:后端 `order/create` **一单只收一个 sku**,
- * Continue 仍带**第一个**选中的房型进订房向导。这是刻意的,不是没接完。
+ * Continue 通过共享购物车把已选房型和间数一起带入订房向导。
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -47,12 +46,11 @@ import LiteRoomCard from '@/components/hotel/lite/LiteRoomCard';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
-import { cartTripItems, useTripQuote } from '@/screens/hotel/useTripQuote';
+import { cartTripItems, useCartQuote } from '@/screens/hotel/useTripQuote';
 import { useCommonStore } from '@/store/commonStore';
 import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
 import { useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
-import { useUserStore } from '@/store/userStore';
 import type { GoodsDetail, GoodsSku } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { recordRecentHotel } from '@/utils/recentHotels';
@@ -79,7 +77,6 @@ export default function HotelDetailLiteScreen() {
   const cartToggle = useRoomCartStore((s) => s.toggle);
   const cartSetQuantity = useRoomCartStore((s) => s.setQuantity);
   const setCartContext = useRoomCartStore((s) => s.setContext);
-  const isLogin = useUserStore((s) => s.isLogin);
 
   const comingSoon = () => showToast(t('home.comingSoon'));
 
@@ -139,7 +136,7 @@ export default function HotelDetailLiteScreen() {
         : [],
     [allReal, params.id, cartItems, params.checkIn, params.checkOut, params.citizen],
   );
-  const { quote } = useTripQuote(quoteItems, 0, isLogin && quoteItems.length > 0);
+  const quote = useCartQuote(quoteItems);
   const total = quote?.payAmount ?? estimate;
 
   /* Hook 必须全部跑完再早退,否则渲染分支之间 Hook 数量不一致 */
@@ -237,16 +234,17 @@ export default function HotelDetailLiteScreen() {
                   navigation.navigate('RoomDetailLite', {
                     goodsId: detail.id,
                     skuId: room.id,
+                    rooms: params.rooms,
                     citizen: params.citizen,
                     checkIn: params.checkIn,
                     checkOut: params.checkOut,
                   })
                 }
-                /* Choose = 加入选择(置 1 间),之后那枚按钮就地变成加减器 */
+                /* 初次选择沿用搜索间数，之后由加减器调整。 */
                 onChoose={(room) => {
                   if (!checkCurrency(room)) return;
                   const entry = realRoomCartEntry(room, index, t);
-                  cartToggle({ roomKey: entry.roomKey, price: entry.price, sku: entry.sku, ...entry.extra });
+                  cartToggle({ roomKey: entry.roomKey, price: entry.price, sku: entry.sku, ...entry.extra }, params.rooms);
                 }}
                 quantity={picked[sku.id] ?? 0}
                 onChangeQuantity={(room, qty) => cartSetQuantity(`room-${room.id}`, qty)}

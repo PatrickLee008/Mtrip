@@ -46,14 +46,13 @@ import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import NightlyRates from '@/components/hotel/NightlyRates';
 import HomeIcon from '@/components/home/HomeIcon';
 import { roomFacility } from '@/components/hotel/hotelInfoIcons';
-import { realRoomCartEntry, realRoomCover } from '@/components/hotel/HotelRoomsTab';
+import { realRoomCover } from '@/components/hotel/HotelRoomsTab';
+import SelectedRoomPrices from '@/components/hotel/SelectedRoomPrices';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
 import { useCommonStore } from '@/store/commonStore';
-import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
-import { priceCurrency, useRoomCurrencyCheck } from '@/components/hotel/hotelPricing';
-import { useSiteStore } from '@/store/siteStore';
+import { useRoomSelection } from './useRoomSelection';
 import type { GoodsDetail } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { resolveMediaUri } from '@/utils/media';
@@ -68,16 +67,12 @@ export default function RoomDetailScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const params = useRoute<RouteProp<RootStackParamList, 'RoomDetail'>>().params;
   const insets = useSafeAreaInsets();
-  const checkCurrency = useRoomCurrencyCheck();
-  const siteCurrency = useSiteStore((s) => s.currency);
   const showToast = useCommonStore((s) => s.showToast);
   const comingSoon = () => showToast(t('home.comingSoon'));
 
-  const cartPropertyId = useRoomCartStore((s) => s.propertyId);
-  const cartToggle = useRoomCartStore((s) => s.toggle);
-  const setCartContext = useRoomCartStore((s) => s.setContext);
-
   const [detail, setDetail] = useState<GoodsDetail | null>(null);
+  const selection = useRoomSelection(detail, params);
+  const { currency, total, nights } = selection;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -109,12 +104,8 @@ export default function RoomDetailScreen() {
   const cancellation = roomRules.length === 0 && propertyCancellation
     ? propertyCancellation
     : cancellationPolicyText(t, i18n.language, { demo: false, checkIn: params.checkIn ?? '', rules: roomRules });
-  const currency = priceCurrency(sku.currency, siteCurrency);
   const price = Number(sku.stay_nightly_price ?? sku.base_price);
-  /** 与购物车/详情页底栏同口径:缺日期按 1 晚 */
-  const nights = nightsBetween(params.checkIn, params.checkOut);
   const hasDates = Boolean(params.checkIn && params.checkOut);
-  const total = sku.stay_total_price ?? price * nights;
 
   /* 过滤脏值(后台实测填过 '111'),圆点与张数按实际可用图片数渲染 */
   const images = (sku.images ?? [])
@@ -128,20 +119,9 @@ export default function RoomDetailScreen() {
    * 车若属于别家酒店(理论上不会,本页只从详情页进来)先切上下文 —— `setContext` 换酒店会清车。
    */
   const book = () => {
-    if (!checkCurrency(sku)) return;
-    if (cartPropertyId !== detail.id) {
-      setCartContext({
-        propertyId: detail.id,
-        hotelName: detail.goods_name,
-        checkIn: params.checkIn,
-        checkOut: params.checkOut,
-      });
-    }
-    const entry = realRoomCartEntry(sku, skuIndex, t);
-    const inCart = useRoomCartStore.getState().items.some((item) => item.roomKey === entry.roomKey);
-    if (!inCart) cartToggle({ roomKey: entry.roomKey, price: entry.price, sku: entry.sku, ...entry.extra });
+    if (!selection.reserve()) return;
     navigation.navigate('HotelBooking', {
-      roomKey: entry.roomKey,
+      roomKey: `room-${sku.id}`,
       checkIn: params.checkIn,
       checkOut: params.checkOut,
       propertyId: detail.id,
@@ -267,6 +247,7 @@ export default function RoomDetailScreen() {
                 </View>
               ) : null}
               <NightlyRates room={sku} />
+              <SelectedRoomPrices {...selection} />
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>{t('hotels.detail.totalPrice')}</Text>
                 <Text style={styles.totalValue}>{formatMoney(total, currency)}</Text>
@@ -274,7 +255,7 @@ export default function RoomDetailScreen() {
             </View>
 
             <Pressable style={({ pressed }) => [styles.cta, pressed && styles.pressed]} onPress={book}>
-              <Text style={styles.ctaText}>{t('hotels.detail.roomDetail.bookThisRoom')}</Text>
+              <Text style={styles.ctaText}>{t(selection.lines.length > 1 ? 'hotels.booking.continue' : 'hotels.detail.roomDetail.bookThisRoom')}</Text>
             </Pressable>
 
             <Text style={styles.footnote}>{cancellation}</Text>
@@ -323,7 +304,7 @@ export default function RoomDetailScreen() {
       {/* 底部价格栏(Mobile Bottom Bar 281:1184) */}
       <View style={[styles.bottomBar, { paddingBottom: 16 + insets.bottom }]}>
         <View>
-          <Text style={styles.barLabel}>{t('hotels.detail.totalPrice')}</Text>
+          <Text style={styles.barLabel}>{t('hotels.booking.review.selectedRooms', { rooms: selection.count })}</Text>
           <Text style={styles.barPrice}>{formatMoney(total, currency)}</Text>
         </View>
         <Pressable style={({ pressed }) => [styles.reserveBtn, pressed && styles.pressed]} onPress={book}>
