@@ -215,7 +215,7 @@ export default function RoomDetailLiteScreen() {
                 <Text style={styles.roomName}>{sku.room_name ?? `#${sku.id}`}</Text>
 
                 <View style={styles.priceRow}>
-                  <Text style={styles.priceLabel}>{t(sku.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.lite.room.pricePerNight')}</Text>
+                  <Text style={styles.priceLabel}>{t('hotels.lite.room.pricePerNight')}</Text>
                   <Text style={styles.priceValue}>{formatMoney(price, currency)}</Text>
                 </View>
 
@@ -268,7 +268,7 @@ export default function RoomDetailLiteScreen() {
                 <Text style={styles.sectionTitle}>{t('hotels.lite.room.priceSummary')}</Text>
 
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>{t(sku.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.lite.room.pricePerNightPlain')}</Text>
+                  <Text style={styles.summaryLabel}>{t('hotels.lite.room.pricePerNightPlain')}</Text>
                   <Text style={styles.summaryValue}>{formatMoney(price, currency)}</Text>
                 </View>
                 {nights > 0 ? (

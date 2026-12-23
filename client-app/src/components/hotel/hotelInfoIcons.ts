@@ -86,11 +86,11 @@ function roomCategory(icon: HomeIconName) {
 }
 
 // 房型设施只有代码或名称。酒店公共设施保留商户分类，不能算作房内设施。
-export function liteRoomAmenities(detail: GoodsDetail, sku: GoodsSku, t: TFunction): {
+export function liteRoomAmenities(detail: GoodsDetail, sku: GoodsSku | undefined, t: TFunction): {
   hotelOnly: boolean;
-  groups: Map<string, { name: string; icon: HomeIconName }[]>;
+  groups: Map<string, { name: string; icon: HomeIconName; description?: string }[]>;
 } {
-  const room = (sku.facilities ?? []).filter(value => value.trim()).map(value => {
+  const room = (sku?.facilities ?? []).filter(value => value.trim()).map(value => {
     const { label, icon } = roomFacility(value, t);
     return { name: label, icon, category: roomCategory(icon) };
   });

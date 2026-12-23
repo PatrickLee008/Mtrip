@@ -5,8 +5,8 @@
  * 那一版是从完整模式 `1675:5776` 按换算规则推导的四步(dates → guests → review → payment)。
  * 2026-09-18 设计出了 `Lite Booking step 1 / 2`,把流程收成两步:
  *
- *   step 1 `2540:19394`  Confirm Your Room & Date → components/hotel/booking/lite/LiteStepConfirm
- *   step 2 `2540:19621`  Price Breakdown          → components/hotel/booking/lite/LiteStepPay
+ *   step 1 `2352:9942 / 2707:13724`  Confirm Your Room & Date → components/hotel/booking/lite/LiteStepConfirm
+ *   step 2 `2352:10423 / 2707:14607`  Price Breakdown          → components/hotel/booking/lite/LiteStepPay
  *
  * **状态与下单逻辑仍与完整模式共用 `useBookingWizard`**(真实/演示两种模式、钱包余额 + 站点开通时的 KBZPay MMQR、
  * 加购与多住宿不提交、优惠券由服务端试算 —— 完整说明见该 Hook 的头部注释)。
@@ -18,12 +18,7 @@
  *   2. 吸底栏是**两枚等宽按钮**(Cancel / Continue → 与 ← Back / Pay Now →),
  *      不再是「预计总价 + 一枚大按钮」—— 总价改由 step 2 的价格明细卡承担。
  *
- * **新稿把日期与人数画成只读摘要**,这里按用户确认接上了现成弹层(`DatePickerSheet` /
- * `GuestRoomSheet`):不然进了订房页发现日期错了只能退两层重选。
- *
- * 复用完整模式的浮层与子页:选券 `CouponPickerSheet`、结果浮层 `AlertDialog`、
- * 常旅客 `Travelers`、新增旅客 `AddGuest`、保险 `Insurance`(那两页的新稿与已实现的
- * `1675:5777` / `1675:5900` 是同一版式,本次未动)。
+ * 可修改日期，房间和人数由上一步选择。常旅客在本页弹层确认。
  */
 
 import React, { useState } from 'react';
@@ -33,6 +28,7 @@ import { useRoute, type RouteProp } from '@react-navigation/native';
 
 import { LoadingView } from '@/components/common/StateViews';
 import HomeIcon from '@/components/home/HomeIcon';
+import { realRoomCartEntry } from '@/components/hotel/HotelRoomsTab';
 import DatePickerSheet from '@/components/hotel/DatePickerSheet';
 import AlertDialog from '@/components/hotel/booking/AlertDialog';
 import { cancellationPolicyText } from '@/components/hotel/booking/bookingFormat';
@@ -40,7 +36,7 @@ import CouponPickerSheet from '@/components/hotel/booking/CouponPickerSheet';
 import LiteStepConfirm from '@/components/hotel/booking/lite/LiteStepConfirm';
 import LiteStepPay from '@/components/hotel/booking/lite/LiteStepPay';
 import { LITE_BAR_HEIGHT, liteBooking } from '@/components/hotel/booking/lite/liteBookingShared';
-import GuestRoomSheet from '@/components/hotel/lite/GuestRoomSheet';
+import LeadGuestPicker from '@/components/hotel/booking/LeadGuestPicker';
 import { PAGE_PADDING, colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import type { RootStackParamList } from '@/navigation/types';
@@ -51,7 +47,7 @@ export default function HotelBookingLiteScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'HotelBookingLite'>>();
 
   const [datesOpen, setDatesOpen] = useState(false);
-  const [guestsOpen, setGuestsOpen] = useState(false);
+  const [selectingGuest, setSelectingGuest] = useState(false);
 
   const {
     t,
@@ -64,6 +60,7 @@ export default function HotelBookingLiteScreen() {
     current,
     loadingGoods,
     refundRules,
+    bookingRoom,
     form,
     setForm,
     patchStay,
@@ -104,6 +101,7 @@ export default function HotelBookingLiteScreen() {
     cartMode,
     tripRooms,
     roomCount,
+    checkoutCountdown,
     reviewRoomTotal,
     longstayDiscount,
     goBack,
@@ -122,6 +120,11 @@ export default function HotelBookingLiteScreen() {
   });
 
   const onPay = step === 'payment';
+  // 从房型详情直接预订时只生成展示明细，不改变购物车或下单方式。
+  const direct = !cartMode && bookingRoom ? realRoomCartEntry(bookingRoom, 0, t) : null;
+  const roomItems = direct
+    ? [{ ...direct.extra, price: direct.price, roomKey: direct.roomKey, quantity: current.rooms }]
+    : tripRooms;
 
   /**
    * 退改说明:真实商品接 `refundRules`(rule_type 1 免费 / 2 阶梯 / 3 不可退,口径与
@@ -152,6 +155,8 @@ export default function HotelBookingLiteScreen() {
           ) : onPay ? (
             <LiteStepPay
               stay={current}
+              roomCount={roomCount}
+              checkoutTime={checkoutCountdown}
               total={payableTotal}
               /* 多房间房费按整车(试算原价),长住优惠单列一行 —— 与完整模式复核页同口径 */
               roomTotal={reviewRoomTotal}
@@ -183,15 +188,8 @@ export default function HotelBookingLiteScreen() {
           ) : (
             <LiteStepConfirm
               /* 多房型:逐个列出「房型 ×间数」,间数取整车;床型只在单房型时有意义 */
-              roomName={
-                cartMode && tripRooms.length > 1
-                  ? tripRooms
-                      .map((room) => t('hotels.booking.payment.roomItem', { room: room.name, count: room.quantity }))
-                      .join(t('hotels.booking.payment.roomListSep'))
-                  : cartMode
-                    ? (tripRooms[0]?.name ?? roomNameOf(current))
-                    : roomNameOf(current)
-              }
+              roomName={tripRooms[0]?.name ?? roomNameOf(current)}
+              roomItems={roomItems}
               rooms={cartMode ? roomCount : current.rooms}
               checkIn={current.checkIn}
               checkOut={current.checkOut}
@@ -205,8 +203,7 @@ export default function HotelBookingLiteScreen() {
               onToggleAddon={toggleAddon}
               cancellationDesc={cancellationDesc}
               onOpenDates={() => setDatesOpen(true)}
-              onOpenGuests={() => setGuestsOpen(true)}
-              onSelectTraveler={() => navigation.navigate('Travelers', { pick: true })}
+              onSelectTraveler={() => setSelectingGuest(true)}
               onOpenInsurance={() => navigation.navigate('Insurance')}
               onComingSoon={comingSoon}
             />
@@ -259,15 +256,9 @@ export default function HotelBookingLiteScreen() {
         }}
       />
 
-      <GuestRoomSheet
-        visible={guestsOpen}
-        value={{ rooms: current.rooms, adults: current.adults, children: current.childCount }}
-        onClose={() => setGuestsOpen(false)}
-        onConfirm={(v) => {
-          patchStay({ rooms: v.rooms, adults: v.adults, childCount: v.children });
-          setGuestsOpen(false);
-        }}
-      />
+      {selectingGuest && (
+        <LeadGuestPicker onClose={() => setSelectingGuest(false)} setForm={setForm} />
+      )}
 
       <CouponPickerSheet
         visible={couponOpen}

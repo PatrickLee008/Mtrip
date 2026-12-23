@@ -73,7 +73,7 @@ import type { CouponView, RefundRule } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { isContactMobile, isEmail } from '@/utils/validate';
 import { addonsEstimate } from '@/screens/hotel/addonPricing';
-import type { HotelAddon } from '@/types/models';
+import type { GoodsSku, HotelAddon } from '@/types/models';
 
 /** 多酒店行程里「正在挑的那一家」(车)的住宿 key;其余住宿的 key 来自 `tripStays` */
 export const ACTIVE_STAY_KEY = 'active';
@@ -382,6 +382,7 @@ export function useBookingWizard({
   const realMode = Boolean(propertyId && roomTypeId);
   const [loadingGoods, setLoadingGoods] = useState(realMode);
   /** 真实商品的退改规则,给关怀模式 Step 1 的 Cancellation Policy 卡用(演示模式为空) */
+  const [bookingRoom, setBookingRoom] = useState<GoodsSku>();
   const [refundRules, setRefundRules] = useState<RefundRule[]>([]);
   /** 物业支持到店付款(本期只用于核对页/支付页的「即将开放」提示) */
   const [payAtHotel, setPayAtHotel] = useState(false);
@@ -398,6 +399,7 @@ export function useBookingWizard({
         setPayAtHotel(Boolean(detail.payAtHotel));
         setAddonOptions(detail.addons ?? []);
         const sku = (detail.skus ?? []).find((r) => r.id === roomTypeId);
+        setBookingRoom(sku);
         if (!sku) return;
         setRefundRules(detail.refundRules ?? []);
         const unit = estimatedNightlyPrice(sku) || 0;
@@ -795,6 +797,7 @@ export function useBookingWizard({
   /** 序列最后一步就是付款步:常规是 payment,多房间钱包全额覆盖时是 review */
   const isPayStep = index === sequence.length - 1;
 
+  const reviewStep = sequence.includes('review') ? 'review' : 'guests';
   const checkout = useCheckoutWindow({
     enabled: cartMode && !current.demo && isLogin,
     active: isPayStep && priceSnapshot === null,
@@ -803,7 +806,7 @@ export function useBookingWizard({
     items: quoteItems, couponId: appliedCoupon?.receiveId ?? 0, payAtHotel: method === 'hotel',
     onExpired: () => {
       if (priceSnapshot !== null || (step !== 'payment' && !isPayStep)) return;
-      setStep('review'); setPriceChange(null);
+      setStep(reviewStep); setPriceChange(null);
       showToast(t('hotels.booking.payment.sessionExpired'));
       void refreshQuote().catch(() => undefined);
     },
@@ -1113,7 +1116,7 @@ export function useBookingWizard({
        */
       /* 价格变了:没建单,弹确认框而不是失败弹窗 */
       if (e instanceof ApiError && (e.data as { checkoutExpired?: boolean } | undefined)?.checkoutExpired) {
-        setStep('review'); setPayResult(null); setBalanceAtSubmit(null);
+        setStep(reviewStep); setPayResult(null); setBalanceAtSubmit(null);
         showToast(t('hotels.booking.payment.sessionExpired'));
         void checkout.begin(); void refreshQuote().catch(() => undefined);
         return;
@@ -1232,6 +1235,15 @@ export function useBookingWizard({
         return;
       }
       void submit();
+      return;
+    }
+    // Lite 没有独立复核页。超时后回到住客确认页，用户再次继续时才重新核价。
+    if (cartMode && checkout.expired && step === 'guests' && reviewStep === 'guests') {
+      void checkout.begin(true, showToast).then(async result => {
+        if (!result || result.expired || result.tripId) return;
+        await refreshQuote().catch(() => undefined);
+        setStep('payment');
+      });
       return;
     }
     setStep(sequence[index + 1]);
@@ -1361,6 +1373,8 @@ export function useBookingWizard({
 
   return {
     checkoutTime: checkout.time,
+    checkoutCountdown: cartMode && checkout.window && !checkout.window.tripId && !checkout.error
+      ? checkout.time : null,
     payAtHotel,
     payAtHotelAvailable: Boolean(cartQuote?.payAtHotelAvailable),
     hotelBalance: tripQuote?.hotelBalance ?? 0,
@@ -1393,6 +1407,7 @@ export function useBookingWizard({
     multi,
     loadingGoods,
     refundRules,
+    bookingRoom,
     /* 多房间(购物车)模式:页面据此把房费与间数换成整车口径 */
     cartMode,
     tripRooms,

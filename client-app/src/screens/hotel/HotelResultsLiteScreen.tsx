@@ -186,7 +186,7 @@ export default function HotelResultsLiteScreen() {
             style={({ pressed }) => [styles.destination, pressed && styles.pressed]}
             onPress={() => navigation.goBack()}
           >
-            <HomeIcon name="location" size={18} color={colors.primary} />
+            <HomeIcon name="search" size={20} color={colors.primary} />
             <View style={styles.flexCol}>
               <Text style={styles.destName} numberOfLines={1}>
                 {params.keyword || t('hotels.lite.anywhere')}

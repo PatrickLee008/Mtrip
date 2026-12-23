@@ -172,7 +172,7 @@ export default function HotelDetailLiteScreen() {
           <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
             <HomeIcon name="arrowLeft" size={20} color={colors.primary} />
           </Pressable>
-          <Text style={styles.topTitle} numberOfLines={1}>
+          <Text style={styles.topTitle}>
             {t('hotels.lite.detailTitle')}
           </Text>
           <Pressable
@@ -327,8 +327,8 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     color: colors.primary,
   },
-  policyBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  policyText: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
+  policyBtn: { maxWidth: '47%', flexDirection: 'row', alignItems: 'center', gap: 4 },
+  policyText: { flexShrink: 1, fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
 
   main: { paddingHorizontal: PAGE_PADDING, paddingBottom: 16, gap: 24 },
   /* 合计栏是绝对定位的,选了房就给列表留出它的高度 */
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.textSoft,
   },
-  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  linkRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   mapLink: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   mapText: {
     fontFamily: fonts.interSemi,

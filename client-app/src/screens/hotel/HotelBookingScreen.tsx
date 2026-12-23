@@ -26,12 +26,12 @@
  */
 
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFocused, useRoute, type RouteProp } from '@react-navigation/native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 
 import { LoadingView } from '@/components/common/StateViews';
-import TravelerPicker from '@/components/more/TravelerPicker';
+import LeadGuestPicker from '@/components/hotel/booking/LeadGuestPicker';
 import HomeIcon from '@/components/home/HomeIcon';
 import AlertDialog from '@/components/hotel/booking/AlertDialog';
 import BookingBottomBar from '@/components/hotel/booking/BookingBottomBar';
@@ -58,7 +58,6 @@ import { formatAmount, formatMoney } from '@/utils/format';
 export default function HotelBookingScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'HotelBooking'>>();
   const insets = useSafeAreaInsets();
-  const focused = useIsFocused();
   const [selectingGuest, setSelectingGuest] = useState(false);
   /** 复核步的「Selected Rooms」与顶部酒店卡都取购物车这一份 */
   const cartRooms = useRoomCartStore((s) => s.items);
@@ -508,20 +507,7 @@ export default function HotelBookingScreen() {
       />
 
       {selectingGuest && (
-        <Modal transparent visible={focused} animationType="fade" onRequestClose={() => setSelectingGuest(false)}>
-          <View style={[styles.guestBackdrop, { paddingBottom: insets.bottom, paddingTop: insets.top }]}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectingGuest(false)} />
-            <View style={styles.guestPanel}>
-              <TravelerPicker
-                confirmSelection
-                onClose={() => setSelectingGuest(false)}
-                onPick={(guest) => setForm(prev => ({
-                  ...prev, firstName: guest.first_name, lastName: guest.last_name, noLastName: !guest.last_name,
-                }))}
-              />
-            </View>
-          </View>
-        </Modal>
+        <LeadGuestPicker onClose={() => setSelectingGuest(false)} setForm={setForm} />
       )}
 
       <CouponPickerSheet
@@ -600,8 +586,6 @@ export default function HotelBookingScreen() {
 }
 
 const styles = StyleSheet.create({
-  guestBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.4)' },
-  guestPanel: { maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   /** 核对页钱包位:到店付款提示 + 钱包卡上下排 */
   walletSlot: { gap: 12 },
   root: { flex: 1, backgroundColor: colors.pageBg },

@@ -91,7 +91,7 @@ export default function LiteHotelCard({
           <EdgeGradient id="liteCardTop" reverse />
           <View style={styles.stars}>
             {Array.from({ length: goods.star_level }).map((_, i) => (
-              <HomeIcon key={i} name="star" size={24} color="#FFFFFF" />
+              <HomeIcon key={i} name="star" size={24} color={colors.star} />
             ))}
           </View>
           <Pressable

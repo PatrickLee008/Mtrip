@@ -1165,12 +1165,16 @@
         "other": "အခြား"
       },
       "idNo": "မှတ်ပုံတင် နံပါတ်",
-      "idNoPlaceholder": "ဥပမာ 12/OoKaMa(N)123456",
+      "idNoPlaceholder": "ဥပမာ 12/OuKaMa(N)123456",
       "idNoKeep": "အလွတ်ထားပါက မူလနံပါတ် ဆက်သုံးမည်",
       "noLastName": "ကျွန်ုပ်တွင် မျိုးရိုးအမည် မရှိပါ",
       "under13": "ဧည့်သည်သည် အသက် ၁၃ နှစ်အောက်ဖြစ်သည်",
       "myanmar": "မြန်မာ",
       "foreigner": "နိုင်ငံခြားသား",
+      "middleName": "အလယ်အမည်",
+      "nameTooLong": "ပထမအမည်နှင့် အလယ်အမည် စုစုပေါင်း စာလုံး ၅၀ ထက် မပိုရပါ။",
+      "township": "မြို့နယ်",
+      "nrcType": "နိုင်ငံသားအမျိုးအစား",
       "nrcName": "မှတ်ပုံတင်ပါ အမည်",
       "issueCountry": "ထုတ်ပေးသောနိုင်ငံ",
       "dobRequired": "မှန်ကန်သော မွေးသက္ကရာဇ်ကို ရွေးပါ။",
@@ -1182,10 +1186,10 @@
       "setDefault": "မူလ ခရီးသွားအဖြစ် သတ်မှတ်ရန်",
       "nameRequired": "အမည်နှင့် မျိုးနွယ်အမည် နှစ်ခုလုံး ဖြည့်ပါ။",
       "idNoRequired": "မှတ်ပုံတင် နံပါတ် ဖြည့်ပါ။",
-      "idNoPlaceholderNrc": "e.g. 12/OoKaMa(N)123456",
+      "idNoPlaceholderNrc": "e.g. 12/OuKaMa(N)123456",
       "idNoPlaceholderPassport": "e.g. MA1234567",
       "idNoPlaceholderOther": "Enter the ID number",
-      "idNoInvalidNrc": "Invalid NRC format. Example: 12/OoKaMa(N)123456",
+      "idNoInvalidNrc": "Invalid NRC format. Example: 12/OuKaMa(N)123456",
       "idNoInvalidPassport": "Invalid passport number. Use 6-9 letters and digits.",
       "idNoInvalidOther": "Invalid ID number. Use 4-30 letters, digits, \"-\" or \"/\"."
     },
@@ -2569,6 +2573,9 @@
         "useBest": "အကောင်းဆုံးကူပွန် သုံးရန်"
       },
       "lite": {
+        "seeRooms": "အခန်းအသေးစိတ် ကြည့်ရန်",
+        "lessRooms": "အသေးစိတ် ဖျောက်ရန်",
+        "roomSubtotal": "အခန်းခ စုစုပေါင်း ({{rooms}}၊ {{nights}})",
         "confirmTitle": "အခန်းနှင့် ရက်စွဲ အတည်ပြုပါ",
         "priceTitle": "ဈေးနှုန်း အသေးစိတ်",
         "roomsValue": {
@@ -2694,6 +2701,7 @@
         "taxAndFees": "အခွန်နှင့် ဝန်ဆောင်မှုကြေး (15%)",
         "nights": "ည အရေအတွက်",
         "amenities": "အခန်းတွင်း အသုံးအဆောင်",
+        "noBreakfast": "နံနက်စာ မပါဝင်ပါ",
         "hotelAmenities": "ဟိုတယ်ရှိ အဆောက်အအုံနှင့် ဝန်ဆောင်မှုများ",
         "breakfastTitle": "မနက်စာ ပါဝင်သည်",
         "breakfastDesc": "တည်းခိုစဉ် နေ့စဉ်နံနက်တိုင်း အခမဲ့ မနက်စာ ဝန်ဆောင်ပေးပါသည်။",

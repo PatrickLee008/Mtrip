@@ -50,7 +50,7 @@ export default function LiteDetailBottomBar({ priceFrom, priceCode, discountPerc
   return (
     <SafeAreaView style={styles.bar} edges={['bottom']}>
       <View style={styles.inner}>
-        <View>
+        <View style={styles.amount}>
           <Text style={styles.startAt}>{t('hotels.detail.startAt')}</Text>
           {priceFrom > 0 ? (
             <Text style={styles.price}>{formatMoney(priceFrom, priceCurrency(priceCode, currency))}</Text>
@@ -94,6 +94,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.85 },
 
+  amount: { flexShrink: 1, minWidth: 0 },
   startAt: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.heading },
   price: { fontFamily: fonts.interSemi, fontSize: 20, lineHeight: 24, color: colors.primary },
   discount: {
@@ -104,9 +105,12 @@ const styles = StyleSheet.create({
   },
 
   cta: {
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '60%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: 16,
     paddingVertical: 16,
     borderRadius: 24,
     backgroundColor: colors.primary,

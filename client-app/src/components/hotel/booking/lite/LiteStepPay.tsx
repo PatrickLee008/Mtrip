@@ -1,5 +1,5 @@
 /**
- * 关怀模式订房 Step 2 · Price Breakdown(Figma `2540:19621`)
+ * 关怀模式订房 Step 2 · Price Breakdown(Figma `2352:10423 / 2707:14607`)
  *
  * 新稿把旧的复核步(价格明细 + 券)与支付步(渠道)合成这一屏:
  * 价格明细卡 → Coupons 票券卡 → Choose Payment Method → See Other Payment 折叠条。
@@ -39,7 +39,7 @@ import { useTranslation } from 'react-i18next';
 
 import { TEMP_PAY_ICONS } from '@/assets/tempImages';
 import HomeIcon from '@/components/home/HomeIcon';
-import { nightsBetween, nightsLowerLabel } from '@/components/hotel/booking/bookingFormat';
+import { nightsBetween, nightsLowerLabel, roomSubtotalLabel } from '@/components/hotel/booking/bookingFormat';
 import { CARD_HEADING, PAY_TILE_BG, TINT_CHIP } from '@/components/hotel/booking/bookingShared';
 import { liteBooking } from '@/components/hotel/booking/lite/liteBookingShared';
 import { colors, radius } from '@/config/theme';
@@ -64,6 +64,8 @@ interface CouponState {
 
 interface Props {
   stay: BookingStay;
+  roomCount: number;
+  checkoutTime: string | null;
   /** 已扣券后的实付金额 */
   total: number;
   /** 房费覆盖值(多房间 = 整车试算原价);不传按 `stay` 那一间算 */
@@ -95,6 +97,8 @@ export default function LiteStepPay({
   stay,
   total,
   roomTotal,
+  roomCount,
+  checkoutTime,
   longstayDiscount = 0,
   method,
   balance,
@@ -115,7 +119,8 @@ export default function LiteStepPay({
   /* MMQR 开通后挪到主位,折叠区不再重复列出 */
   const otherMethods = mmqrEnabled ? OTHER_METHODS.filter((key) => key !== 'mmqr') : OTHER_METHODS;
 
-  const nightsText = nightsLowerLabel(t, nightsBetween(stay.checkIn, stay.checkOut));
+  const nights = nightsBetween(stay.checkIn, stay.checkOut);
+  const subtotal = roomSubtotalLabel(t, roomCount, nights);
 
   type PriceRow = { key: string; label: string; value: string; strike?: boolean; accent?: boolean };
 
@@ -127,13 +132,13 @@ export default function LiteStepPay({
     ? [
         {
           key: 'original',
-          label: t('hotels.booking.review.originalPrice', { nights: nightsText }),
+          label: t('hotels.booking.review.originalPrice', { nights: nightsLowerLabel(t, nights) }),
           value: formatAmount(stay.originalPrice, currency),
           strike: true,
         },
         {
           key: 'room',
-          label: t('hotels.booking.review.roomPrice', { nights: nightsText }),
+          label: subtotal,
           value: formatAmount(stay.roomPrice, currency),
         },
         {
@@ -145,7 +150,7 @@ export default function LiteStepPay({
     : [
         {
           key: 'room',
-          label: t('hotels.booking.review.roomPrice', { nights: nightsText }),
+          label: subtotal,
           value: formatAmount(roomTotal ?? stay.roomPrice, currency),
         },
         ...(longstayDiscount > 0
@@ -207,6 +212,15 @@ export default function LiteStepPay({
             ))}
           </View>
 
+          {checkoutTime && (
+            <View style={styles.deadline}>
+              <View style={[liteBooking.rowBetween, styles.deadlineRow]}>
+                <Text style={styles.rowLabel}>{t('hotels.booking.payment.payWithin')}</Text>
+                <Text style={styles.clock}>{checkoutTime}</Text>
+              </View>
+              {!walletCovers && <Text style={styles.notice}>{t('hotels.booking.payment.roomNotice')}</Text>}
+            </View>
+          )}
           <View style={styles.totalBlock}>
             <View style={liteBooking.rowBetween}>
               <Text style={liteBooking.overline}>{t('hotels.booking.review.totalAmount')}</Text>
@@ -404,6 +418,10 @@ const styles = StyleSheet.create({
     color: colors.statusPaid,
   },
 
+  deadline: { paddingHorizontal: 12, gap: 8 },
+  deadlineRow: { flexWrap: 'wrap', gap: 4 },
+  clock: { fontFamily: fonts.interBold, fontSize: 20, color: colors.danger },
+  notice: { padding: 8, borderRadius: 8, color: colors.danger, backgroundColor: '#FFF0F0', textAlign: 'center' },
   totalBlock: { paddingHorizontal: 16, paddingVertical: 8 },
   pointsPill: {
     paddingHorizontal: 8,

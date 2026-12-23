@@ -47,6 +47,7 @@ import { nightsBetween, useRoomCartStore } from '@/store/roomCartStore';
 import { useSiteStore } from '@/store/siteStore';
 import { useCommonStore } from '@/store/commonStore';
 import { useUserStore } from '@/store/userStore';
+import { formatDayMonth, nightsLabel, roomSubtotalLabel } from '@/components/hotel/booking/bookingFormat';
 import { formatMoney } from '@/utils/format';
 
 /**
@@ -58,7 +59,7 @@ const RATES = { tax: 0, service: 0, memberDiscount: 0 };
 const EARN_POINTS = 0;
 
 export default function RoomCartScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const currency = useSiteStore((s) => s.currency);
@@ -149,7 +150,11 @@ export default function RoomCartScreen() {
 
   const dateLabel =
     checkIn && checkOut
-      ? t('hotels.cart.dateRange', { from: checkIn, to: checkOut, nights })
+      ? t('hotels.booking.lite.dateRange', {
+          checkIn: formatDayMonth(checkIn, i18n.language === 'en-US' ? 'en-GB' : i18n.language),
+          checkOut: formatDayMonth(checkOut, i18n.language === 'en-US' ? 'en-GB' : i18n.language),
+          nights: nightsLabel(t, nights),
+        })
       : t('hotels.cart.noDate');
 
   return (
@@ -212,7 +217,7 @@ export default function RoomCartScreen() {
                         {item.attrs.map((attr) => (
                           <View key={attr.key} style={styles.attr}>
                             <HomeIcon name={attr.icon} size={16} color={colors.textSoft} />
-                            <Text style={styles.attrText} numberOfLines={1}>
+                            <Text style={styles.attrText}>
                               {attr.label}
                             </Text>
                           </View>
@@ -269,7 +274,7 @@ export default function RoomCartScreen() {
             <View style={styles.table}>
               <View style={styles.tableRow}>
                 <Text style={styles.rowLabel}>
-                  {t('hotels.cart.roomSubtotal', { rooms: roomCount, nights })}
+                  {roomSubtotalLabel(t, roomCount, nights)}
                 </Text>
                 <Text style={styles.rowValue}>{formatMoney(subtotal, currency)}</Text>
               </View>

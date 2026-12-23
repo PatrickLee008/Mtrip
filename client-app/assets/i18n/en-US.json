@@ -1165,12 +1165,16 @@
         "other": "Other"
       },
       "idNo": "ID Number",
-      "idNoPlaceholder": "e.g. 12/OoKaMa(N)123456",
+      "idNoPlaceholder": "e.g. 12/OuKaMa(N)123456",
       "idNoKeep": "Leave blank to keep current",
       "noLastName": "I don't have a last name",
       "under13": "Guest is under 13 years old",
       "myanmar": "Myanmar",
       "foreigner": "Foreigner",
+      "middleName": "Middle Name",
+      "nameTooLong": "First and middle names must be 50 characters or fewer in total.",
+      "township": "Township",
+      "nrcType": "Citizenship type",
       "nrcName": "Name on NRC",
       "issueCountry": "Country of issue",
       "dobRequired": "Please select a valid date of birth.",
@@ -1182,10 +1186,10 @@
       "setDefault": "Set as default traveler",
       "nameRequired": "Please fill in both first and last name.",
       "idNoRequired": "Please fill in the ID number.",
-      "idNoPlaceholderNrc": "e.g. 12/OoKaMa(N)123456",
+      "idNoPlaceholderNrc": "e.g. 12/OuKaMa(N)123456",
       "idNoPlaceholderPassport": "e.g. MA1234567",
       "idNoPlaceholderOther": "Enter the ID number",
-      "idNoInvalidNrc": "Invalid NRC format. Example: 12/OoKaMa(N)123456",
+      "idNoInvalidNrc": "Invalid NRC format. Example: 12/OuKaMa(N)123456",
       "idNoInvalidPassport": "Invalid passport number. Use 6-9 letters and digits.",
       "idNoInvalidOther": "Invalid ID number. Use 4-30 letters, digits, \"-\" or \"/\"."
     },
@@ -2569,6 +2573,9 @@
         "useBest": "Use best coupon"
       },
       "lite": {
+        "seeRooms": "See Room Detail",
+        "lessRooms": "See Less Detail",
+        "roomSubtotal": "Room subtotal ({{rooms}}, {{nights}})",
         "confirmTitle": "Confirm Your Room & Date",
         "priceTitle": "Price Breakdown",
         "roomsValue": {
@@ -2694,6 +2701,7 @@
         "taxAndFees": "Tax & Service Fees (15%)",
         "nights": "Nights",
         "amenities": "Room Amenities",
+        "noBreakfast": "Breakfast not included",
         "hotelAmenities": "Hotel Amenities",
         "breakfastTitle": "Breakfast Included",
         "breakfastDesc": "A complimentary breakfast is served every morning during your stay.",

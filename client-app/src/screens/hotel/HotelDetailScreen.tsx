@@ -292,6 +292,7 @@ export default function HotelDetailScreen() {
             onChangeQuantity={cartSetQuantity}
             quantities={cartQuantities}
             rooms={detail?.skus}
+            amenities={detail?.amenities}
             onSeeDetails={
               detail
                 ? (room) =>

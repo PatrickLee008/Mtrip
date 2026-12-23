@@ -319,6 +319,7 @@ export default function HotelsLiteScreen() {
         }}
       />
       <GuestRoomSheet
+        bottomSheet
         visible={guestOpen}
         value={guests}
         onClose={() => setGuestOpen(false)}

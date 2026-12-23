@@ -8,6 +8,7 @@
  *   景点卡  横滑,每张 min-width 280、白底描边圆角 32、padding 25,左 64 缩略图 + 名称/距离
  */
 
+import type { TFunction } from 'i18next';
 import React from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
@@ -34,11 +35,8 @@ interface Props {
   onComingSoon: () => void;
 }
 
-export default function HotelNearbyTab({ detail, onComingSoon }: Props) {
-  const { t } = useTranslation();
-
-  // 商户按图片分组，首组展开，其余组在横滑卡内保留各自的全部地点。
-  const [first, ...more] = (detail?.nearbyAttractions ?? [])
+export function nearbyCards(detail: GoodsDetail | undefined, t: TFunction) {
+  return (detail?.nearbyAttractions ?? [])
     .filter(card => card.status !== false)
     .map(card => ({
       uri: resolveMediaUri(card.image),
@@ -56,6 +54,12 @@ export default function HotelNearbyTab({ detail, onComingSoon }: Props) {
         return { name: stop.name, icon: hotelInfoIcon(stop.name ?? '', stop.icon, 'location'), meta };
       }),
     }));
+}
+
+export default function HotelNearbyTab({ detail, onComingSoon }: Props) {
+  const { t } = useTranslation();
+
+  const [first, ...more] = nearbyCards(detail, t);
   const cover = detail ? first?.image : TEMP_NEARBY_MAP;
   const stops = detail ? first?.stops ?? [] : DETAIL_TRANSPORT.map(item => ({
     icon: item.icon,

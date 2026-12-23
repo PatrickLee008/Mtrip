@@ -1165,12 +1165,16 @@
         "other": "其他"
       },
       "idNo": "证件号码",
-      "idNoPlaceholder": "例如 12/OoKaMa(N)123456",
+      "idNoPlaceholder": "例如 12/OuKaMa(N)123456",
       "idNoKeep": "留空则保持原证件号",
       "noLastName": "我没有姓氏",
       "under13": "旅客未满 13 岁",
       "myanmar": "缅甸",
       "foreigner": "外国旅客",
+      "middleName": "中间名",
+      "nameTooLong": "名与中间名合计不能超过 50 个字符。",
+      "township": "镇区",
+      "nrcType": "身份类别",
       "nrcName": "身份证上的姓名",
       "issueCountry": "签发国家",
       "dobRequired": "请选择有效的出生日期。",
@@ -1182,10 +1186,10 @@
       "setDefault": "设为默认旅客",
       "nameRequired": "请填写姓与名。",
       "idNoRequired": "请填写证件号码。",
-      "idNoPlaceholderNrc": "例如 12/OoKaMa(N)123456",
+      "idNoPlaceholderNrc": "例如 12/OuKaMa(N)123456",
       "idNoPlaceholderPassport": "例如 MA1234567",
       "idNoPlaceholderOther": "请输入证件号码",
-      "idNoInvalidNrc": "NRC 格式不正确,示例:12/OoKaMa(N)123456",
+      "idNoInvalidNrc": "NRC 格式不正确,示例:12/OuKaMa(N)123456",
       "idNoInvalidPassport": "护照号格式不正确,应为 6-9 位字母和数字。",
       "idNoInvalidOther": "证件号格式不正确,应为 4-30 位字母、数字、「-」或「/」。"
     },
@@ -2569,6 +2573,9 @@
         "useBest": "使用最优券"
       },
       "lite": {
+        "seeRooms": "查看房间明细",
+        "lessRooms": "收起房间明细",
+        "roomSubtotal": "房费小计（{{rooms}}，{{nights}}）",
         "confirmTitle": "确认房型与日期",
         "priceTitle": "价格明细",
         "roomsValue": {
@@ -2694,6 +2701,7 @@
         "taxAndFees": "税费与服务费(15%)",
         "nights": "晚数",
         "amenities": "房内设施",
+        "noBreakfast": "不含早餐",
         "hotelAmenities": "酒店设施",
         "breakfastTitle": "含早餐",
         "breakfastDesc": "入住期间每天早晨提供免费早餐。",

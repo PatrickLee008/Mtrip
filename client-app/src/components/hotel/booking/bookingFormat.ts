@@ -131,6 +131,13 @@ export function nightsLabel(t: TFunction, nights: number): string {
   return nights === 1 ? t('hotels.booking.nights.one') : t('hotels.booking.nights.many', { nights });
 }
 
+export function roomSubtotalLabel(t: TFunction, rooms: number, nights: number) {
+  return t('hotels.booking.lite.roomSubtotal', {
+    rooms: t(rooms === 1 ? 'hotels.booking.lite.roomsValue.one' : 'hotels.booking.lite.roomsValue.many', { count: rooms }),
+    nights: nightsLowerLabel(t, nights),
+  });
+}
+
 /** 「1 night」/「2 nights」(价格明细行里小写) */
 export function nightsLowerLabel(t: TFunction, nights: number): string {
   return nights === 1

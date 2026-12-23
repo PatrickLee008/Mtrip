@@ -114,7 +114,7 @@ export default function LiteRoomCard({
         {/* 右列:房型名 + 角标 + 参数行 */}
         <View style={styles.right}>
           <View style={styles.titleRow}>
-            <Text style={styles.name} numberOfLines={2}>
+            <Text style={styles.name}>
               {sku.room_name ?? `#${sku.id}`}
             </Text>
             {badge ? (
@@ -130,8 +130,8 @@ export default function LiteRoomCard({
               <Meta icon="people" text={t('hotels.lite.guestsCount', { count: sku.max_guests })} />
             ) : null}
             {sku.bed_type ? <Meta icon="bedSize" text={sku.bed_type} /> : null}
-            {sku.breakfast === 1 ? (
-              <Meta icon="breakfast" text={t('hotels.detail.rooms.breakfast')} />
+            {sku.breakfast === 1 || sku.breakfast === 0 ? (
+              <Meta icon="breakfast" text={t(sku.breakfast ? 'hotels.detail.rooms.breakfast' : 'hotels.lite.room.noBreakfast')} />
             ) : null}
             {/* 设计稿第二张卡还有 Wifi —— 接口的 `facilities` 是自由文本数组,命中才画 */}
             {(sku.facilities ?? []).some((f) => /wifi/i.test(f)) ? (
@@ -154,7 +154,7 @@ export default function LiteRoomCard({
           ) : null}
           <View style={styles.priceLine}>
             <Text style={styles.price}>{formatMoney(price, currency)}</Text>
-            <Text style={styles.perNight}>{t(sku.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.lite.perNight')}</Text>
+            <Text style={styles.perNight}>{t('hotels.lite.perNight')}</Text>
           </View>
         </View>
 
@@ -201,9 +201,9 @@ export default function LiteRoomCard({
 /** 参数小项:图标 + 文字,定宽 100 让三项在 370 的卡里排成一行 */
 function Meta({ icon, text }: { icon: HomeIconName; text: string }) {
   return (
-    <View style={styles.meta}>
+    <View style={[styles.meta, icon === 'breakfast' && styles.meal]}>
       <HomeIcon name={icon} size={16} color={colors.textSoft} />
-      <Text style={styles.metaText} numberOfLines={1}>
+      <Text style={styles.metaText}>
         {text}
       </Text>
     </View>
@@ -227,16 +227,18 @@ const styles = StyleSheet.create({
 
   top: { flexDirection: 'row', alignItems: 'flex-start' },
 
-  left: { alignItems: 'center', gap: 4 },
+  left: { width: THUMB, alignItems: 'center', gap: 4 },
   thumb: { width: THUMB, height: THUMB, borderRadius: 8 },
   thumbEmpty: { backgroundColor: colors.tintBg },
   seeRoom: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  seeRoomText: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.primary },
+  seeRoomText: { flexShrink: 1, fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: colors.primary },
 
   right: { flex: 1, minWidth: 0, paddingLeft: 16, gap: 4 },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   name: {
-    flex: 1,
+    flexBasis: 106,
+    flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
     fontFamily: fonts.outfitSemi,
     fontSize: 20,
@@ -244,6 +246,7 @@ const styles = StyleSheet.create({
     color: colors.heading,
   },
   badge: {
+    maxWidth: '100%',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 999,
@@ -253,6 +256,7 @@ const styles = StyleSheet.create({
 
   metaWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 100 },
+  meal: { width: '100%' },
   metaText: {
     flex: 1,
     minWidth: 0,

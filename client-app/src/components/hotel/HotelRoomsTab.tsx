@@ -32,12 +32,13 @@ import { fonts } from '@/config/typography';
 import { DETAIL_ROOMS, ROOM_FACILITY_ICONS } from '@/screens/hotel/detailDemo';
 import { priceCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
-import { roomFacility } from './hotelInfoIcons';
-import type { GoodsSku } from '@/types/models';
+import { hotelInfoIcon, roomFacility } from './hotelInfoIcons';
+import type { GoodsSku, HotelAmenity } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { resolveMediaUri } from '@/utils/media';
 
 interface Props {
+  amenities?: HotelAmenity[];
   /** 设计稿有、当前没有对应实现的交互统一走这里 */
   onComingSoon: () => void;
   /**
@@ -99,8 +100,8 @@ export function realRoomCartEntry(room: GoodsSku, index: number, t: TFunction) {
       attrs: [
         attr('guests', 'guests', t('hotels.detail.rooms.guests', { guests: room.max_guests ?? 2 })),
         attr('bed', 'bedSize', room.bed_type || '–'),
-        ...(room.breakfast
-          ? [attr('breakfast', 'breakfast', t('hotels.detail.rooms.facilities.breakfast'))]
+        ...(room.breakfast === 1 || room.breakfast === 0
+          ? [attr('breakfast', 'breakfast', t(room.breakfast ? 'hotels.detail.rooms.breakfast' : 'hotels.lite.room.noBreakfast'))]
           : []),
       ],
     },
@@ -114,6 +115,7 @@ export default function HotelRoomsTab({
   onChooseRoom,
   onChangeQuantity,
   quantities,
+  amenities,
   rooms,
   onSeeDetails,
 }: Props) {
@@ -121,6 +123,9 @@ export default function HotelRoomsTab({
   const currency = useSiteStore((s) => s.currency);
   const [unit, setUnit] = useState<'sqm' | 'sqft'>('sqm');
   const realMode = Array.isArray(rooms);
+  const highlights = (amenities ?? [])
+    .filter(item => item.highlighted && item.enabled !== false && item.name?.trim())
+    .map(item => ({ label: item.name, icon: hotelInfoIcon(item.name, item.icon) }));
 
   return (
     <View style={styles.root}>
@@ -147,7 +152,9 @@ export default function HotelRoomsTab({
         <View style={styles.list}>
           {realMode ? rooms.map((room, index) => {
             const images = Array.isArray(room.images) ? room.images : [];
-            const facilities = (room.facilities ?? []).slice(0, 4);
+            const facilities = [...highlights, ...(room.facilities ?? []).map(value => roomFacility(value, t))]
+              .filter((item, i, all) => all.findIndex(other => other.label === item.label) === i)
+              .slice(0, 4);
             const area = Number(room.area);
             const displayedArea = unit === 'sqft' ? area / 0.09290304 : area;
             return (
@@ -174,11 +181,11 @@ export default function HotelRoomsTab({
                   area: area > 0 ? Number(displayedArea.toFixed(2)) : '–',
                   unit: t('hotels.detail.rooms.units.' + unit),
                 })}
-                facilities={facilities.map(value => ({ ...roomFacility(value, t), size: 20 }))}
+                facilities={facilities.map(item => ({ ...item, key: item.label, size: 20 }))}
                 strike={null}
                 promo={null}
                 price={formatMoney(room.stay_nightly_price ?? room.base_price, priceCurrency(room.currency, currency))}
-                perNightLabel={t(room.stay_nightly_price != null ? 'hotels.detail.rooms.averageNight' : 'hotels.detail.rooms.perNight')}
+                perNightLabel={t('hotels.detail.rooms.perNight')}
                 selectLabel={t('hotels.detail.rooms.choose')}
                 maxQuantity={room.available}
                 soldOutLabel={t('hotels.detail.rooms.soldOut')}

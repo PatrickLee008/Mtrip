@@ -14,8 +14,9 @@
  * 关闭动画播完才卸载;遮罩黑 25%,点遮罩 = 取消(不落值)。
  */
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useTranslation } from 'react-i18next';
 
@@ -34,13 +35,16 @@ export interface GuestRoomValue {
 export const DEFAULT_GUEST_ROOM: GuestRoomValue = { rooms: 1, adults: 2, children: 0 };
 
 interface Props {
+  bottomSheet?: boolean;
   visible: boolean;
   value: GuestRoomValue;
   onClose: () => void;
   onConfirm: (value: GuestRoomValue) => void;
 }
 
-export default function GuestRoomSheet({ visible, value, onClose, onConfirm }: Props) {
+export default function GuestRoomSheet({ visible, value, onClose, onConfirm, bottomSheet = false }: Props) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const [mounted, setMounted] = useState(visible);
   const [draft, setDraft] = useState<GuestRoomValue>(value);
@@ -74,7 +78,7 @@ export default function GuestRoomSheet({ visible, value, onClose, onConfirm }: P
 
   if (!mounted) return null;
 
-  const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
+  const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [bottomSheet ? Math.min(height, 460) : 24, 0] });
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
@@ -82,8 +86,8 @@ export default function GuestRoomSheet({ visible, value, onClose, onConfirm }: P
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
 
-      <View style={styles.center} pointerEvents="box-none">
-        <Animated.View style={[styles.card, { opacity: anim, transform: [{ translateY }] }]}>
+      <View style={bottomSheet ? styles.bottom : styles.center} pointerEvents="box-none">
+        <Animated.View style={[styles.card, bottomSheet && styles.bottomCard, { opacity: anim, transform: [{ translateY }] }]}>
           <View style={styles.header}>
             <Pressable onPress={onClose} hitSlop={10}>
               <HomeIcon name="close" size={20} color={colors.body} />
@@ -94,37 +98,38 @@ export default function GuestRoomSheet({ visible, value, onClose, onConfirm }: P
             </Pressable>
           </View>
 
-          <GuestCounterRow
-            title={t('hotels.lite.guestSheet.room')}
-            hint={t('hotels.lite.guestSheet.roomHint')}
-            value={draft.rooms}
-            min={1}
-            max={9}
-            solidPlus
-            onChange={(rooms) => setDraft((prev) => ({ ...prev, rooms }))}
-          />
-          <GuestCounterRow
-            title={t('hotels.lite.guestSheet.adults')}
-            hint={t('hotels.lite.guestSheet.adultsHint')}
-            value={draft.adults}
-            min={1}
-            max={30}
-            solidPlus
-            divider
-            onChange={(adults) => setDraft((prev) => ({ ...prev, adults }))}
-          />
-          <GuestCounterRow
-            title={t('hotels.lite.guestSheet.children')}
-            hint={t('hotels.lite.guestSheet.childrenHint')}
-            value={draft.children}
-            min={0}
-            max={10}
-            solidPlus
-            divider
-            onChange={(children) => setDraft((prev) => ({ ...prev, children }))}
-          />
-
-          <View style={styles.footer}>
+          <ScrollView bounces={false} style={styles.counters}>
+            <GuestCounterRow
+              title={t('hotels.lite.guestSheet.room')}
+              hint={t('hotels.lite.guestSheet.roomHint')}
+              value={draft.rooms}
+              min={1}
+              max={9}
+              solidPlus
+              onChange={(rooms) => setDraft((prev) => ({ ...prev, rooms }))}
+            />
+            <GuestCounterRow
+              title={t('hotels.lite.guestSheet.adults')}
+              hint={t('hotels.lite.guestSheet.adultsHint')}
+              value={draft.adults}
+              min={1}
+              max={30}
+              solidPlus
+              divider
+              onChange={(adults) => setDraft((prev) => ({ ...prev, adults }))}
+            />
+            <GuestCounterRow
+              title={t('hotels.lite.guestSheet.children')}
+              hint={t('hotels.lite.guestSheet.childrenHint')}
+              value={draft.children}
+              min={0}
+              max={10}
+              solidPlus
+              divider
+              onChange={(children) => setDraft((prev) => ({ ...prev, children }))}
+            />
+          </ScrollView>
+          <View style={[styles.footer, bottomSheet && { paddingBottom: Math.max(24, insets.bottom) }]}>
             <Pressable
               style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
               onPress={() => onConfirm(draft)}
@@ -140,6 +145,9 @@ export default function GuestRoomSheet({ visible, value, onClose, onConfirm }: P
 
 const styles = StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0, 0, 0, 0.25)' },
+  bottom: { flex: 1, justifyContent: 'flex-end' },
+  bottomCard: { maxHeight: '95%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  counters: { flexGrow: 0 },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: 16 },
   card: {
     width: '100%',

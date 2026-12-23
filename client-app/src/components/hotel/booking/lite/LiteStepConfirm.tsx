@@ -1,5 +1,5 @@
 /**
- * 关怀模式订房 Step 1 · Confirm Your Room & Date(Figma `2540:19394`)
+ * 关怀模式订房 Step 1 · Confirm Your Room & Date(Figma `2352:9942 / 2707:13724`)
  *
  * 新稿把旧的三步(日期 `dates` / 住客 `guests` / 复核 `review`)合成这一屏:
  * 房型摘要卡 → Guest Info 表单 → Add On Service 折叠条 → Cancellation Policy。
@@ -17,9 +17,7 @@
  *   加购条   `2540:19593` --secondary 底 1px 主色 圆角 24 px24 py8 投影 DS_AG
  *   退改卡   `2540:19595` --tab 底、**左侧 4px 主色竖条**、圆角 24、pl16 pr12 py12
  *
- * **两处「稿上是只读、这里可点」**(用户确认):日期行点开 `DatePickerSheet`、
- * 「N Room」药丸与住客行点开 `GuestRoomSheet` —— 新稿没画改日期/改人数的入口,
- * 但进了订房页才发现日期错了却只能退两层,实际用不了。弹层都是现成的,不新写。
+ * 日期行可打开日期选择器。房间及人数只读，点击房间数展开已选明细。
  *
  * **「View More」是就地展开**,展开后是加购卡列表(含保险那张,点它跳 `Insurance` 独立页),
  * 不是跳新页 —— 否则保险与加购两条既有链路会断。
@@ -50,6 +48,7 @@ import {
   type LeadGuestForm,
 } from '@/screens/hotel/bookingDemo';
 import { useSiteStore } from '@/store/siteStore';
+import type { CartRoom } from '@/store/roomCartStore';
 import type { HotelAddon } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { phoneChars } from '@/utils/validate';
@@ -73,7 +72,7 @@ interface Props {
   /** 退改说明(由页面按真实 `refundRules` 算好后传进来) */
   cancellationDesc: string;
   onOpenDates: () => void;
-  onOpenGuests: () => void;
+  roomItems: CartRoom[];
   onSelectTraveler: () => void;
   onOpenInsurance: () => void;
   onComingSoon: () => void;
@@ -94,7 +93,7 @@ export default function LiteStepConfirm({
   addonOptions = null,
   cancellationDesc,
   onOpenDates,
-  onOpenGuests,
+  roomItems,
   onSelectTraveler,
   onOpenInsurance,
   onComingSoon,
@@ -102,6 +101,7 @@ export default function LiteStepConfirm({
   const { t, i18n } = useTranslation();
   const currency = useSiteStore((s) => s.currency);
 
+  const [expanded, setExpanded] = useState(false);
   /** 邮箱默认收起(设计稿的 Variant2),点「+ Add Email」才展开;已有值就直接展开 */
   const [emailOpen, setEmailOpen] = useState(Boolean(form.email));
   /** 加购区默认收起,点「View More」展开 */
@@ -146,23 +146,22 @@ export default function LiteStepConfirm({
       {/* ---------------------------------------------------------- 房型摘要卡 */}
       <View style={styles.roomCard}>
         <View style={liteBooking.rowBetween}>
-          {/* 多房型时是「房型 ×间数」列表,给两行 */}
-          <Text style={styles.roomName} numberOfLines={2}>
-            {roomName}
+          <Text style={styles.roomName}>
+            {rooms > 1 ? t('hotels.booking.review.selectedRooms', { rooms }) : roomName}
           </Text>
           <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
             style={({ pressed }) => [styles.roomsPill, pressed && liteBooking.pressed]}
-            onPress={onOpenGuests}
+            onPress={() => setExpanded(v => !v)}
             hitSlop={6}
           >
-            {/* 复数走仓库既有写法:嵌套 one/many 自己挑,不用 i18next 的复数后缀
-                (本项目 `compatibilityJSON: 'v3'`,与 `nightsLabel` 同一处理) */}
             <Text style={styles.roomsPillText}>
-              {rooms === 1
-                ? t('hotels.booking.lite.roomsValue.one')
-                : t('hotels.booking.lite.roomsValue.many', { count: rooms })}
+              {t(rooms === 1 ? 'hotels.booking.lite.roomsValue.one' : 'hotels.booking.lite.roomsValue.many', { count: rooms })}
             </Text>
-            <HomeIcon name="caretDown" size={12} color="#FFFFFF" />
+            <View style={expanded && styles.flipped}>
+              <HomeIcon name="caretDown" size={12} color="#FFFFFF" />
+            </View>
           </Pressable>
         </View>
 
@@ -177,11 +176,7 @@ export default function LiteStepConfirm({
           </Text>
         </Pressable>
 
-        <Pressable
-          style={({ pressed }) => [styles.metaRow, pressed && liteBooking.pressed]}
-          onPress={onOpenGuests}
-          hitSlop={4}
-        >
+        <View style={styles.metaRow}>
           <View style={styles.meta}>
             <HomeIcon name="people" size={16} color={colors.textSoft} />
             <Text style={liteBooking.body}>
@@ -196,7 +191,32 @@ export default function LiteStepConfirm({
               </Text>
             </View>
           ) : null}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+          onPress={() => setExpanded(v => !v)} hitSlop={6}>
+          <Text style={styles.detailLink}>
+            {t(expanded ? 'hotels.booking.lite.lessRooms' : 'hotels.booking.lite.seeRooms')}
+          </Text>
         </Pressable>
+        {expanded && roomItems.map((item, index) => (
+          <View key={item.roomKey} style={styles.detailRow}>
+            {!!item.cover && <Image source={item.cover} style={styles.roomCover} />}
+            <View style={liteBooking.flexCol}>
+              <Text style={styles.detailLink}>{t('hotels.cart.roomIndex', { index: index + 1 })}</Text>
+              <Text style={liteBooking.cardTitle}>{t('hotels.booking.payment.roomItem', { room: item.name, count: item.quantity })}</Text>
+              {item.attrs.map(attr => (
+                <View key={attr.key} style={styles.meta}>
+                  <HomeIcon name={attr.icon} size={16} color={colors.textSoft} />
+                  <Text style={[liteBooking.body, liteBooking.flexCol]}>{attr.label}</Text>
+                </View>
+              ))}
+              <Text style={styles.detailLink}>{formatMoney(item.price, currency)} {t('hotels.lite.perNight')}</Text>
+            </View>
+          </View>
+        ))}
+        {expanded && !roomItems.length && (
+          <Text style={liteBooking.body}>{t('hotels.booking.payment.roomItem', { room: roomName, count: rooms })}</Text>
+        )}
       </View>
 
       {/* ---------------------------------------------------------- Guest Info */}
@@ -448,6 +468,10 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.heading,
   },
+  detailLink: { fontFamily: fonts.interSemi, color: colors.primary, fontSize: 16, lineHeight: 24 },
+  detailRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  roomCover: { height: 76, width: 72, borderRadius: 12 },
+  flipped: { transform: [{ rotate: '180deg' }] },
   roomsPill: {
     flexDirection: 'row',
     alignItems: 'center',

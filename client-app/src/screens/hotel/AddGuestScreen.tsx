@@ -22,6 +22,7 @@ import { addTraveler, deleteTraveler, updateTraveler, type TravelerPayload } fro
 import HomeIcon from '@/components/home/HomeIcon';
 import MorePageLayout from '@/components/more/MorePageLayout';
 import { FormInput, FormSelect } from '@/components/hotel/booking/FormField';
+import NrcField, { EMPTY_NRC, nrcNumber } from '@/components/hotel/booking/NrcField';
 import SelectSheet from '@/components/hotel/booking/SelectSheet';
 import WheelPickerSheet from '@/components/hotel/booking/WheelPickerSheet';
 import { bookingShared } from '@/components/hotel/booking/bookingShared';
@@ -57,7 +58,11 @@ export default function AddGuestScreen() {
   const editing = route.params?.traveler ?? null;
   const id = editing?.id ?? 0;
 
-  const [firstName, setFirstName] = useState(editing?.first_name ?? '');
+  // 兼容现有旅客接口：护照 given names 存在 first_name 内，保留中间名的全部单词。
+  const [given = '', ...middle] = editing?.id_type === 2
+    ? editing.first_name.trim().split(/\s+/) : [editing?.first_name ?? ''];
+  const [firstName, setFirstName] = useState(given);
+  const [middleName, setMiddleName] = useState(middle.join(' '));
   const [lastName, setLastName] = useState(editing?.last_name ?? '');
   const [noLastName, setNoLastName] = useState(Boolean(editing && !editing.last_name));
   const [gender, setGender] = useState(editing?.gender ?? '');
@@ -74,7 +79,9 @@ export default function AddGuestScreen() {
   // 用生日计算年龄，不能存一个每年都会过期的标记。
   const [childPicker, setChildPicker] = useState(false);
   const under13 = birth > cutoff;
-  const [idNo, setIdNo] = useState('');
+  const [nrc, setNrc] = useState(EMPTY_NRC);
+  const [documentNo, setDocumentNo] = useState('');
+  const idNo = idType === 1 ? nrcNumber(nrc) : documentNo;
   const [expireDate, setExpireDate] = useState<string | null>(editing?.id_expire_date ?? null);
   const [isDefault, setIsDefault] = useState((editing?.is_default ?? 0) === 1);
 
@@ -88,7 +95,12 @@ export default function AddGuestScreen() {
   const changeType = (next: number) => {
     if (next === idType) return;
     setIdType(next);
-    setIdNo('');
+    setDocumentNo('');
+    setNrc(EMPTY_NRC);
+    if (idType === 2 && middleName.trim()) {
+      setFirstName([firstName.trim(), middleName.trim()].filter(Boolean).join(' '));
+      setMiddleName('');
+    }
     setExpireDate(null);
     setNationality(next === 1 ? 'Myanmar' : 'Foreigner');
   };
@@ -106,6 +118,11 @@ export default function AddGuestScreen() {
       showToast(t('more.travelers.nameRequired'));
       return;
     }
+    const givenNames = [firstName.trim(), idType === 2 ? middleName.trim() : ''].filter(Boolean).join(' ');
+    if (Array.from(givenNames).length > 50) {
+      showToast(t('more.travelers.nameTooLong'));
+      return;
+    }
     if (!birth || birth > today) {
       showToast(t('more.travelers.dobRequired'));
       return;
@@ -118,8 +135,12 @@ export default function AddGuestScreen() {
       showToast(t(`more.travelers.idNoInvalid${ID_TYPE_KEY[idType] ?? 'Other'}`));
       return;
     }
+    if (idType === 2 && !expireDate) {
+      showToast(t('more.travelers.expireDatePlaceholder'));
+      return;
+    }
     const payload: TravelerPayload = {
-      firstName: firstName.trim(),
+      firstName: givenNames,
       lastName: noLastName ? '' : lastName.trim(),
       noLastName: noLastName ? 1 : 0,
       gender,
@@ -128,7 +149,7 @@ export default function AddGuestScreen() {
       issueCountry: idType === 2 ? country.trim() : undefined,
       nationality: nationality.trim(),
       idType,
-      idExpireDate: expireDate ?? '',
+      idExpireDate: idType === 1 ? '' : expireDate ?? '',
       isDefault: isDefault ? 1 : 0,
     };
     /* 编辑时留空 = 保持原值,别把空串传上去覆盖掉 */
@@ -190,6 +211,12 @@ export default function AddGuestScreen() {
       }
     >
       <View style={[bookingShared.panel, styles.card]}>
+        <FormSelect
+          label={t('more.travelers.nationality')}
+          value={nationality === 'Myanmar' ? t('more.travelers.myanmar') : nationality === 'Foreigner' ? t('more.travelers.foreigner') : nationality}
+          placeholder={t('more.travelers.nationalityPlaceholder')}
+          onPress={() => setSheet('nationality')}
+        />
         <FormInput
           label={t('more.travelers.firstName')}
           required
@@ -197,6 +224,10 @@ export default function AddGuestScreen() {
           onChangeText={setFirstName}
           placeholder={t('hotels.booking.guests.firstNamePlaceholder')}
         />
+        {idType === 2 && (
+          <FormInput label={t('more.travelers.middleName')} value={middleName}
+            onChangeText={setMiddleName} maxLength={50} placeholder={t('more.travelers.middleName')} />
+        )}
         <FormInput
           label={t('more.travelers.lastName')}
           required={!noLastName}
@@ -230,12 +261,7 @@ export default function AddGuestScreen() {
       </View>
 
       <View style={[bookingShared.panel, styles.card]}>
-        <FormSelect
-          label={t('more.travelers.nationality')}
-          value={nationality === 'Myanmar' ? t('more.travelers.myanmar') : nationality === 'Foreigner' ? t('more.travelers.foreigner') : nationality}
-          placeholder={t('more.travelers.nationalityPlaceholder')}
-          onPress={() => setSheet('nationality')}
-        />
+
         {idType === 1 ? (
           <FormInput label={t('more.travelers.nrcName')} value={nrcName} onChangeText={setNrcName} maxLength={100} />
         ) : idType === 2 ? (
@@ -248,18 +274,20 @@ export default function AddGuestScreen() {
           onPress={() => setTypeOpen(true)}
         />
         <View style={styles.field}>
-          <FormInput
-            label={t(idType === 1 ? 'more.travelers.nrcNo' : idType === 2 ? 'more.travelers.passportNo' : 'more.travelers.idNo')}
-            required={idNoRequired}
-            value={idNo}
-            onChangeText={setIdNo}
-            placeholder={
-              idNoRequired
+          {idType === 1 ? (
+            <NrcField value={nrc} onChange={setNrc} required={idNoRequired} />
+          ) : (
+            <FormInput
+              label={t(idType === 2 ? 'more.travelers.passportNo' : 'more.travelers.idNo')}
+              required={idNoRequired}
+              value={documentNo}
+              onChangeText={setDocumentNo}
+              placeholder={idNoRequired
                 ? t(`more.travelers.idNoPlaceholder${ID_TYPE_KEY[idType] ?? 'Other'}`)
-                : t('more.travelers.idNoKeep')
-            }
-            autoCapitalize="characters"
-          />
+                : t('more.travelers.idNoKeep')}
+              autoCapitalize="characters"
+            />
+          )}
           {!idNoRequired ? (
             <View style={styles.hintRow}>
               <HomeIcon name="infoSmall" size={13.333} color={colors.label} />
@@ -269,13 +297,16 @@ export default function AddGuestScreen() {
             </View>
           ) : null}
         </View>
-        <FormSelect
-          label={t('more.travelers.expireDate')}
-          action
-          value={expireDate ? formatMonthDayYear(expireDate, i18n.language) : null}
-          placeholder={t('more.travelers.expireDatePlaceholder')}
-          onPress={() => setDateOpen(true)}
-        />
+        {idType !== 1 && (
+          <FormSelect
+            required={idType === 2}
+            label={t('more.travelers.expireDate')}
+            action
+            value={expireDate ? formatMonthDayYear(expireDate, i18n.language) : null}
+            placeholder={t('more.travelers.expireDatePlaceholder')}
+            onPress={() => setDateOpen(true)}
+          />
+        )}
 
         <Pressable
           style={({ pressed }) => [styles.checkRow, pressed && bookingShared.pressed]}
