@@ -203,7 +203,7 @@ export default function RoomCartScreen() {
 
                     <View style={styles.roomInfo}>
                       <View style={styles.roomNameRow}>
-                        <Text style={styles.roomName} numberOfLines={1}>
+                        <Text style={styles.roomName}>
                           {item.name}
                         </Text>
                         <Text style={styles.roomIndex}>
@@ -412,6 +412,7 @@ const styles = StyleSheet.create({
   },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dateText: {
+    flexShrink: 1,
     fontFamily: fonts.inter,
     fontSize: 16,
     lineHeight: 24,
@@ -421,7 +422,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: fonts.outfitSemi,
     fontSize: 24,
-    lineHeight: 24,
+    lineHeight: 32,
     color: colors.heading,
   },
 
@@ -433,9 +434,11 @@ const styles = StyleSheet.create({
   roomCover: { width: 90, height: 90, borderRadius: 8 },
   roomCoverBlank: { backgroundColor: colors.softBlue },
   roomInfo: { flex: 1, minWidth: 0, gap: 4, paddingLeft: 16 },
-  roomNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  roomNameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   roomName: {
-    flex: 1,
+    flexBasis: 100,
+    flexGrow: 1,
+    maxWidth: '100%',
     minWidth: 0,
     fontFamily: fonts.outfitSemi,
     fontSize: 16,
@@ -444,6 +447,7 @@ const styles = StyleSheet.create({
   },
   /* 稿面「Room 1」胶囊无底色,只有主色文字 */
   roomIndex: {
+    maxWidth: '100%',
     paddingHorizontal: 12,
     paddingVertical: 4,
     fontFamily: fonts.interSemi,
@@ -452,7 +456,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   attrs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  attr: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 100 },
+  attr: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 100, maxWidth: '100%' },
   attrText: {
     flex: 1,
     minWidth: 0,

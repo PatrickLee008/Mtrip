@@ -81,9 +81,7 @@ export default function SelectedRoomsCard({ rooms, onEdit }: Props) {
 
             <View style={styles.info}>
               <View style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {room.name}
-                </Text>
+                <Text style={styles.name}>{room.name}</Text>
                 <Text style={styles.times}>
                   {t('hotels.booking.review.roomTimes', { count: room.quantity })}
                 </Text>
@@ -93,7 +91,7 @@ export default function SelectedRoomsCard({ rooms, onEdit }: Props) {
                 {room.attrs.map((attr) => (
                   <View key={attr.key} style={styles.attr}>
                     <HomeIcon name={attr.icon} size={16} color={colors.textSoft} />
-                    <Text style={styles.attrText} numberOfLines={1}>
+                    <Text style={styles.attrText}>
                       {attr.label}
                     </Text>
                   </View>
@@ -172,14 +170,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     fontFamily: fonts.interSemi,
     fontSize: 16,
-    lineHeight: 16,
+    lineHeight: 24,
     color: colors.primary,
   },
   itemBody: { flexDirection: 'row', alignItems: 'flex-start' },
   cover: { width: 90, height: 90, borderRadius: 8 },
   coverBlank: { backgroundColor: colors.softBlue },
   info: { flex: 1, minWidth: 0, gap: 4, paddingLeft: 16 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   name: {
     flexShrink: 1,
     fontFamily: fonts.outfitSemi,
@@ -195,7 +193,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   attrs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  attr: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 100 },
+  attr: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 100, maxWidth: '100%' },
   attrText: {
     flex: 1,
     minWidth: 0,
@@ -206,16 +204,16 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
   },
 
-  promoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  promoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4 },
   strike: {
     fontFamily: fonts.interSemi,
     fontSize: 10,
-    lineHeight: 10,
+    lineHeight: 15,
     textDecorationLine: 'line-through',
     color: colors.textSoft,
   },
-  promo: { fontFamily: fonts.interSemi, fontSize: 10, lineHeight: 10, color: colors.primary },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  promo: { fontFamily: fonts.interSemi, fontSize: 10, lineHeight: 15, color: colors.primary },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   price: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
   perNight: { fontFamily: fonts.inter, fontSize: 10, lineHeight: 15, color: colors.textSoft },
 });

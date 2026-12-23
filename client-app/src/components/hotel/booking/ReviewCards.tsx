@@ -52,7 +52,7 @@ export function RoomSummaryCard({
         </View>
       </View>
       <View style={styles.roomBody}>
-        <Text style={styles.roomName} numberOfLines={1}>
+        <Text style={styles.roomName}>
           {name}
         </Text>
         <View style={styles.roomSpecs}>
@@ -369,9 +369,10 @@ const styles = StyleSheet.create({
   roomBadgeText: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 16, color: '#FFFFFF' },
   roomBody: { padding: 20, gap: 12, backgroundColor: colors.card },
   roomName: { fontFamily: fonts.outfitSemi, fontSize: 16, lineHeight: 24, color: colors.heading },
-  roomSpecs: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  roomSpec: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  roomSpecs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 },
+  roomSpec: { flexDirection: 'row', maxWidth: '100%', alignItems: 'center', gap: 4 },
   roomSpecText: {
+    flexShrink: 1,
     fontFamily: fonts.interMedium,
     fontSize: 14,
     lineHeight: 20,

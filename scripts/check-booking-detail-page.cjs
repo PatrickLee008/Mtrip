@@ -193,7 +193,22 @@ if (screen) {
   check('stay 变体:封面内嵌圆角 20', /borderRadius: 20/u.test(cb('coverWrapStay')) && /radius=\{stay \? 20 : 0\}/u.test(card));
   check('stay 变体:正文不再重复 padding', /padding: 0/u.test(cb('bodyStay')));
   /* 稿面:列表卡 Booking ID 在最上,Stay 卡在按钮行之后 */
-  check('Booking ID 行按版式换位置', /bookingNo && !stay \?/u.test(card) && /bookingNo && stay \?/u.test(card));
+  check('Booking ID 行按版式换位置', /!stay && bookingId[\s\S]*?styles\.actions[\s\S]*?stay && bookingId/u.test(card));
+  check('预订编号和日期栏允许窄屏换行', ['bookingIdRow', 'metaRow'].every(key => /flexWrap: 'wrap'/u.test(cb(key))));
+  const liteCard = read(at('client-app/src/components/lite/LiteMyPickCards.tsx'));
+  const promo = styleBlocks(read(at('client-app/src/components/home/PromoCard.tsx')));
+  for (const [name, source, fields] of [
+    ['标准版', card, ['bookingId', 'title', 'sku', 'metaValue']],
+    ['关怀模式', liteCard, ['bookingTitle', 'bookingSku', 'metaValue']],
+  ]) {
+    check(`${name}预订卡关键信息可换行`, fields.every(field => {
+      const tags = (source.match(/<Text\b[^>]*>/gu) ?? []).filter(tag => tag.includes(`styles.${field}`));
+      return tags.length > 0 && tags.every(tag => !tag.includes('numberOfLines'));
+    }));
+  }
+  check('促销和预订卡文字行高留出字形空间', [promo.get('title'), cb('bookingId'), cb('multiStay'), cb('title'), cb('sku')].every(style =>
+    Number(/lineHeight: (\d+)/u.exec(style)?.[1]) >= Number(/fontSize: (\d+)/u.exec(style)?.[1]) * 1.3
+  ));
 
   /* 入口分流 */
   for (const [name, file] of [['完整模式', MYPICK], ['关怀模式', MYPICK_LITE]]) {

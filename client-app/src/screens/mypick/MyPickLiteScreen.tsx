@@ -252,7 +252,7 @@ function LiteSectionHeader({
 }) {
   return (
     <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle} numberOfLines={1}>
+      <Text style={styles.sectionTitle}>
         {title}
       </Text>
       <Text style={styles.sectionAction} onPress={onPressAction} suppressHighlighting>

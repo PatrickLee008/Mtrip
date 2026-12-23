@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   },
   /* 稿面是 Plus Jakarta Bold 20/28,本项目没装该字族 → Inter 700 顶替 */
   stayBadgeText: { fontFamily: fonts.interBold, fontSize: 20, lineHeight: 28, color: '#FFFFFF' },
-  stayTitle: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 16, color: colors.primary },
+  stayTitle: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
   stayBody: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingLeft: 18 },
   stayLine: { width: 2, alignSelf: 'stretch', backgroundColor: colors.softBlue },
 

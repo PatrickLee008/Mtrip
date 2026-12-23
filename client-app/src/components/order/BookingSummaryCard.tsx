@@ -31,12 +31,12 @@ export default function BookingSummaryCard({ cover, hotelName, dateRange, amount
     <View style={styles.card}>
       <Image source={cover} style={styles.thumb} resizeMode="cover" />
       <View style={styles.info}>
-        <Text style={styles.hotel} numberOfLines={2}>
+        <Text style={styles.hotel}>
           {hotelName}
         </Text>
         <View style={styles.dateRow}>
           <HomeIcon name="calendarOutline" width={10.5} height={11.667} color={colors.textSoft} />
-          <Text style={styles.dateText} numberOfLines={1}>
+          <Text style={styles.dateText}>
             {dateRange}
           </Text>
         </View>

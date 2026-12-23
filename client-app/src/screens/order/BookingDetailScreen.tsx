@@ -428,7 +428,7 @@ export default function BookingDetailScreen() {
             />
 
             <View style={styles.idRow}>
-              <Text style={styles.idLabel} numberOfLines={1}>
+              <Text style={styles.idLabel}>
                 {t('hotels.booking.success.bookingId')}
                 <Text style={styles.idValue}>{order.order_no}</Text>
               </Text>
@@ -891,11 +891,11 @@ const styles = StyleSheet.create({
   },
   gridValue: { fontFamily: fonts.interBold, fontSize: 16, lineHeight: 24, color: colors.heading },
   gridDivider: { height: 1, backgroundColor: colors.softBlue },
-  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  totalRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'space-between' },
   totalLabel: {
     fontFamily: fonts.interSemi,
     fontSize: 16,
-    lineHeight: 16,
+    lineHeight: 24,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: colors.muted,

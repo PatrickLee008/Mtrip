@@ -18,7 +18,7 @@
  *     (多酒店)「Multi Booking (N Stay)」Inter 600/16 主色
  *     酒店名 16 #0B1C30 → 地址(location 图标 + Inter 400/12 --text-2)→ 房型 Inter Medium 14 主色
  *     1px 分隔线
- *     两等分信息栏:图标 + 标签(Inter 400/10 大写 --text-2 透明度 .6)+ 值(Inter 700/12 --text #1B1D30)
+ *     日期和人数信息栏:日期优先占宽,窄屏分行
  *     底部:主按钮(flex,py12,圆角 12,主色)+ 44x44 描边地图按钮
  *
  * ⚠️ 稿面酒店名是 Outfit Medium,本项目没加载 Outfit 500(只有 400/600/700),沿用 Inter Medium 顶替。
@@ -105,12 +105,18 @@ export default function BookingCard({
   onPressDetail,
   onPressMap,
 }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const stay = variant === 'stay';
   /* stay 版封面内嵌在 p25 的卡里,可用宽要再减两侧 padding */
   const coverWidth = width - 2 - (stay ? 50 : 0);
   /** 缩略图带一格的宽:卡宽减 1px 卡边框 ×2、2px 外框 ×2、2px 内边 ×2,再一分为二 */
   const stayCellWidth = (coverWidth - 8) / 2;
+  const bookingId = bookingNo ? (
+    <View style={styles.bookingIdRow}>
+      <Text style={styles.bookingId}>{t('myPick.booking.bookingId')}</Text>
+      <Text style={[styles.bookingId, styles.bookingIdValue]}>{bookingNo}</Text>
+    </View>
+  ) : null;
   return (
     <View style={[styles.card, { width }, stay && styles.cardStay]}>
       <View style={[styles.coverWrap, stay && styles.coverWrapStay]}>
@@ -155,44 +161,29 @@ export default function BookingCard({
 
       <View style={[styles.body, stay && styles.bodyStay]}>
         {/* 稿面:列表卡把 Booking ID 放正文最上(`2492:12190`),Stay 卡放在按钮行之后(`2516:16888`) */}
-        {bookingNo && !stay ? (
-          <Text style={styles.bookingId} numberOfLines={1}>
-            {t('myPick.booking.bookingId')}
-            <Text style={styles.bookingIdValue}>{bookingNo}</Text>
-          </Text>
-        ) : null}
+        {!stay && bookingId}
 
         {multiStayLabel ? <Text style={styles.multiStay}>{multiStayLabel}</Text> : null}
 
         <View style={styles.headGroup}>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
+          <Text style={styles.title}>{title}</Text>
           {address ? (
             <View style={styles.addressRow}>
               <HomeIcon name="location" size={16} color={colors.textSoft} />
-              <Text style={styles.address} numberOfLines={1}>
-                {address}
-              </Text>
+              <Text style={styles.address}>{address}</Text>
             </View>
           ) : null}
-          {skuName ? (
-            <Text style={styles.sku} numberOfLines={1}>
-              {skuName}
-            </Text>
-          ) : null}
+          {skuName ? <Text style={styles.sku}>{skuName}</Text> : null}
         </View>
 
         <View style={styles.divider} />
 
         <View style={styles.metaRow}>
-          <View style={styles.metaCol}>
+          <View style={[styles.metaCol, styles.dateCol]}>
             <HomeIcon name="calendar" size={16} color={colors.primary} />
             <View style={styles.metaText}>
               <Text style={styles.metaLabel}>{t('myPick.booking.dates')}</Text>
-              <Text style={styles.metaValue} numberOfLines={i18n.language === 'my-MM' ? undefined : 1}>
-                {dates}
-              </Text>
+              <Text style={styles.metaValue}>{dates}</Text>
             </View>
           </View>
           <View style={styles.metaCol}>
@@ -201,9 +192,7 @@ export default function BookingCard({
               <Text style={styles.metaLabel}>
                 {travelersLabel ?? t('myPick.booking.travelers')}
               </Text>
-              <Text style={styles.metaValue} numberOfLines={i18n.language === 'my-MM' ? undefined : 1}>
-                {travelers}
-              </Text>
+              <Text style={styles.metaValue}>{travelers}</Text>
             </View>
           </View>
         </View>
@@ -227,12 +216,7 @@ export default function BookingCard({
           ) : null}
         </View>
 
-        {bookingNo && stay ? (
-          <Text style={styles.bookingId} numberOfLines={1}>
-            {t('myPick.booking.bookingId')}
-            <Text style={styles.bookingIdValue}>{bookingNo}</Text>
-          </Text>
-        ) : null}
+        {stay && bookingId}
       </View>
     </View>
   );
@@ -264,7 +248,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    height: 25,
+    minHeight: 25,
+    maxWidth: '90%',
+    paddingVertical: 4,
     paddingHorizontal: 12,
     borderRadius: 999,
     /* 设计稿 Overlay+Shadow:0/4 blur6 spread-1 黑 10% */
@@ -275,6 +261,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   statusText: {
+    flexShrink: 1,
     fontFamily: fonts.inter,
     fontSize: 11,
     lineHeight: 16.5,
@@ -309,25 +296,27 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 12 },
   /* stay 版的内边距已由卡壳承担,正文不再重复 padding */
   bodyStay: { padding: 0 },
-  bookingId: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 16, color: colors.textSoft },
+  bookingIdRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  bookingId: { maxWidth: '100%', fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: colors.textSoft },
   bookingIdValue: { fontFamily: fonts.interSemi, color: colors.heading },
   /* 「Multi Booking (2 Stay)」Inter 600/16 主色(稿面 `I2291:5340;2291:5239`) */
-  multiStay: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 16, color: colors.primary },
+  multiStay: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
   headGroup: { gap: 4 },
-  title: { fontFamily: fonts.interMedium, fontSize: 16, lineHeight: 16, color: '#0B1C30' },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 24 },
+  title: { fontFamily: fonts.interMedium, fontSize: 16, lineHeight: 24, color: '#0B1C30' },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 24 },
   address: { flex: 1, fontFamily: fonts.inter, fontSize: 12, color: colors.textSoft },
   sku: {
     fontFamily: fonts.interMedium,
     fontSize: 14,
-    lineHeight: 14,
+    lineHeight: 20,
     letterSpacing: 0.14,
     color: colors.primary,
   },
   divider: { height: 1, backgroundColor: colors.divider },
-  metaRow: { flexDirection: 'row', gap: 4 },
-  metaCol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  metaText: { flex: 1 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metaCol: { flexBasis: 80, flexGrow: 1, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dateCol: { flexBasis: 184, flexGrow: 2 },
+  metaText: { flex: 1, minWidth: 0 },
   metaLabel: {
     fontFamily: fonts.inter,
     fontSize: 10,
@@ -340,13 +329,15 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 12 },
   primaryBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.btn,
     backgroundColor: colors.primary,
   },
   primaryBtnText: {
+    textAlign: 'center',
     fontFamily: fonts.interMedium,
     fontSize: 14,
     lineHeight: 20,

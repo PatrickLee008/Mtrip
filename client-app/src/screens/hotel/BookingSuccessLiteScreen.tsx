@@ -29,7 +29,7 @@
  */
 
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -37,6 +37,7 @@ import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 
 import { tempCoverFor } from '@/assets/tempImages';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import { formatMonthDayYear } from '@/components/hotel/booking/bookingFormat';
 import { liteBooking } from '@/components/hotel/booking/lite/liteBookingShared';
@@ -187,7 +188,7 @@ export default function BookingSuccessLiteScreen() {
             </View>
 
             <View style={liteBooking.rowBetween}>
-              <Text style={styles.idLabel} numberOfLines={1}>
+              <Text style={styles.idLabel}>
                 {t('hotels.booking.lite.success.bookingId')}
                 <Text style={styles.idValue}>{bookingId}</Text>
               </Text>
@@ -207,12 +208,12 @@ export default function BookingSuccessLiteScreen() {
             <View style={styles.detailCard}>
               <Image source={tempCoverFor(0)} style={styles.thumb} resizeMode="cover" />
               <View style={liteBooking.flexCol}>
-                <Text style={styles.hotelName} numberOfLines={2}>
+                <Text style={styles.hotelName}>
                   {hotelName}
                 </Text>
                 <View style={styles.dateRow}>
                   <HomeIcon name="calendarOutline" width={10.5} height={11.667} color={colors.textSoft} />
-                  <Text style={styles.dateText} numberOfLines={1}>
+                  <Text style={styles.dateText}>
                     {t('hotels.booking.lite.success.dateRange', {
                       checkIn: formatMonthDayYear(checkIn, i18n.language),
                       checkOut: formatMonthDayYear(checkOut, i18n.language),
@@ -312,7 +313,7 @@ function StatusRow({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.pageBg },
-  main: { paddingHorizontal: PAGE_PADDING, paddingTop: 16, paddingBottom: 120, gap: 32 },
+  main: { paddingHorizontal: PAGE_PADDING, paddingVertical: 16, gap: 32 },
 
   /* ---- 结果卡 ---- */
   resultCard: {
@@ -358,12 +359,13 @@ const styles = StyleSheet.create({
   statusCard: { width: '100%', gap: 12 },
   statusRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
     paddingVertical: 4,
   },
-  statusLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  statusLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, maxWidth: '100%' },
   statusIcon: {
     width: 32,
     height: 32,
@@ -372,9 +374,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: colors.primary,
   },
-  statusLabel: { fontFamily: fonts.interMedium, fontSize: 16, lineHeight: 20, color: colors.textSoft },
+  statusLabel: { flexShrink: 1, fontFamily: fonts.interMedium, fontSize: 16, lineHeight: 24, color: colors.textSoft },
   statusDivider: { height: 1, backgroundColor: colors.softBlue },
   badge: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -383,6 +386,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   badgeText: {
+    flexShrink: 1,
     fontFamily: fonts.interSemi,
     fontSize: 12,
     lineHeight: 16,
@@ -459,16 +463,10 @@ const styles = StyleSheet.create({
   btnDisabled: { opacity: 0.5 },
 
   /* ---- 吸底栏 ---- */
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.surface,
-  },
+  bar: { backgroundColor: colors.surface },
   barInner: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     gap: 20,
     paddingHorizontal: 24,
     paddingVertical: 16,
@@ -486,9 +484,11 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   ghostText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontFamily: fonts.interMedium,
     fontSize: 20,
-    lineHeight: 20,
+    lineHeight: 28,
     letterSpacing: 0.14,
     color: colors.primary,
   },
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   primaryText: {
     fontFamily: fonts.interMedium,
     fontSize: 20,
-    lineHeight: 20,
+    lineHeight: 28,
     letterSpacing: 0.14,
     textAlign: 'center',
     color: '#FFFFFF',

@@ -87,17 +87,18 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.interSemi,
     fontSize: 24,
-    lineHeight: 24,
+    lineHeight: 32,
     color: '#FFFFFF',
     opacity: 0.9,
   },
   btn: {
-    height: 40,
+    minHeight: 40,
+    paddingVertical: 6,
     justifyContent: 'center',
     paddingHorizontal: 24,
     borderRadius: radius.btn,
     backgroundColor: '#FFFFFF',
   },
   pressed: { opacity: 0.85 },
-  btnText: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: colors.deepBlue },
+  btnText: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, textAlign: 'center', color: colors.deepBlue },
 });

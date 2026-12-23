@@ -21,8 +21,9 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { StayPrice } from '@/components/home/StayCard';
 import type { GoodsItem } from '@/types/models';
 import CoverImage from '@/components/home/CoverImage';
@@ -57,7 +58,7 @@ export function LiteTabs({ items, value, onChange }: TabsProps) {
             accessibilityState={{ selected: active }}
             onPress={() => onChange(item.key)}
           >
-            <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={1}>
+            <Text style={[styles.tabText, active && styles.tabTextActive]}>
               {item.label}
             </Text>
           </Pressable>
@@ -117,11 +118,11 @@ export function LiteBookingCard({
 
       <View style={styles.bookingBody}>
         <View style={styles.bookingHead}>
-          <Text style={styles.bookingTitle} numberOfLines={2}>
+          <Text style={styles.bookingTitle}>
             {title}
           </Text>
           {skuName ? (
-            <Text style={styles.bookingSku} numberOfLines={1}>
+            <Text style={styles.bookingSku}>
               {skuName}
             </Text>
           ) : null}
@@ -164,10 +165,10 @@ function LiteMetaRow({
     <View style={styles.metaRow}>
       <HomeIcon name={icon} size={32} color={colors.primary} />
       <View style={styles.metaText}>
-        <Text style={styles.metaLabel} numberOfLines={1}>
+        <Text style={styles.metaLabel}>
           {label.toUpperCase()}
         </Text>
-        <Text style={styles.metaValue} numberOfLines={1}>
+        <Text style={styles.metaValue}>
           {value}
         </Text>
       </View>
@@ -347,7 +348,7 @@ const styles = StyleSheet.create({
   tabText: {
     fontFamily: fonts.interMedium,
     fontSize: 20,
-    lineHeight: 24,
+    lineHeight: 28,
     letterSpacing: 0.14,
     textAlign: 'center',
     color: colors.textSoft,
@@ -360,6 +361,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 16,
     right: 16,
+    maxWidth: '90%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -374,19 +376,20 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   statusText: {
+    flexShrink: 1,
     fontFamily: fonts.inter,
     fontSize: 14,
-    lineHeight: 16.5,
+    lineHeight: 20,
     letterSpacing: 0.55,
     color: '#FFFFFF',
   },
   bookingBody: { padding: 16, gap: 12 },
   bookingHead: { gap: 8 },
-  bookingTitle: { fontFamily: fonts.outfit, fontSize: 24, lineHeight: 28, color: colors.heading },
+  bookingTitle: { fontFamily: fonts.outfit, fontSize: 24, lineHeight: 32, color: colors.heading },
   bookingSku: {
     fontFamily: fonts.interMedium,
     fontSize: 16,
-    lineHeight: 20,
+    lineHeight: 24,
     letterSpacing: 0.14,
     color: colors.primary,
   },
@@ -415,7 +418,7 @@ const styles = StyleSheet.create({
   ctaText: {
     fontFamily: fonts.interMedium,
     fontSize: 20,
-    lineHeight: 24,
+    lineHeight: 28,
     letterSpacing: 0.14,
     textAlign: 'center',
     color: '#FFFFFF',

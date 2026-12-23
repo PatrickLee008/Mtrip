@@ -171,7 +171,7 @@ export default function LiteStepConfirm({
           hitSlop={4}
         >
           <HomeIcon name="calendar" size={20} color={colors.textSoft} />
-          <Text style={[liteBooking.body, liteBooking.flexCol]} numberOfLines={1}>
+          <Text style={[liteBooking.body, liteBooking.flexCol]}>
             {dateLabel}
           </Text>
         </Pressable>
@@ -179,14 +179,14 @@ export default function LiteStepConfirm({
         <View style={styles.metaRow}>
           <View style={styles.meta}>
             <HomeIcon name="people" size={16} color={colors.textSoft} />
-            <Text style={liteBooking.body}>
+            <Text style={[liteBooking.body, styles.metaText]}>
               {t('hotels.lite.guestsCount', { count: adults + childCount })}
             </Text>
           </View>
           {bedType ? (
             <View style={styles.meta}>
               <HomeIcon name="bedSize" size={16} color={colors.textSoft} />
-              <Text style={liteBooking.body} numberOfLines={1}>
+              <Text style={[liteBooking.body, styles.metaText]}>
                 {bedType}
               </Text>
             </View>
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     fontFamily: fonts.outfitSemi,
     fontSize: 24,
-    lineHeight: 24,
+    lineHeight: 32,
     color: colors.heading,
   },
   detailLink: { fontFamily: fonts.interSemi, color: colors.primary, fontSize: 16, lineHeight: 24 },
@@ -483,6 +483,7 @@ const styles = StyleSheet.create({
   },
   roomsPillText: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: '#FFFFFF' },
   /* 设计稿:两格之间 gap8,格内图标与文字 gap4 */
+  metaText: { flexShrink: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
 
@@ -505,7 +506,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: TINT_CHIP,
   },
-  selectPillText: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 16, color: colors.heading },
+  selectPillText: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.heading },
 
   placeholderRow: {
     position: 'absolute',

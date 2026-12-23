@@ -261,7 +261,7 @@ export default function BookingSuccessScreen() {
           </View>
 
           <View style={styles.idRow}>
-            <Text style={styles.idLabel} numberOfLines={1}>
+            <Text style={styles.idLabel}>
               {t('hotels.booking.success.bookingId')}
               <Text style={styles.idValue}>{bookingId}</Text>
             </Text>
@@ -281,7 +281,7 @@ export default function BookingSuccessScreen() {
           <View style={styles.detailCard}>
             <Image source={thumb} style={styles.thumb} resizeMode="cover" />
             <View style={styles.detailInfo}>
-              <Text style={styles.hotelName} numberOfLines={2}>
+              <Text style={styles.hotelName}>
                 {hotelName}
               </Text>
               <View style={styles.dateRow}>
@@ -291,7 +291,7 @@ export default function BookingSuccessScreen() {
                   height={11.667}
                   color={colors.textSoft}
                 />
-                <Text style={styles.dateText} numberOfLines={1}>
+                <Text style={styles.dateText}>
                   {t('hotels.booking.success.dateRange', {
                     checkIn: formatMonthDayYear(checkIn, i18n.language),
                     checkOut: formatMonthDayYear(checkOut, i18n.language),
