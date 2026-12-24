@@ -988,7 +988,7 @@
     "wallet": {
       "title": "mTrip 钱包",
       "balanceLabel": "可用余额",
-      "topUp": "充值",
+      "seeDetails": "查看详情",
       "history": "交易记录",
       "balanceHint": "余额可用于下一笔符合条件的预订。",
       "allMonths": "全部月份",

@@ -470,7 +470,7 @@ class UserAuthService
             'hasPassword' => (string) $user['password'] !== '',
             'memberLevelId' => (int) $user['member_level_id'],
             'memberLevelName' => $levelName,
-            'balance' => (string) $user['balance'],
+            'balance' => number_format(\Mtrip\Shared\Wallet\WalletLedger::spendable((int) $user['id']), 2, '.', ''),
             'points' => (int) $user['points'],
             'realNameStatus' => (int) $user['real_name_status'],
             // 资料向导(Set Up Profile):profileCompleted=false 时 App 在注册/登录后弹「Set Up Profile Now?」

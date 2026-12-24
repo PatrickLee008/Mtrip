@@ -27,21 +27,8 @@ assert($refunded['refund_hotel_commission'] === 20000.0);
 assert($refunded['refund_hotel_deposit'] === 40000.0);
 assert($refunded['refund_transaction_fee'] === 1000.0);
 
-$refunded = ['refund_addon' => 2000.0, 'refund_hotel_deposit' => 5000.0];
-assert(PayAtHotelRefundBreakdown::noShowRefundable($order, $refunded) == 18000.0);
-$parts = PayAtHotelRefundBreakdown::noShow($order, 18000, $refunded);
-assert($parts['refund_addon'] == 3000.0);
-assert($parts['refund_hotel_deposit'] == 15000.0);
-assert($parts['refund_hotel_commission'] == 0.0);
-
-$order['no_show_fee'] = 0;
-assert(PayAtHotelRefundBreakdown::noShowRefundable($order, $refunded) == 38000.0);
-$parts = PayAtHotelRefundBreakdown::noShow($order, 38000, $refunded);
-assert($parts['refund_addon'] == 3000.0);
-assert($parts['refund_hotel_deposit'] == 35000.0);
-
-$order['no_show_fee'] = 10000;
-$refunded = ['refund_addon' => 5000.0, 'refund_hotel_deposit' => 30000.0];
-assert(PayAtHotelRefundBreakdown::noShowRefundable($order, $refunded) == 0.0);
+$parts = PayAtHotelRefundBreakdown::nonRefundable();
+assert(array_keys($parts) === ['refund_addon', 'refund_hotel_deposit', 'refund_hotel_commission', 'refund_transaction_fee']);
+assert(array_sum($parts) === 0.0);
 
 echo "Pay at hotel refund breakdown: OK\n";

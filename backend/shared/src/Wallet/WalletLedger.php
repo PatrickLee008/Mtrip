@@ -40,7 +40,7 @@ final class WalletLedger
      *
      * @return array{balance: float, logId: int, expiresAt: ?string}
      */
-    public static function credit(int $siteId, int $userId, float $amount, int $changeType, int $orderId, int $operatorId, string $remark): array
+    public static function credit(int $siteId, int $userId, float $amount, int $changeType, int $orderId, int $operatorId, string $remark, bool $referral = false): array
     {
         $cents = self::cents($amount);
         if ($cents <= 0) {
@@ -48,7 +48,7 @@ final class WalletLedger
         }
         $before = self::lockBalanceCents($userId);
         $after = $before + $cents;
-        $expiresAt = WalletConfig::expiresAt(WalletConfig::validityDays());
+        $expiresAt = WalletConfig::expiresAt(WalletConfig::period($referral));
         Db::table('user_info')->where('id', $userId)->update(['balance' => self::money($after)]);
         $logId = (int) Db::table('user_balance_log')->insertGetId([
             'site_id' => $siteId,
@@ -80,7 +80,7 @@ final class WalletLedger
      *
      * @return float 扣款后余额
      */
-    public static function debit(int $siteId, int $userId, float $amount, int $changeType, int $orderId, string $remark, int $operatorId = 0): float
+    public static function debit(int $siteId, int $userId, float $amount, int $changeType, int $orderId, string $remark, int $operatorId = 0, ?string $holdType = null): float
     {
         $cents = self::cents($amount);
         if ($cents <= 0) {
@@ -97,7 +97,11 @@ final class WalletLedger
             ->orderByRaw('expires_at IS NULL, expires_at, id')
             ->lockForUpdate()->get(['id', 'remaining'])
             ->map(static fn ($r) => ['id' => (int) $r->id, 'remaining' => self::cents((float) $r->remaining)])->all();
-        foreach (self::allocate($lots, $cents)['take'] as $lotId => $take) {
+        $allocation = self::allocate($lots, $cents);
+        if ($holdType !== null && $allocation['uncovered'] > 0) {
+            throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Wallet lots require reconciliation');
+        }
+        foreach ($allocation['take'] as $lotId => $take) {
             $left = self::lotRemaining($lots, $lotId) - $take;
             Db::table('user_wallet_lot')->where('id', $lotId)->update([
                 'remaining' => self::money($left),
@@ -106,7 +110,7 @@ final class WalletLedger
         }
         $after = $before - $cents;
         Db::table('user_info')->where('id', $userId)->update(['balance' => self::money($after)]);
-        Db::table('user_balance_log')->insert([
+        $logId = Db::table('user_balance_log')->insertGetId([
             'site_id' => $siteId,
             'user_id' => $userId,
             'change_type' => $changeType,
@@ -117,7 +121,63 @@ final class WalletLedger
             'operator_id' => $operatorId,
             'remark' => mb_substr($remark, 0, 255),
         ]);
+        if ($holdType !== null) {
+            $sources = [];
+            foreach ($allocation['take'] as $lotId => $take) {
+                $sources[] = ['debit_log_id' => $logId, 'scope_type' => $holdType, 'scope_id' => $orderId,
+                    'user_id' => $userId, 'lot_id' => $lotId, 'amount' => self::money($take)];
+            }
+            Db::table('user_wallet_hold_lot')->insert($sources);
+        }
         return $after / 100;
+    }
+
+    /** Caller owns the order/Trip lock and transaction. Restore the original expiry even if it passed while held. */
+    public static function release(int $siteId, int $userId, string $scope, int $id, float $amount, string $remark): void
+    {
+        $before = self::lockBalanceCents($userId);
+        $query = Db::table('user_wallet_hold_lot')->where('scope_type', $scope)->where('scope_id', $id)
+            ->where('user_id', $userId)->whereNull('release_log_id');
+        $sources = (clone $query)->lockForUpdate()->get();
+        $total = 0;
+        $expiry = null;
+        foreach ($sources as $part) {
+            $lot = Db::table('user_wallet_lot')->where('id', $part->lot_id)->where('user_id', $userId)->lockForUpdate()->first();
+            $restore = self::cents($part->amount);
+            if (! $lot || (int) $lot->status === self::LOT_FORFEITED || $restore <= 0
+                || self::cents($lot->remaining) + $restore > self::cents($lot->amount)) {
+                throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Invalid wallet hold source');
+            }
+            $total += $restore;
+            $expiry = $lot->expires_at;
+            Db::table('user_wallet_lot')->where('id', $part->lot_id)->update([
+                'remaining' => self::money(self::cents($lot->remaining) + $restore), 'status' => self::LOT_ACTIVE,
+            ]);
+        }
+        if ($total !== self::cents($amount)) {
+            throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Wallet hold requires reconciliation');
+        }
+        $after = self::money($before + $total);
+        Db::table('user_info')->where('id', $userId)->update(['balance' => $after]);
+        $logId = Db::table('user_balance_log')->insertGetId([
+            'site_id' => $siteId, 'user_id' => $userId, 'order_id' => $id, 'operator_id' => 0,
+            'change_type' => self::TYPE_REFUND, 'amount' => self::money($total),
+            'before_balance' => self::money($before), 'after_balance' => $after,
+            'remark' => mb_substr($remark, 0, 255), 'expires_at' => count($sources) === 1 ? $expiry : null,
+        ]);
+        $query->update(['release_log_id' => $logId]);
+        self::expireLocked($userId);
+    }
+
+    /** Read without posting entries. Scheduled expiration and debits perform the actual write. */
+    public static function spendable(int $userId): float
+    {
+        $row = Db::table('user_info as u')->where('u.id', $userId)->selectRaw(
+            'u.balance - COALESCE((SELECT SUM(l.remaining) FROM user_wallet_lot l
+                WHERE l.user_id = u.id AND l.status = ? AND l.expires_at <= ?), 0) AS available',
+            [self::LOT_ACTIVE, date('Y-m-d H:i:s')]
+        )->first();
+        return max(0.0, (float) ($row->available ?? 0));
     }
 
     /**

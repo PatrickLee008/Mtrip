@@ -74,10 +74,6 @@ class BookingRefundService
             ->whereNull('deleted_at')
             ->sum('refund_amount'), 2);
         $completed = $this->completedComponents($order);
-        $noShow = $this->isPayAtHotelNoShow($order);
-        if ($noShow) {
-            $policyRefundable = round($refundedAlready + PayAtHotelRefundBreakdown::noShowRefundable($order, $completed), 2);
-        }
         $remainingPaid = max(0.0, round($pay - $refundedAlready, 2));
         $remainingRefundable = max(0.0, round($policyRefundable - $refundedAlready, 2));
         $refundable = min($remainingPaid, $remainingRefundable);
@@ -152,7 +148,7 @@ class BookingRefundService
      * 商户发起退款(行锁+前置校验+幂等):按试算上限内金额退款。
      * $amount=null 按政策全额可退额;部分退款订单继续有效,全额退款关闭预订。
      *
-     * 该内部入口处理 No-show 差额及附加服务，按钱包记账。
+     * 仅普通预订可直接退钱包。
      * - 进行中的退款单阻塞新退款,但迟到支付退款单(late_pay=1)不阻塞(SettleRules::hasBlockingRefund)。
      *
      * @return array{refundNo:string, refundAmount:float, fullRefund:bool, order:array, channel:string, message:string, kbzRefund?:array}
@@ -160,6 +156,9 @@ class BookingRefundService
     public function apply(array $order, int $operatorId, string $operatorName, ?float $amount, string $reason): array
     {
 
+        if ((int) ($order['pay_at_hotel'] ?? 0) === 1) {
+            throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Pay at hotel refunds require a guest destination');
+        }
         $result = Db::transaction(function () use ($order, $operatorId, $operatorName, $amount, $reason) {
             $order = $this->lockRefundable($order);
             [$quote, $refundAmount, $fullRefund] = $this->resolveAmount($order, $amount);
@@ -328,15 +327,11 @@ class BookingRefundService
 
     private function breakdown(array $order, float $amount, array $completed): array
     {
-        $order['hotel_transaction_fee'] = 0;
-        if ((int) ($order['pay_at_hotel'] ?? 0) === 1 && ! $this->isPayAtHotelNoShow($order) && $this->protectedCommission($order)) {
-            // Past the disclosed free-cancellation window, commission and its fee are non-refundable.
-            $order['hotel_commission'] = 0;
-            $order['hotel_deposit'] = 0;
+        if ((int) ($order['pay_at_hotel'] ?? 0) === 1 && ($this->isPayAtHotelNoShow($order) || $this->protectedCommission($order))) {
+            return PayAtHotelRefundBreakdown::nonRefundable();
         }
-        return $this->isPayAtHotelNoShow($order)
-            ? PayAtHotelRefundBreakdown::noShow($order, $amount, $completed)
-            : PayAtHotelRefundBreakdown::of($order, $amount, $completed);
+        $order['hotel_transaction_fee'] = 0;
+        return PayAtHotelRefundBreakdown::of($order, $amount, $completed);
     }
 
     private function protectedCommission(array $order): bool

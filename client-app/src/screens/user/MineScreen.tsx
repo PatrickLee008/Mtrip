@@ -2,7 +2,7 @@
  * 「更多」页(按 Figma M-Trip / More `1690:4642` 重做,原为一张自制的设置页)
  *
  * 设计稿自上而下:mTrip 字标顶部栏 → 资料卡(头像 + 姓名/邮箱 + 编辑按钮 + 会员胶囊行)
- * → 钱包卡(渐变底,余额 + Top Up)→ 菜单卡一(Account / Referral / Languages / Accessibility Mode)
+ * → 钱包卡(渐变底,余额 + See Details)→ 菜单卡一(Account / Referral / Languages / Accessibility Mode)
  * → 菜单卡二(Guide / About / Contact Us / Terms and Conditions / Privacy Policy / FAQ / Rate this app)→ 版本号。
  * (Languages / Contact Us / Privacy Policy 三行是设计稿 1690:4642 后来补的,落地页都在 screens/more/)
  *
@@ -12,7 +12,7 @@
  *   头像   `--secondary` 底、padding 4、正圆,内含 44 的 person 图标
  *   会员行 `--secondary` 底、圆角 32、px4;左侧 `#204DDA` 胶囊(星章 + 等级名),右侧提示 10px
  *   钱包卡 149.52° `#204DDA`→`#4169ED` 渐变,圆角 32,padding 24;
- *          币种 Inter 500/16 80% + 金额 Inter 700/28;Top Up 白色胶囊 px24 py4
+ *          币种 Inter 500/16 80% + 金额 Inter 700/28;See Details 白色胶囊 px24 py4
  *   菜单项 见 components/more/MenuLink.tsx
  *
  * 设计稿没有、但项目必须保留的功能,统一收进第三张「设置」卡(订单 / 站点 / GDPR;
@@ -20,7 +20,7 @@
  * 与其下的退出按钮 —— 这些是设计稿未覆盖的既有需求,不能因为改版丢掉。
  *
  * 未实现的能力(设计稿有、后端没有),一律走 comingSoon:
- *   Top Up、会员权益数、编辑资料。
+ *   会员权益数、编辑资料。
  * Rate this app 弹评分弹窗(RateAppDialog),其「Provide Feedback Instead」进反馈页(需登录)。
  *
  * 关怀模式开关落在 commonStore 的 liteMode(只存本地,后端无此字段),关掉就换回完整版三屏。
@@ -182,11 +182,10 @@ export default function MineScreen() {
                 </View>
 
                 <Pressable
-                  style={({ pressed }) => [styles.topUpBtn, pressed && moreShared.pressed]}
-                  onPress={comingSoon}
+                  style={({ pressed }) => [styles.seeDetailsBtn, pressed && moreShared.pressed]}
+                  onPress={() => navigation.navigate(isLogin ? 'Wallet' : 'Login')}
                 >
-                  <HomeIcon name="plus" size={10.5} color={DEEP_PRIMARY} />
-                  <Text style={styles.topUpText}>{t('more.wallet.topUp')}</Text>
+                  <Text style={styles.seeDetailsText}>{t('more.wallet.seeDetails')}</Text>
                 </Pressable>
               </View>
             </View>
@@ -454,7 +453,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     color: '#FFFFFF',
   },
-  topUpBtn: {
+  seeDetailsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -463,7 +462,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.round,
     backgroundColor: '#FFFFFF',
   },
-  topUpText: {
+  seeDetailsText: {
     fontFamily: fonts.inter,
     fontSize: 12,
     lineHeight: 24,

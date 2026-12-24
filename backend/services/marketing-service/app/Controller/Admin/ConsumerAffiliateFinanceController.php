@@ -134,9 +134,11 @@ class ConsumerAffiliateFinanceController extends AbstractController
         $row = $this->scoped('withdrawal');
         if (! in_array($row->status, ['approved','processing'], true)) throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Approve the request before inspecting the transfer destination');
         Db::transaction(function () use ($row) {
-            ConsumerPayout::lockProfile((int) $row->site_id, (int) $row->affiliate_id);
+            $profile = ConsumerPayout::lockProfile((int) $row->site_id, (int) $row->affiliate_id);
+            if ((int) $profile->status !== 1) throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Payouts suspended');
             $current = Db::table('consumer_affiliate_withdrawal')->where('id', $row->id)->lockForUpdate()->first();
             if (! in_array($current->status, ['approved','processing'], true)) throw new BusinessException(ErrorCode::DATA_CONFLICT);
+            ConsumerPayout::assertReleased($current);
             ConsumerPayout::assertTransferOperator($current, AdminContext::adminId());
             Db::table('consumer_affiliate_withdrawal')->where('id', $row->id)->update(['status' => 'processing', 'updated_at' => gmdate('Y-m-d H:i:s')]);
             ConsumerPayout::audit((int) $row->site_id, 'withdrawal', (int) $row->id, 'inspected', '', AdminContext::adminId());

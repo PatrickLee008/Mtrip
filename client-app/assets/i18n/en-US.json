@@ -988,7 +988,7 @@
     "wallet": {
       "title": "mTrip Wallet",
       "balanceLabel": "Available Balance",
-      "topUp": "Top Up",
+      "seeDetails": "See Details",
       "history": "Transaction History",
       "balanceHint": "Use your balance for your next eligible booking.",
       "allMonths": "All months",

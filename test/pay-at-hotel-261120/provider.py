@@ -9,6 +9,7 @@ from threading import Thread
 class Provider:
     def __init__(self, token):
         self.token, self.payments, self.refunds, self.calls = token, {}, {}, []
+        self.fail_create = False
         parent = self
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args): pass
@@ -36,7 +37,9 @@ class Provider:
         if path.endswith('/channel/available'):
             return [dict(channel='kbz_mmqr',currencies=['MMK'],minAmount='0.01',maxAmount='99999999')]
         if path.endswith('/payment/create'):
-            existing=next((p for p in self.payments.values() if p['bizNo']==body['bizNo'] and p['bizType']==body['bizType']),None)
+            if self.fail_create: raise ValueError('Isolated QR issuance failure')
+            existing=next((p for p in self.payments.values() if p['bizNo']==body['bizNo'] and p['bizType']==body['bizType']
+                and p['amount']==body['amount'] and p['status']=='pending'),None)
             if existing: return existing
             pay_no='P'+datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')+str(secrets.randbelow(10000)).zfill(4)
             result=dict(body,payNo=pay_no,status='pending',qrCode='ISOLATED-QR-'+pay_no)

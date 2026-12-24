@@ -20,7 +20,7 @@
  * 会把人卡死的两项 —— 关怀模式用户没法退出账号、没法改回看得懂的语言,就只能卸载重装。
  * 站点与 GDPR 按设计稿去掉(它们不至于让人无法继续使用)。
  *
- * 未实现的能力(与完整模式一致,一律 comingSoon):Top Up、编辑资料、See Reward。
+ * 未实现的能力(与完整模式一致,一律 comingSoon):编辑资料、See Reward。
  * About / Contact Us / Privacy Policy / FAQ / Rate this app / 语言与完整模式落到同一批子页
  * (screens/more/ 与 RateAppDialog);关怀稿没画 Contact Us / Privacy Policy 两行,按完整模式补齐,
  * 否则关怀模式用户找不到客服与隐私政策。
@@ -165,11 +165,10 @@ export default function MoreLiteScreen() {
             </View>
 
             <Pressable
-              style={({ pressed }) => [styles.topUpBtn, pressed && moreShared.pressed]}
-              onPress={comingSoon}
+              style={({ pressed }) => [styles.seeDetailsBtn, pressed && moreShared.pressed]}
+              onPress={() => navigation.navigate(isLogin ? 'Wallet' : 'Login')}
             >
-              <HomeIcon name="plus" size={10.5} color={DEEP_PRIMARY} />
-              <Text style={styles.topUpText}>{t('more.wallet.topUp')}</Text>
+              <Text style={styles.seeDetailsText}>{t('more.wallet.seeDetails')}</Text>
             </Pressable>
           </Pressable>
 
@@ -403,7 +402,7 @@ const styles = StyleSheet.create({
     lineHeight: 36,
     color: '#FFFFFF',
   },
-  topUpBtn: {
+  seeDetailsBtn: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
@@ -413,7 +412,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.round,
     backgroundColor: '#FFFFFF',
   },
-  topUpText: {
+  seeDetailsText: {
     fontFamily: fonts.inter,
     fontSize: 16,
     lineHeight: 24,

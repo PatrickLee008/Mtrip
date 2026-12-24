@@ -31,8 +31,8 @@ export function apiUserBalanceLogs(
 }
 
 /** 某用户的钱包额度批次(每笔入账一行,含剩余与到期;status 1有效 2已用完 3已过期) */
-export function apiWalletLots(userId: number): Promise<{ balance: string; activeAmount: string; expiredAmount: string; lots: Row[] }> {
-  return get('/admin/user/wallet-lots', { userId });
+export function apiWalletLots(userId: number, page = 1): Promise<{ total: number; balance: string; activeAmount: string; expiredAmount: string; lots: Row[] }> {
+  return get('/admin/user/wallet-lots', { userId, page, pageSize: 20 });
 }
 
 /** 钱包人工调账申请列表(经办 + 复核):status 0待复核 1已入账 2已驳回 3记账失败 */

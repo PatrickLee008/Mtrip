@@ -133,6 +133,21 @@ final class ConsumerPayout
             'amount' => WalletLedger::money($delta), 'reason' => $reason, 'status' => 'pending', 'created_at' => gmdate('Y-m-d H:i:s')]);
     }
 
+    public static function assertReleased(object $row): void
+    {
+        $blocked = Db::table('consumer_affiliate_allocation as a')
+            ->join('consumer_affiliate_earning as e', 'e.id', '=', 'a.earning_id')
+            ->where('a.withdrawal_id', $row->id)
+            ->whereRaw("(e.held = 1 OR e.rejected = 1 OR e.amount < (
+                SELECT SUM(x.amount) FROM consumer_affiliate_allocation x
+                JOIN consumer_affiliate_withdrawal w ON x.withdrawal_id = w.id
+                WHERE x.earning_id = e.id AND w.status IN ('pending','approved','processing','paid')
+            ))")->exists();
+        if ($blocked) {
+            throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Review held or reversed earnings before transfer');
+        }
+    }
+
     public static function assertTransferOperator(object $row, int $actor): void
     {
         $assigned = Db::table('consumer_affiliate_finance_log')->where('site_id', $row->site_id)->where('entity', 'withdrawal')
@@ -150,14 +165,14 @@ final class ConsumerPayout
             $query = Db::table('consumer_affiliate_withdrawal')->where('id', $request->id);
             $row = (clone $query)->lockForUpdate()->first();
             if ($row->status === $next && ($next !== 'paid' || $reference === $row->reference)) return;
-            if ($next === 'approved' && Db::table('consumer_affiliate_allocation as a')->join('consumer_affiliate_earning as e', 'e.id', '=', 'a.earning_id')
-                ->where('a.withdrawal_id', $row->id)->where('e.held', 1)->exists()) {
-                throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Review the held earnings before approving this withdrawal');
+            // Once inspected, an external transfer may have already settled. Reconcile any later refund below.
+            if ($next === 'approved' || ($next === 'paid' && $row->status !== 'processing')) {
+                self::assertReleased($row);
             }
             if (in_array($row->status, ['approved','processing'], true)) self::assertTransferOperator($row, $actor);
             $allowed = ['pending' => ['approved','rejected','cancelled'], 'approved' => ['paid','failed'], 'processing' => ['paid','failed']];
             if (! in_array($next, $allowed[$row->status] ?? [], true)
-                || ($next === 'approved' && $profile->status != 1) || ($next === 'paid' && $reference === '')
+                || (in_array($next, ['approved', 'paid'], true) && $profile->status != 1) || ($next === 'paid' && $reference === '')
                 || (in_array($next, ['rejected','failed'], true) && $reason === '') || mb_strlen($reason) > 500 || mb_strlen($reference) > 120) {
                 throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Invalid transfer action, reference or reason');
             }

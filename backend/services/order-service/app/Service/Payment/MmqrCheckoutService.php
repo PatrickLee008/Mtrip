@@ -261,11 +261,9 @@ class MmqrCheckoutService
         } catch (\Throwable $e) {
             $this->logger()->warning('mmqr_methods_center_unavailable', ['siteId' => $siteId, 'exception' => $e::class]);
         }
+        $wallet = WalletConfig::rules();
         return [
-            // 钱包抵扣规则(Super Admin PRD 模块 25):结账默认是否自动抵扣、各交易类型单笔最高可用(0 不限)
-            ['payMethod' => 3, 'code' => 'wallet', 'name' => 'mTrip Wallet', 'currencies' => [], 'enabled' => true,
-                'autoApply' => WalletConfig::autoApply(),
-                'maxUse' => ['hotel' => WalletConfig::maxUse('hotel'), 'car' => WalletConfig::maxUse('car')]],
+            ['payMethod' => 3, 'code' => 'wallet', 'name' => 'mTrip Wallet', 'currencies' => [], 'enabled' => $wallet['eligible']['hotel']] + $wallet,
             ['payMethod' => BookingConst::PAY_METHOD_KBZ_MMQR, 'code' => self::CHANNEL, 'name' => 'KBZPay MMQR', 'currencies' => $kbzCurrencies, 'enabled' => $kbzEnabled],
             ['payMethod' => 1, 'code' => 'stripe', 'name' => 'Stripe', 'currencies' => [], 'enabled' => false],
             ['payMethod' => 2, 'code' => 'paypal', 'name' => 'PayPal', 'currencies' => [], 'enabled' => false],

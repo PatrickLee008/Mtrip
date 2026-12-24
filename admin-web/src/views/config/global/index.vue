@@ -30,6 +30,7 @@ const PAYMENT_WINDOW_MIN = 1;
 const PAYMENT_WINDOW_MAX = 1440;
 
 function numberLimit(key: string): { min?: number; max?: number; precision?: number } {
+  if (key.startsWith('wallet_max_use_')) return { min: 0.01, max: 9999999999.99, precision: 2 };
   if (key === 'jwt_expire_minutes') return { min: 5, max: 120, precision: 0 };
   if (key === 'jwt_refresh_days') return { min: 1, max: 30, precision: 0 };
   return key === PAYMENT_WINDOW_KEY ? { min: PAYMENT_WINDOW_MIN, max: PAYMENT_WINDOW_MAX, precision: 0 } : {};
@@ -132,6 +133,12 @@ async function save(): Promise<void> {
       const current = toStr(model[row.config_key]);
       if (current === original[row.config_key]) {
         continue;
+      }
+      if (['wallet_credit_validity_days', 'wallet_referral_validity'].includes(row.config_key)
+        && current !== '6M' && !(row.config_key === 'wallet_referral_validity' && current === 'inherit')
+        && !(/^[1-9][0-9]{0,3}$/.test(current) && Number(current) <= 3650)) {
+        message.error(t('config.global.walletPeriodRange'));
+        return;
       }
       // JSON 类型先做本地校验,避免脏数据入库
       if (row.value_type === 4 && current !== '') {

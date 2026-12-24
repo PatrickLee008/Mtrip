@@ -157,6 +157,10 @@ Router::addGroup('/api/v1/admin/affiliate', static function () {
     Router::post('/consumer-finance/inspect', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'inspect']);
     Router::post('/consumer-finance/transfer', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'transfer']);
     Router::post('/consumer-finance/review', [\App\Controller\Admin\ConsumerAffiliateFinanceController::class, 'review']);
+    Router::get('/wallet/policy', [AffiliateController::class, 'payoutPolicy']);
+    Router::post('/wallet/policy', [AffiliateController::class, 'savePayoutPolicy']);
+    Router::post('/wallet/withdraw-request', [AffiliateController::class, 'withdrawRequest']);
+    Router::post('/wallet/recovery', [AffiliateController::class, 'reviewRecovery']);
     Router::post('/wallet/withdraw-pay', [AffiliateController::class, 'withdrawPay']);
     Router::post('/wallet/adjust', [AffiliateController::class, 'walletAdjust']);
     // 反欺诈

@@ -14,7 +14,7 @@
  *     选 MMQR 下单后进 `MmqrPayScreen` 扫码,支付结果在那一页轮询。
  *   - **钱包部分抵扣**(Super Admin PRD v1.0.14 模块 25,2026-11-11):钱包不再是与 MMQR 互斥的「一种渠道」,
  *     而是一枚开关 `walletOn`(默认取渠道表钱包行的 `autoApply`,用户付款前可关)。
- *     抵扣额 `walletApplied` = min(余额, 酒店单笔限额 `maxUse.hotel`(0 不限), 应付),剩余 `remainingDue` 由
+ *     抵扣额 `walletApplied` = min(余额, 酒店单笔限额 `maxUse.hotel`, 应付),剩余 `remainingDue` 由
  *     `method`(实际只有 MMQR 可选)付清:钱包够付全额 → `payMethod=3`;不够 → MMQR + `useWallet=1`(码只收剩余);
  *     关掉钱包 → 整单 MMQR。`method` 从此只表示「补差额 / 整单」的那个渠道,不再取 `'wallet'`。
  *   - 优惠券抵扣额一律由服务端 `/marketing/coupon/match-list` 给出,前端不自己算。
@@ -243,7 +243,7 @@ export function useBookingWizard({
   }, [isLogin, currency]);
   const mmqrEnabled = isMethodEnabled(payMethods, PAY_METHOD.MMQR, currency || undefined);
   const walletEnabled = isBalanceEnabled(payMethods);
-  /** 后台钱包规则:是否默认自动抵扣、酒店单笔限额(0 不限) */
+  /** 后台钱包规则:是否默认自动抵扣、酒店单笔限额 */
   const { autoApply: walletAutoApply, maxUseHotel: walletCap } = walletRule(payMethods);
   /** 钱包开关的实际值:站点关掉余额时恒为关 */
   const walletOn = walletEnabled && (walletPick ?? walletAutoApply);
@@ -757,7 +757,7 @@ export function useBookingWizard({
    * 钱包部分抵扣(PRD 模块 25):开关开着时抵扣 min(余额, 酒店单笔限额, 应付),剩余 `remainingDue` 用其他渠道付。
    * 未登录(演示余额)同样按这个公式算,点支付时才跳登录。
    */
-  const split = walletSplit(walletOn ? walletBalance : 0, walletCap, payableTotal);
+  const split = walletSplit(walletOn ? walletBalance : 0, walletCap, payableTotal, tripQuote?.items.map((line) => line.payAmount));
   const walletApplied = priceSnapshot ? priceSnapshot.walletApplied : split.wallet;
   const remainingDue = priceSnapshot
     ? Math.max(0, Math.round((priceSnapshot.payable - priceSnapshot.walletApplied) * 100) / 100)
@@ -889,7 +889,8 @@ export function useBookingWizard({
   const [priceChange, setPriceChange] = useState<PriceChangeDetail | null>(null);
 
   /** 按某个应付金额(建单 / 价格变动后的服务端金额)重新分一次钱包与剩余 */
-  const payPlan = (amount: number) => walletSplit(walletOn ? walletBalance : 0, walletCap, amount);
+  const payPlan = (amount: number, lines?: number[]) =>
+    walletSplit(walletOn ? walletBalance : 0, walletCap, amount, lines);
 
   /**
    * MMQR:单已建好 → 调 pay(payMethod=5)拿二维码 → reset 到扫码页(栈底垫「我的预订」,
@@ -1009,7 +1010,7 @@ export function useBookingWizard({
         void checkout.complete();
         /* 单已落库:先冻结页面金额,再把房型转存为快照并清空购物车,免得留在车里诱发重复下单 */
         /* 钱包怎么分以服务端建单金额为准(与页面显示的应付一致,价格变动已在建单时拦过) */
-        const tripSplit = payPlan(trip.payAmount);
+        const tripSplit = payPlan(trip.payAmount, trip.bookings.map((booking) => booking.payAmount));
         setPriceSnapshot({
           payable: trip.payAmount,
           roomTotal: reviewRoomTotal,
@@ -1142,7 +1143,7 @@ export function useBookingWizard({
     if (!priceChange) return;
     const next = priceChange.payAmount;
     setPriceChange(null);
-    if (!payPlan(next).covers && !(method === 'mmqr' && mmqrEnabled)) {
+    if (!payPlan(next, tripQuote?.items.map((line) => line.payAmount)).covers && !(method === 'mmqr' && mmqrEnabled)) {
       showToast(t('hotels.booking.payment.remainingMethodRequired'));
       return;
     }

@@ -169,13 +169,19 @@ try:
     migrations=['V20261117100000__merchant-commercial-settings.sql','V20261120100100__multi-hotel-checkout-sessions.sql','V20261120120000__property-commercial-commission.sql','V20261120120100__pay-at-hotel-booking-settlements.sql','V20261123090000__scope-long-stay-tiers.sql','V20261124070000__consumer-affiliate-access.sql','V20261125080000__consumer-affiliate-link-opens.sql','V20261126090000__booking-refund-destination.sql','V20261126090100__hotel-long-stay-ranges.sql']
     migrations.extend(['V20261130090100__campaign-funding-approval.sql','V20261130090600__voucher-entitlements.sql',
         'V20261130090700__welcome-reward-grants.sql','V20261130090800__campaign-claim-attribution.sql',
-        'V20261130091000__long-stay-room-types.sql'])
+        'V20261130091000__long-stay-room-types.sql','V20261223090000__wallet-credit-policy.sql',
+        'V20261201090000__consumer-affiliate-earnings.sql','V20261223090100__influencer-payout-policy.sql'])
+    sql(f"INSERT INTO {S}.sys_config(config_group,config_key,config_value,default_value,value_type,config_name) VALUES"
+        "('wallet','wallet_credit_validity_days','365','365',2,'Legacy validity'),"
+        "('wallet','wallet_max_use_hotel','0','0',2,'Legacy limit'),('wallet','wallet_max_use_car','75000','0',2,'Custom car');")
     for _ in range(2):
         for filename in migrations:
             isolated=(ROOT/'database/migrations'/filename).read_text(encoding='utf-8').replace('mtrip_business',B).replace('mtrip_system',S)
             targets=re.findall(r'\bUSE\s+`?([A-Za-z0-9_]+)`?\s*;',isolated,re.IGNORECASE)
             if not targets or any(target not in [B,S] for target in targets): raise RuntimeError('Unsafe migration target')
             command(['docker','exec','-i','-e','MYSQL_PWD='+PASSWORD,'mtrip-mysql-1','mysql','-u'+B,'--default-character-set=utf8mb4'],isolated)
+    check('defaults upgraded and positive custom limit retained',sql(f"SELECT config_value FROM {S}.sys_config WHERE config_key IN "
+          "('wallet_credit_validity_days','wallet_max_use_car','wallet_max_use_hotel') ORDER BY config_key;")=='6M\n75000\n100000')
     forbidden=subprocess.run(['docker','exec','-i','-e','MYSQL_PWD='+PASSWORD,'mtrip-mysql-1','mysql','-u'+B],
         input='USE mtrip_business;',capture_output=True,text=True,encoding='utf-8')
     check('migration account is denied access to the source business database',forbidden.returncode!=0)
@@ -330,7 +336,7 @@ try:
     check('after-cutoff quote uses site time and protects commission plus its fee',cutoff_quote['refund_hotel_commission']==0 and cutoff_quote['refund_transaction_fee']==0 and cutoff_quote['refundable']==0)
     sql(f'DELETE FROM `{B}`.goods_refund_rule WHERE property_id=81;')
 
-    # No-show retains the frozen merchant percentage; authorized waiver refunds only that portion.
+    # No-show retains the frozen merchant percentage; a waiver cannot trigger automatic wallet credit.
     past=(datetime.now(timezone.utc)-timedelta(days=2)).date().isoformat()
     past_end=(datetime.now(timezone.utc)-timedelta(days=1)).date().isoformat()
     noshow=book(); pay(noshow)
@@ -340,13 +346,13 @@ try:
     waived=book(); pay(waived)
     sql(f"UPDATE `{B}`.order_main SET use_date='{past}',end_date='{past_end}' WHERE id={waived['orderId']};")
     check('waiving a No-show fee requires an audit reason',merchant('order/no-show',dict(id=waived['orderId'],waiveFee=1),base=ORDER)['code']==40001)
-    data(merchant('order/no-show',dict(id=waived['orderId'],waiveFee=1,waiveReason='Authorized goodwill'),base=ORDER))
-    data(merchant('order/no-show',dict(id=waived['orderId'],waiveFee=1,waiveReason='Retry'),base=ORDER))
-    check('No-show waiver refunds only merchant funds exactly once',sql(f"SELECT COUNT(*),SUM(refund_amount),SUM(refund_hotel_commission),SUM(refund_transaction_fee) FROM `{B}`.order_refund WHERE order_id={waived['orderId']} AND status=3;")=='1\t20000.00\t0.00\t0.00')
+    check('pay at hotel waiver cannot bypass no-show policy',
+          merchant('order/no-show',dict(id=waived['orderId'],waiveFee=1,waiveReason='Authorized goodwill'),base=ORDER)['code']==40901)
+    data(merchant('order/no-show',dict(id=waived['orderId']),base=ORDER))
+    data(merchant('order/no-show',dict(id=waived['orderId']),base=ORDER))
+    check('No-show creates no refunds',sql(f"SELECT COUNT(*) FROM {B}.order_refund WHERE order_id IN ({noshow['orderId']},{waived['orderId']});")=='0')
     job('reconcile')
-    check('No-show and waiver settlements use final merchant balances',sql(f"SELECT settle_amount FROM `{B}`.finance_merchant_settle WHERE order_id IN ({noshow['orderId']},{waived['orderId']}) ORDER BY order_id;")=='20000.00\n0.00')
-
-    # Zero prepayment and disabled policy preserve ordinary checkout behavior.
+    check('No-show settlements retain merchant deposits',sql(f"SELECT settle_amount FROM {B}.finance_merchant_settle WHERE order_id IN ({noshow['orderId']},{waived['orderId']}) ORDER BY order_id;")=='20000.00\n20000.00')
     policy(commissionRate='0',noShowFeeEnabled=False,merchantUpfrontRate=0)
     zero=book(); pay(zero)
     check('zero online prepayment confirms without a zero-value provider charge',row(zero)['paid']=='0.00' and row(zero)['hotel']=='100000.00' and row(zero)['payment']==2)
@@ -434,6 +440,68 @@ try:
     flagged=data(admin('finance/entry/list?reconciliationStatus=2',base=FINANCE))
     check('finance can filter reconciliation exceptions',any(int(entry['order_id'])==first['orderId'] for entry in flagged['list']))
 
+    # M25: a Trip has one cap per booking, including when the order IDs overlap.
+    def hotel_limit(value):
+        sql(f"UPDATE {S}.sys_config SET config_value='{value}' WHERE config_key='wallet_max_use_hotel';")
+    shares=job('split',bookings=[dict(id=1,pay_amount=10.01),dict(id=2,pay_amount=40000)],amount=10010.01,limit=10000)
+    check('unequal bookings absorb rounding without exceeding either cap',shares=={'1':10.01,'2':10000})
+    hotel_limit(35000)
+    two_caps=make_trip()
+    data(app('trip/pay',dict(tripId=two_caps['tripId'],payMethod=3)))
+    check('two bookings can exceed a single cap together',sql(f"SELECT SUM(wallet_amount) FROM {B}.order_main WHERE trip_id={two_caps['tripId']};")=='60400.00')
+    hotel_limit(10000)
+    capped=make_trip()
+    check('full Trip payment blocked when either booking exceeds the cap',app('trip/pay',dict(tripId=capped['tripId'],payMethod=3))['code']==40901)
+    capped_qr=data(app('trip/pay',dict(tripId=capped['tripId'],payMethod=5,useWallet=1)))
+    check('each booking honors its own limit',capped_qr['walletAmount']==20000 and
+          sql(f"SELECT MAX(wallet_amount) FROM {B}.order_main WHERE trip_id={capped['tripId']};")=='10000.00')
+    preflight=(ROOT/'database/migrations/V20261223090000__wallet-credit-policy.sql').read_text().split('USE mtrip_system;')[0]
+    guard=subprocess.run(['docker','exec','-i','-e','MYSQL_PWD='+PASSWORD,'mtrip-mysql-1','mysql','-u'+B],
+        input=preflight.replace('mtrip_business',B),capture_output=True,text=True,encoding='utf-8')
+    check('migration blocks open wallet holds',guard.returncode!=0 and 'drain_legacy_wallet_holds' in guard.stderr)
+    hotel_limit(100000)
+    after_hold=float(sql(f'SELECT balance FROM {B}.user_info WHERE id={UID};'))
+    data(app('trip/pay',dict(tripId=capped['tripId'],payMethod=3)))
+    check('switch to full payment counts previous Trip hold only once',
+          after_hold-float(sql(f'SELECT balance FROM {B}.user_info WHERE id={UID};'))==40400)
+    release_uid=UID+50
+    sql(f"INSERT INTO {B}.user_info(id,site_id,mobile,mobile_hash,nickname) VALUES({release_uid},7,'release-{RUN}','release-{RUN}','Release');")
+    for amount in [1500,2500]:
+        job('credit',uid=release_uid,amount=amount)
+    sql(f"UPDATE {S}.sys_config SET config_value='12' WHERE config_key='wallet_referral_validity';")
+    reward=job('credit',uid=release_uid,amount=500,referral=True)
+    sql(f"UPDATE {S}.sys_config SET config_value='inherit' WHERE config_key='wallet_referral_validity';")
+    inherited=job('credit',uid=release_uid,amount=750,referral=True)
+    delta=(datetime.fromisoformat(inherited['expiresAt'])-datetime.fromisoformat(reward['expiresAt'])).days
+    check('referral validity can differ from and inherit six-month credit expiry',168<=delta<=173)
+    lot_query=f"SELECT id,remaining,expires_at FROM {B}.user_wallet_lot WHERE user_id={release_uid} ORDER BY id;"
+    original_lots=sql(lot_query)
+    toggle=book(uid=release_uid)
+    def qr_use(flag):
+        return app('pay',dict(orderId=toggle['orderId'],payMethod=5,useWallet=flag),uid=release_uid)
+    PROVIDER.fail_create=True
+    try:
+        check('failed QR issuance restores original lots',qr_use(1)['code']!=0 and sql(lot_query)==original_lots)
+    finally:
+        PROVIDER.fail_create=False
+    first_qr=data(qr_use(1))
+    check('repeating QR issuance reuses the same hold',data(qr_use(1))['payNo']==first_qr['payNo']
+          and sql(f"SELECT SUM(remaining) FROM {B}.user_wallet_lot WHERE user_id={release_uid};")=='0.00')
+    full_qr=data(qr_use(0))
+    check('turning wallet off restores lots and charges the full amount',sql(lot_query)==original_lots
+          and full_qr['walletAmount']==0 and float(full_qr['amount'])==30200)
+    data(app('cancel',dict(orderId=toggle['orderId']),uid=release_uid))
+    for expire in [False,True]:
+        hold=book(uid=release_uid)
+        data(app('pay',dict(orderId=hold['orderId'],payMethod=5,useWallet=1),uid=release_uid))
+        if expire:
+            sql(f"UPDATE {B}.user_wallet_lot SET expires_at='2020-01-01' WHERE user_id={release_uid} AND amount=1500;")
+        data(app('cancel',dict(orderId=hold['orderId']),uid=release_uid))
+        if not expire:
+            check('cancellation restores exact original lots and expiry',sql(lot_query)==original_lots)
+        else:
+            check('expiry while held is posted on release',sql(f"SELECT balance FROM {B}.user_info WHERE id={release_uid};")=='3750.00'
+                  and sql(f"SELECT COUNT(*) FROM {B}.user_balance_log WHERE user_id={release_uid} AND change_type=6;")=='1')
     # Mixed wallet/channel funds refund to the approved wallet route without over-refunding the channel.
     mixed_uid=UID+1
     sql(f"INSERT INTO `{B}`.user_info(id,site_id,mobile,mobile_hash,nickname) VALUES({mixed_uid},7,'pah-mixed-{RUN}','pah-mixed-{RUN}','Mixed PAH QA');")
@@ -443,6 +511,9 @@ try:
     check('mixed payment charges the channel only the amount left after wallet use',mixed_qr['walletAmount']==5000 and mixed_qr['dueAmount']==25200)
     mixed_payment=PROVIDER.payments[mixed_qr['payNo']]; mixed_payment['status']='paid'; notify(dict(mixed_payment,event='paid'))
     check('mixed wallet and channel income add up to the disclosed prepayment',sql(f"SELECT COUNT(*),SUM(amount) FROM `{B}`.finance_flow WHERE order_id={mixed['orderId']} AND flow_type=1;")=='2\t30200.00')
+    sql(f"INSERT INTO {B}.affiliate_partner(id,site_id,name,status,withdrawable) VALUES(78,7,'Refund QA',1,500);"
+        f"INSERT INTO {B}.affiliate_commission_log(site_id,partner_id,order_id,amount,status) VALUES"
+        f"(7,78,{mixed['orderId']},100,2),(7,78,{mixed['orderId']},50,2);")
     reviewed_refund(mixed,30000,uid=mixed_uid)
     check('mixed payment refund credits the wallet without over-refunding the bank channel',sql(f'SELECT balance FROM `{B}`.user_info WHERE id={mixed_uid};')=='30000.00' and sql(f"SELECT refund_channel FROM `{B}`.order_refund WHERE order_id={mixed['orderId']};")=='1')
 
@@ -451,6 +522,79 @@ try:
         _,goods=start('goods',9503,Path(tmp))
         _,users=start('user',9502,Path(tmp))
         _,marketing=start('marketing',9507,Path(tmp))
+        _,system=start('system',9501,Path(tmp))
+    def setting(key,value):
+        return admin('sys/config/save',dict(configs=[dict(key=key,value=value)]),base=system)
+    check('admin cannot configure unlimited amount or validity',all(setting(key,'0')['code']!=0 for key in
+          ['wallet_credit_validity_days','wallet_referral_validity','wallet_max_use_hotel','wallet_max_use_ticket']))
+    data(setting('wallet_ticket_enabled','0'))
+    methods=data(app('pay/methods'))
+    rules=next(row for row in methods if row['payMethod']==3)
+    check('channel list honors disabled services and preserves hotel limit',rules['eligible']==dict(hotel=True,ticket=False,car=False)
+          and rules['maxUse']['hotel']==100000)
+    data(admin('sys/config/reset',dict(group='wallet'),base=system))
+    rules=next(row for row in data(app('pay/methods')) if row['payMethod']==3)
+    check('reset restores the default service rules',rules['eligible']==dict(hotel=True,ticket=True,car=False) and rules['maxUse']['car']==100000)
+    # Exercise finance actions through permission aspects, only against disposable schemas.
+    def influencer(path, body=None, **kwargs):
+        return admin('affiliate/wallet/'+path,body,base=marketing,**kwargs)
+    sql(f"INSERT INTO {B}.affiliate_partner(id,site_id,name,status,withdrawable) VALUES(77,7,'QA',1,1100);"
+        f"INSERT INTO {B}.affiliate_commission_log(site_id,partner_id,amount,status) VALUES(7,77,100,2);")
+    rule=dict(partnerId=77,siteId=7,tier='QA',minimum=100,maximum=900,freezeDays=1,publish=1)
+    check('reject invalid payout tier',influencer('policy',dict(rule,maximum=90))['code']!=0)
+    data(influencer('policy',rule))
+    data(influencer('policy',dict(rule,partnerId=78,publish=0)))
+    recovery=data(influencer('policy?partnerId=78'))
+    check('refund withholds only once during freeze',recovery['balances']['available']==350 and recovery['balances']['offset']==150)
+    sql(f"UPDATE {B}.affiliate_commission_log SET updated_at=NOW()-INTERVAL 2 DAY WHERE partner_id=78;")
+    for rec in recovery['recoveries']:
+        decision=dict(id=rec['id'],status='approved' if rec['amount']==100 else 'rejected',reason='QA review')
+        data(influencer('recovery',decision))
+        check('recovery cannot be reviewed twice',influencer('recovery',decision)['code']!=0)
+    check('approved recovery retained and rejected recovery released',data(influencer('policy?partnerId=78'))['balances']['available']==400)
+
+    def adjust(path,body,actor=1001):
+        return admin('user/'+path,body,base=users,actor=actor)
+    adjustment=data(adjust('adjust-balance',dict(id=release_uid,amount='100',reason='M25 Q8')))
+    review=dict(id=adjustment['id'],approve=1)
+    check('Q8 prohibits self approval',adjust('wallet-adjust/review',review)['code']!=0)
+    check('Q8 allows positive adjustment without a booking',data(adjust('wallet-adjust/review',review,1002))['balance']=='3850.00')
+    reverse=data(adjust('wallet-adjust/reverse',dict(id=review['id'],reason='Q8 reversal')))
+    check('Q8 reversal requires review and debits once',data(adjust('wallet-adjust/review',dict(id=reverse['id'],approve=1),1002))['balance']=='3750.00')
+    sql(f"INSERT INTO {B}.user_wallet_lot(site_id,user_id,amount,remaining,status) VALUES" + ','.join(
+        f"(7,{release_uid},1,1,1)" for _ in range(205)) + f";UPDATE {B}.user_info SET balance=balance+205 WHERE id={release_uid};")
+    paged=data(admin(f'user/wallet-lots?userId={release_uid}&page=11&pageSize=20',base=users))
+    check('wallet totals include lots beyond 200',paged['total']>205 and len(paged['list'])==paged['total']-200 and paged['activeAmount']=='3955.00')
+    def summary():
+        return data(influencer('policy?partnerId=77'))['balances']
+    check('tier freezes unsettled commission',summary()['available']==1000)
+    submission=dict(partnerId=77,reference='QA-1',amount=800)
+    check('role and site isolation for payouts',influencer('withdraw-request',submission,super=False,site=7,perms=[])['code']==40301
+          and influencer('withdraw-request',submission,super=False,site=6,perms=['affiliate:withdraw:pay'])['code']==40302)
+    check('apply both payout bounds',all(influencer('withdraw-request',dict(submission,amount=n))['code']!=0 for n in [99,901]))
+    rid=data(influencer('withdraw-request',submission))['id']
+    def decide(action, **kwargs):
+        return influencer('withdraw-pay',dict(id=rid,action=action,**kwargs))
+    check('reserved funds cannot be used twice',summary()['available']==200 and influencer('withdraw-request',dict(submission,reference='QA-2'))['code']!=0)
+    check('approval required',decide('paid',reference='QA-TXN')['code']!=0)
+    data(decide('reject',reason='invalid account'))
+    check('rejection releases funds',summary()['available']==1000)
+    rid=data(influencer('withdraw-request',dict(submission,reference='QA-2')))['id']
+    data(decide('approve'))
+    data(admin('affiliate/partner/toggle-status',dict(id=77),base=marketing))
+    check('suspended partner cannot submit a new request',influencer('withdraw-request',dict(submission,amount=100,reference='QA-HOLD'))['code']!=0)
+    check('suspended after approval blocks payment',decide('paid',reference='QA-TXN')['code']!=0)
+    data(decide('failed',reason='confirmed failure'))
+    data(admin('affiliate/partner/toggle-status',dict(id=77),base=marketing))
+    check('failure releases funds',summary()['available']==1000)
+    rid=data(influencer('withdraw-request',dict(submission,reference='QA-3')))['id']
+    data(decide('approve'))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes=list(pool.map(lambda _:decide('paid',reference='QA-TXN')['code'],range(2)))
+    check('concurrent transfer posts exactly once',outcomes.count(0)==1 and summary()['available']==200)
+    command(['docker','cp',str(ROOT/'backend/services/order-service/test/consumer-affiliate-finance.php'),ORDER_CONTAINER+':/tmp/consumer-finance.php'])
+    report=command(['docker','exec','-w','/opt/www',ORDER_CONTAINER,'php','/tmp/consumer-finance.php'])
+    check('consumer affiliate finance including suspension after approval','PASS suspension after approval blocks payment' in report)
     claims=dict(aud='app',user_id=UID,site_id=7)
     def hotels(path):
         return data(http(goods,'/api/v1/app/hotels/'+path,claims))

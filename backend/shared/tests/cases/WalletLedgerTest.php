@@ -30,24 +30,22 @@ MiniTest::add('钱包金额按分计算:0.1 + 0.2 不出尾差,money 固定两�
     MiniTest::assertSame('-0.05', WalletLedger::money(-5));
 });
 
-MiniTest::add('钱包有效天数:空 / 非数字取默认 365,负数视为 0(永不过期),上限 3650', static function (): void {
-    MiniTest::assertSame(365, WalletConfig::parseValidityDays(null));
-    MiniTest::assertSame(365, WalletConfig::parseValidityDays('abc'));
-    MiniTest::assertSame(180, WalletConfig::parseValidityDays(' 180 '));
-    MiniTest::assertSame(0, WalletConfig::parseValidityDays('-1'));
-    MiniTest::assertSame(3650, WalletConfig::parseValidityDays('99999'));
+MiniTest::add('钱包按自然月到期，短月取末日，保留时刻及自定义天数', static function (): void {
+    $now = new DateTimeImmutable('2026-08-31 10:00:00');
+    MiniTest::assertSame('2027-02-28 10:00:00', WalletConfig::expiresAt('6M', $now));
+    MiniTest::assertSame('2028-02-29 10:00:00', WalletConfig::expiresAt('6M', $now->modify('+1 year')));
+    MiniTest::assertSame('2027-08-31 10:00:00', WalletConfig::expiresAt(365, $now));
+    foreach (['0', '-1', '1.5', 'inherit', '3651', ''] as $value) {
+        MiniTest::assertSame(false, WalletConfig::valid('wallet_credit_validity_days', $value));
+    }
+    MiniTest::assertSame(true, WalletConfig::valid('wallet_referral_validity', 'inherit'));
 });
 
-MiniTest::add('钱包到期时间:按入账时刻加天数;0 天返回 null(永不过期)', static function (): void {
-    $now = new DateTimeImmutable('2026-11-11 10:00:00');
-    MiniTest::assertSame('2027-11-11 10:00:00', WalletConfig::expiresAt(365, $now));
-    MiniTest::assertSame('2027-05-10 10:00:00', WalletConfig::expiresAt(180, $now));
-    MiniTest::assertSame(null, WalletConfig::expiresAt(0, $now));
-});
-
-MiniTest::add('钱包单笔限额:空 / 非数字 / 负数为 0(不限),保留两位小数', static function (): void {
-    MiniTest::assertSame(0.0, WalletConfig::parseAmount(null));
-    MiniTest::assertSame(0.0, WalletConfig::parseAmount('-50'));
-    MiniTest::assertSame(50000.0, WalletConfig::parseAmount('50000'));
-    MiniTest::assertSame(0.0, WalletConfig::parseAmount('x'));
+MiniTest::add('钱包拒绝错误限额和未授权服务', static function (): void {
+    foreach (['', '-1', '0', '1e6', '1.001'] as $value) {
+        MiniTest::assertSame(false, WalletConfig::valid('wallet_max_use_hotel', $value));
+    }
+    $rules = WalletConfig::rules(['wallet_max_use_hotel' => '100000', 'wallet_ticket_enabled' => '1', 'wallet_max_use_car' => '10']);
+    MiniTest::assertSame(100000.0, $rules['maxUse']['hotel']);
+    MiniTest::assertSame(['hotel' => true, 'ticket' => false, 'car' => false], $rules['eligible']);
 });

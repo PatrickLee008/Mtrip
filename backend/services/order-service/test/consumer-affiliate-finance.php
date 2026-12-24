@@ -72,6 +72,10 @@ try {
     expectValue($totals()->available, 9000, 'confirmed failure releases reservation');
     $id = $submit('request-paid-one','8000');
     ConsumerPayout::transition($request($id),'approved','','',1);
+    $accountProfile = Db::table('consumer_affiliate_profile')->where('id', $owner);
+    $accountProfile->update(['status' => 2]);
+    blocked(fn () => ConsumerPayout::transition($request($id),'paid','','TEST-BANK-1',1), 'suspension after approval blocks payment');
+    $accountProfile->update(['status' => 1]);
     ConsumerPayout::transition($request($id),'paid','','TEST-BANK-1',1);
     expectValue($totals()->withdrawn, 8000, 'paid transfer');
     Db::table('order_refund')->insert(['site_id' => $site,'order_id' => $user,'refund_no' => 'R' . $site,'order_no' => $order['order_no'],

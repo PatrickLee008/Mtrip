@@ -1053,7 +1053,7 @@ onBeforeUnmount(() => {
       <template v-else-if="action === 'noShow'">
         <p class="bm-modal-text">{{ t('booking.modal.noShowText') }}</p>
         <p class="bm-modal-target">{{ targetNo }}</p>
-        <a-checkbox v-model:checked="waiveFee">{{ t('booking.modal.waiveLabel') }}</a-checkbox>
+        <a-checkbox v-if="!detail?.payment.payAtHotel" v-model:checked="waiveFee">{{ t('booking.modal.waiveLabel') }}</a-checkbox>
         <a-form v-if="waiveFee" layout="vertical" style="margin-top: 12px">
           <a-form-item :label="t('booking.modal.waiveReasonLabel')" required>
             <a-textarea v-model:value="waiveReasonDraft" :rows="2" :maxlength="500" :placeholder="t('booking.modal.waiveReasonPlaceholder')" />

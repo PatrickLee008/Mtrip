@@ -15,27 +15,12 @@ class PayAtHotelRefundBreakdown
             'hotel_transaction_fee' => $components['refund_transaction_fee'] ?? 0];
         return self::of($available, $amount);
     }
-    public static function noShowRefundable(array $order, array $refunded): float
-    {
-        $addon = max(0, (int) round(((float) ($order['addon_amount'] ?? 0) - (float) ($refunded['refund_addon'] ?? 0)) * 100));
-        $deposit = max(0, (int) round(((float) $order['hotel_deposit']
-            - (float) ($refunded['refund_hotel_deposit'] ?? 0)
-            - (float) ($order['no_show_fee'] ?? 0)) * 100));
-        return ($addon + $deposit) / 100;
-    }
 
-    public static function noShow(array $order, float $refundAmount, array $refunded): array
+    /** M13/M24. Neither no-show nor late customer cancellation refunds any component. */
+    public static function nonRefundable(): array
     {
-        $remaining = max(0, (int) round($refundAmount * 100));
-        $addon = min($remaining, max(0, (int) round(((float) ($order['addon_amount'] ?? 0) - (float) ($refunded['refund_addon'] ?? 0)) * 100)));
-        $remaining -= $addon;
-        $deposit = min($remaining, max(0, (int) round(((float) $order['hotel_deposit'] - (float) ($refunded['refund_hotel_deposit'] ?? 0) - (float) ($order['no_show_fee'] ?? 0)) * 100)));
-        return [
-            'refund_addon' => $addon / 100,
-            'refund_hotel_deposit' => $deposit / 100,
-            'refund_hotel_commission' => 0.0,
-            'refund_transaction_fee' => 0.0,
-        ];
+        return ['refund_addon' => 0.0, 'refund_hotel_deposit' => 0.0,
+            'refund_hotel_commission' => 0.0, 'refund_transaction_fee' => 0.0];
     }
 
     public static function of(array $order, float $refundAmount, array $refunded = []): array

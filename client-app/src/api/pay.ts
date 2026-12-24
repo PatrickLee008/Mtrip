@@ -11,7 +11,7 @@
  *   - Stripe(1)/PayPal(2):后端仍是 mock,客户端不调用,界面置灰 Coming soon。
  *
  * **钱包部分抵扣**(Super Admin PRD v1.0.14 模块 25):结账时钱包默认自动抵扣(`autoApply`,用户可在付款前关掉),
- * 抵扣额 = min(可用余额, 该交易类型单笔限额 `maxUse`(0 不限), 应付)。钱包不够付全额时剩余部分走其他渠道:
+ * 抵扣额 = min(可用余额, 该交易类型单笔限额 `maxUse`, 应付)。钱包不够付全额时剩余部分走其他渠道:
  * `payMethod=5` + `useWallet=1` → 后端先从钱包扣出抵扣额,二维码只收剩余金额(返回多带 `walletAmount` / `dueAmount`);
  * 钱包够付全额时客户端直接发 `payMethod=3`(后端对 `useWallet=1` 也会自动改走钱包全额)。
  * 不传 `useWallet` = 0(旧行为)。未付清就取消 / 超时,后端自动退回已扣的抵扣额。
@@ -165,8 +165,9 @@ export interface PayMethodOption {
   enabled: boolean;
   /** 只有钱包行有:结账时是否默认自动抵扣(用户可关) */
   autoApply?: boolean;
-  /** 只有钱包行有:各交易类型单笔最多可用钱包金额,0 = 不限(酒店含多预订行程用 `hotel`) */
-  maxUse?: { hotel?: number | string; car?: number | string };
+  /** 只有钱包行有:各交易类型单笔最多可用钱包金额,酒店按每笔预订计算(含多预订行程用 `hotel`) */
+  maxUse?: { hotel?: number | string; ticket?: number | string; car?: number | string };
+  eligible?: { hotel?: boolean; ticket?: boolean; car?: boolean };
 }
 
 /** 本站点可用的支付渠道(后端按站点绑定返回);静默,失败由调用方退化为写死逻辑 */
@@ -206,28 +207,36 @@ export function isBalanceEnabled(methods: PayMethodOption[] | null): boolean {
 }
 
 /**
- * 钱包抵扣规则(取自渠道表的钱包行)。接口失败 / 没给字段时按后端默认:自动抵扣、不限额。
+ * 钱包抵扣规则(取自渠道表的钱包行)。接口失败 / 没给字段时按后端默认:自动抵扣、每笔 100,000 MMK。
  */
 export function walletRule(methods: PayMethodOption[] | null): { autoApply: boolean; maxUseHotel: number } {
   const row = methods?.find((m) => Number(m.payMethod) === PAY_METHOD.BALANCE);
   return {
     autoApply: row?.autoApply === undefined ? true : Boolean(row.autoApply),
-    maxUseHotel: Math.max(0, Number(row?.maxUse?.hotel ?? 0) || 0),
+    maxUseHotel: Number(row?.maxUse?.hotel) > 0 ? Number(row?.maxUse?.hotel) : 100000,
   };
 }
 
 /**
- * 本次钱包抵扣额 = min(可用余额, 单笔限额(0 不限), 应付),与后端 `WalletHoldService::portion` 同一公式。
+ * 本次钱包抵扣额 = min(可用余额, 各预订封顶后合计, 应付),与后端 `WalletHoldService::portion` 同一公式。
  * `due` 是剩余要用其他渠道付的部分;`covers` = 钱包付清全额(应付为 0 也算,按钱包支付 0 元走)。
  */
 export function walletSplit(
   balance: number,
   cap: number,
   payable: number,
+  bookingAmounts?: number[],
 ): { wallet: number; due: number; covers: boolean } {
   const amount = Math.max(0, Number(payable) || 0);
   let wallet = Math.min(Math.max(0, Number(balance) || 0), amount);
-  if (cap > 0) wallet = Math.min(wallet, cap);
+  if (cap <= 0 || !Number.isFinite(cap)) {
+    wallet = 0;
+  } else {
+    const allowed = bookingAmounts?.length
+      ? bookingAmounts.reduce((sum, pay) => sum + Math.min(Math.round(pay * 100), Math.round(cap * 100)), 0) / 100
+      : cap;
+    wallet = Math.min(wallet, allowed);
+  }
   wallet = Math.round(wallet * 100) / 100;
   const due = Math.max(0, Math.round((amount - wallet) * 100) / 100);
   return { wallet, due, covers: due < 0.005 };

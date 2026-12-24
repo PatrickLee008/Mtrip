@@ -45,10 +45,10 @@ class ReferralService
         $inviterReward = $program['inviterAmount'];
         $inviteeReward = $program['inviteeAmount'];
         if ($inviterReward > 0) {
-            $this->walletService->credit($siteId, (int) $ref['inviter_user_id'], $inviterReward, 4, $orderId, 0, '推荐返利-邀请奖励');
+            $this->walletService->credit($siteId, (int) $ref['inviter_user_id'], $inviterReward, 4, $orderId, 0, '推荐返利-邀请奖励', true);
         }
         if ($inviteeReward > 0) {
-            $this->walletService->credit($siteId, $inviteeUserId, $inviteeReward, 4, $orderId, 0, '推荐返利-新人奖励');
+            $this->walletService->credit($siteId, $inviteeUserId, $inviteeReward, 4, $orderId, 0, '推荐返利-新人奖励', true);
         }
         Db::table('user_referral')->where('id', $ref['id'])->update([
             'reward_status' => 1,

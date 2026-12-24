@@ -9,7 +9,9 @@ $db = $container->get(Hyperf\Contract\ConfigInterface::class)->get('databases.de
 if (! preg_match('/^pah_qa_[a-f0-9]{8}$/D', (string) $db)) throw new RuntimeException('Disposable schemas only');
 $job = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
 $result = match ($job['action']) {
-    'credit' => Hyperf\DbConnection\Db::transaction(static fn () => Mtrip\Shared\Wallet\WalletLedger::credit(7, (int) $job['uid'], (float) $job['amount'], 1, 0, 0, 'Isolated pay-at-hotel regression')),
+    'credit' => Hyperf\DbConnection\Db::transaction(static fn () => Mtrip\Shared\Wallet\WalletLedger::credit(7, (int) $job['uid'], (float) $job['amount'], !empty($job['referral']) ? 4 : 1,
+        0, 0, 'Isolated pay-at-hotel regression', !empty($job['referral']))),
+    'split' => App\Service\WalletHoldService::splitByPay($job['bookings'], $job['amount'], $job['limit']),
     'reconcile' => $container->get(App\Service\PayAtHotelSettlementService::class)->generateDue(),
     'refund-queue' => $container->get(App\Service\Payment\RefundSettleService::class)->processQueue(),
     default => throw new RuntimeException('Unknown fixture action'),

@@ -95,11 +95,16 @@ export type PendingPayOutcome =
  */
 export async function payPendingWithWallet(
   target: { orderId?: number; tripId?: number },
-  ctx: { payable: number; balance: number; methods: PayMethodOption[] | null; mmqrEnabled: boolean },
+  ctx: { payable: number; balance: number; methods: PayMethodOption[] | null; mmqrEnabled: boolean; bookingAmounts?: number[]; orderType?: number },
 ): Promise<PendingPayOutcome> {
   const rule = walletRule(ctx.methods);
-  const split = walletSplit(ctx.balance, rule.maxUseHotel, ctx.payable);
-  const preferWallet = rule.autoApply || !ctx.mmqrEnabled;
+  const row = ctx.methods?.find((method) => Number(method.payMethod) === PAY_METHOD.BALANCE);
+  const type = Number(ctx.orderType) === 2 ? 'ticket' : 'hotel';
+  const supported = ctx.orderType == null || [1, 2].includes(Number(ctx.orderType));
+  const eligible = supported && (row?.eligible?.[type] ?? row?.enabled ?? true);
+  const cap = type === 'hotel' ? rule.maxUseHotel : Number(row?.maxUse?.ticket ?? 100000);
+  const split = walletSplit(ctx.balance, cap, ctx.payable, ctx.bookingAmounts);
+  const preferWallet = eligible && (rule.autoApply || !ctx.mmqrEnabled);
   if (preferWallet && split.covers) {
     if (target.tripId && target.tripId > 0) await payTrip(target.tripId, PAY_METHOD.BALANCE);
     else if (target.orderId) await payOrder(target.orderId, PAY_METHOD.BALANCE);
@@ -111,7 +116,7 @@ export async function payPendingWithWallet(
    * 自动抵扣开着就一律带 useWallet=1(哪怕本地算出可抵 0):之前已冻结过抵扣额的单(扫码页退出后回来重付),
    * 余额已被扣过,本地看是 0,但带 0 过去后端会把冻结额退回、改成整单扫码。
    */
-  const useWallet = rule.autoApply;
+  const useWallet = eligible && rule.autoApply;
   const res = await requestMmqr({ ...target, useWallet });
   if (isWalletPaid(res)) return { kind: 'paid' };
   return { kind: 'mmqr', res, useWallet };

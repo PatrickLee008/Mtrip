@@ -35,7 +35,7 @@ const columns = computed(() => [
   { title: 'Type', dataIndex: 'type', width: 110 },
   { title: 'Followers', dataIndex: 'followers', width: 100 },
   { title: 'Rate', dataIndex: 'commission_rate', width: 80 },
-  { title: 'Withdrawable', dataIndex: 'withdrawable', width: 120 },
+  { title: 'Ledger balance', dataIndex: 'withdrawable', width: 120 },
   { title: 'Fraud', dataIndex: 'fraud_score', width: 80 },
   { title: 'Status', dataIndex: 'status', width: 110 },
   { title: t('common.action'), key: 'action_col', width: 130, fixed: 'right' as const },
@@ -96,7 +96,7 @@ onMounted(() => {
               :title="record.status === 1 ? 'Suspend this partner?' : 'Reactivate this partner?'"
               @confirm="toggle(record)"
             >
-              <a-button v-perm="'affiliate:partner:list'" type="link" size="small" :danger="record.status === 1">
+              <a-button v-perm="'affiliate:partner:status'" type="link" size="small" :danger="record.status === 1">
                 {{ record.status === 1 ? 'Suspend' : 'Reactivate' }}
               </a-button>
             </a-popconfirm>

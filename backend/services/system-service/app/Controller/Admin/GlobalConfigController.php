@@ -14,6 +14,7 @@ use Mtrip\Shared\Context\AdminContext;
 use Mtrip\Shared\Exception\BusinessException;
 use Mtrip\Shared\Support\AppVersion;
 use Mtrip\Shared\Support\Result;
+use Mtrip\Shared\Wallet\WalletConfig;
 
 use function Hyperf\Config\config;
 
@@ -84,6 +85,9 @@ class GlobalConfigController extends AbstractController
                 throw new BusinessException(ErrorCode::NOT_FOUND, "配置项 {$key} 不存在");
             }
             $value = (string) $item['value'];
+            if ($config->config_group === 'wallet' && ! WalletConfig::valid($config->config_key, $value)) {
+                throw new BusinessException(ErrorCode::PARAM_VALIDATE_FAIL, "Invalid wallet setting: {$key}");
+            }
             if ($config->value_type === 2 && ! is_numeric($value)) {
                 throw new BusinessException(ErrorCode::PARAM_VALIDATE_FAIL, "配置项 {$key} 须为数字");
             }

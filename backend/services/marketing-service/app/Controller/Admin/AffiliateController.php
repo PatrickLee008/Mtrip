@@ -8,6 +8,8 @@ use App\Controller\AbstractController;
 
 use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Annotation\Permission;
+use Mtrip\Shared\Affiliate\InfluencerPayout;
+use Mtrip\Shared\Affiliate\ConsumerPayout;
 use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Context\AdminContext;
 use Mtrip\Shared\Exception\BusinessException;
@@ -128,7 +130,7 @@ class AffiliateController extends AbstractController
     }
 
     /** 达人启停:1活跃 ⇄ 3暂停 */
-    #[Permission('affiliate:partner:list')]
+    #[Permission('affiliate:partner:status')]
     public function partnerToggle(): array
     {
         $partner = $this->findPartner($this->requireId());
@@ -137,7 +139,14 @@ class AffiliateController extends AbstractController
             throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅活跃/暂停达人可切换');
         }
         $next = $status === 1 ? 3 : 1;
-        Db::table('affiliate_partner')->where('id', $partner['id'])->update(['status' => $next]);
+        Db::transaction(static function () use ($partner, $status, $next) {
+            $id = (int) $partner['id'];
+            $site = (int) $partner['site_id'];
+            $updated = Db::table('affiliate_partner')->where('id', $id)->where('site_id', $site)
+                ->where('status', $status)->whereNull('deleted_at')->update(['status' => $next]);
+            if ($updated !== 1) throw new BusinessException(ErrorCode::DATA_CONFLICT);
+            ConsumerPayout::audit($site, 'influencer', $id, $next === 1 ? 'resume' : 'suspend', '', AdminContext::adminId());
+        });
         return Result::success(['status' => $next], $next === 1 ? '已恢复' : '已暂停');
     }
 
@@ -384,30 +393,94 @@ class AffiliateController extends AbstractController
         return Result::page($list, $total, $page, $pageSize);
     }
 
-    /** 提现打款:待审/已批 → 已打款,扣减可提现余额 */
+    #[Permission('affiliate:wallet:list')]
+    public function payoutPolicy(): array
+    {
+        $partner = (object) $this->findPartner($this->requireId('partnerId'));
+        $rule = InfluencerPayout::rule($partner);
+        $scope = ['site_id' => $partner->site_id, 'partner_id' => $partner->id];
+        return Result::success([
+            'siteId' => $partner->site_id, 'rule' => $rule, 'balances' => InfluencerPayout::balances($partner, $rule),
+            'tiers' => Db::table('affiliate_payout_tier')->where('site_id', $partner->site_id)->distinct()->pluck('tier'),
+            'events' => Db::table('affiliate_payout_event')->where($scope)->orderByDesc('id')->limit(50)->get(),
+            'recoveries' => Db::table('affiliate_refund_recovery')->where($scope)->orderByRaw("status = 'pending' DESC, id DESC")->get(),
+        ]);
+    }
+
+    #[Permission('affiliate:program:save')]
+    public function savePayoutPolicy(): array
+    {
+        $partner = $this->findPartner($this->requireId('partnerId'));
+        $tier = $this->requireStr('tier');
+        $site = (int) $partner['site_id'];
+        $id = (int) $partner['id'];
+        $actor = AdminContext::adminId();
+        if (mb_strlen($tier) > 48 || $site !== $this->requireId('siteId')) throw new BusinessException(ErrorCode::PARAM_ERROR);
+        Db::transaction(function () use ($tier, $site, $id, $actor) {
+            InfluencerPayout::lock($site, $id);
+            $fields = ['site_id' => $site, 'tier' => $tier, 'operator_id' => $actor];
+            if ($this->intInput('publish') === 1) {
+                $min = $this->moneyInput('minimum');
+                $max = $this->moneyInput('maximum');
+                $days = filter_var($this->input('freezeDays'), FILTER_VALIDATE_INT);
+                if ($max < $min || $days === false || $days < 0 || $days > 3650) throw new BusinessException(ErrorCode::PARAM_ERROR);
+                Db::table('affiliate_payout_tier')->insert($fields + ['minimum' => $min, 'maximum' => $max, 'freeze_days' => $days]);
+            } elseif (! Db::table('affiliate_payout_tier')->where('site_id', $site)->where('tier', $tier)->exists()) {
+                throw new BusinessException(ErrorCode::PARAM_ERROR, 'Publish the tier first');
+            }
+            Db::table('affiliate_tier_assignment')->updateOrInsert(['partner_id' => $id], $fields);
+            ConsumerPayout::audit($site, 'influencer', $id, 'assign_tier', $tier, $actor);
+        });
+        return Result::success();
+    }
+
+    private function moneyInput(string $key): int
+    {
+        $value = $this->strInput($key);
+        if (! preg_match('/^[1-9][0-9]{0,14}$/D', $value)) throw new BusinessException(ErrorCode::PARAM_ERROR);
+        return (int) $value;
+    }
+
+    #[Permission('affiliate:withdraw:pay')]
+    public function withdrawRequest(): array
+    {
+        $partner = $this->findPartner($this->requireId('partnerId'));
+        $ref = $this->requireStr('reference');
+        if (mb_strlen($ref) > 120) throw new BusinessException(ErrorCode::PARAM_ERROR);
+        $id = InfluencerPayout::request((int) $partner['site_id'], (int) $partner['id'], $this->moneyInput('amount'), $ref, AdminContext::adminId());
+        return Result::success(['id' => $id]);
+    }
+
     #[Permission('affiliate:withdraw:pay')]
     public function withdrawPay(): array
     {
-        $id = $this->requireId();
-        $wd = Db::table('affiliate_withdraw')->where('id', $id)->first();
-        if (! $wd) {
-            throw new BusinessException(ErrorCode::NOT_FOUND, '提现单不存在');
-        }
-        $wd = (array) $wd;
-        $this->assertSiteScope((int) $wd['site_id']);
-        if (! in_array((int) $wd['status'], [1, 2], true)) {
-            throw new BusinessException(ErrorCode::DATA_CONFLICT, '该提现单不可打款');
-        }
-        Db::transaction(function () use ($wd) {
-            Db::table('affiliate_withdraw')->where('id', $wd['id'])->update([
-                'status' => 3,
-                'operator_id' => AdminContext::adminId(),
-                'paid_at' => date('Y-m-d H:i:s'),
-            ]);
-            Db::table('affiliate_partner')->where('id', $wd['partner_id'])
-                ->decrement('withdrawable', (int) $wd['amount']);
+        $withdraw = Db::table('affiliate_withdraw')->where('id', $this->requireId())->first();
+        if (! $withdraw) throw new BusinessException(ErrorCode::NOT_FOUND);
+        $this->assertSiteScope((int) $withdraw->site_id);
+        $reference = $this->strInput('reference');
+        $reason = $this->strInput('reason');
+        if (mb_strlen($reference) > 120 || mb_strlen($reason) > 255) throw new BusinessException(ErrorCode::PARAM_ERROR);
+        InfluencerPayout::decide((int) $withdraw->site_id, (int) $withdraw->partner_id, (int) $withdraw->id,
+            $this->strInput('action', 'paid'), $reference, $reason, AdminContext::adminId());
+        return Result::success();
+    }
+
+    #[Permission('affiliate:withdraw:pay')]
+    public function reviewRecovery(): array
+    {
+        $row = Db::table('affiliate_refund_recovery')->where('id', $this->requireId())->first();
+        if (! $row) throw new BusinessException(ErrorCode::NOT_FOUND);
+        $this->assertSiteScope((int) $row->site_id);
+        $status = $this->requireStr('status');
+        $reason = $this->requireStr('reason');
+        if (! in_array($status, ['approved','rejected'], true) || mb_strlen($reason) > 255) throw new BusinessException(ErrorCode::PARAM_ERROR);
+        Db::transaction(static function () use ($row, $status, $reason) {
+            InfluencerPayout::lock((int) $row->site_id, (int) $row->partner_id);
+            $count = Db::table('affiliate_refund_recovery')->where('id', $row->id)->where('status', 'pending')
+                ->update(['status' => $status, 'operator_id' => AdminContext::adminId(), 'reason' => $reason, 'reviewed_at' => gmdate('Y-m-d H:i:s')]);
+            if ($count !== 1) throw new BusinessException(ErrorCode::DATA_CONFLICT);
         });
-        return Result::success(null, '已打款');
+        return Result::success();
     }
 
     /** 人工调整达人可提现余额(正=入账 负=扣减)+ 记佣金流水 */
@@ -420,6 +493,10 @@ class AffiliateController extends AbstractController
             throw new BusinessException(ErrorCode::PARAM_ERROR, '调整金额不能为 0');
         }
         Db::transaction(function () use ($partner, $amount) {
+            $locked = InfluencerPayout::lock((int) $partner['site_id'], (int) $partner['id']);
+            if ($amount < 0 && InfluencerPayout::balances($locked, InfluencerPayout::rule($locked))['free'] + $amount < 0) {
+                throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Insufficient unreserved funds');
+            }
             Db::table('affiliate_partner')->where('id', $partner['id'])->increment('withdrawable', $amount);
             Db::table('affiliate_commission_log')->insert([
                 'site_id' => (int) $partner['site_id'],

@@ -14,6 +14,10 @@ const emit = defineEmits<{ (e: 'update:open', v: boolean): void }>();
 const { t } = useI18n();
 
 const loading = ref(false);
+const page = ref(1);
+const total = ref(0);
+function changePage(next: number) { page.value = next; }
+watch(() => [props.open, props.userId], () => { page.value = 1; });
 const summary = ref({ balance: '0.00', activeAmount: '0.00', expiredAmount: '0.00' });
 const lots = ref<TableRow[]>([]);
 const STATUS_COLORS: Record<number, string> = { 1: 'success', 2: 'default', 3: 'error', 4: 'warning' };
@@ -32,16 +36,22 @@ const columns = computed(() => [
 ]);
 
 watch(
-  () => [props.open, props.userId],
-  async ([open]) => {
+  () => [props.open, props.userId, page.value],
+  async ([open], _, onCleanup) => {
+    let stale = false;
+    onCleanup(() => { stale = true; });
     if (!open || !props.userId) return;
     loading.value = true;
+    lots.value = [];
+    summary.value = { balance: '0.00', activeAmount: '0.00', expiredAmount: '0.00' };
     try {
-      const data = await apiWalletLots(props.userId);
+      const data = await apiWalletLots(props.userId, page.value);
+      if (stale) return;
+      total.value = data.total;
       summary.value = { balance: data.balance, activeAmount: data.activeAmount, expiredAmount: data.expiredAmount };
       lots.value = data.lots;
     } finally {
-      loading.value = false;
+      if (!stale) loading.value = false;
     }
   },
   { immediate: true },
@@ -56,7 +66,7 @@ watch(
         <a-col :span="8"><a-statistic :title="t('user.walletPage.activeAmount')" :value="formatAmount(summary.activeAmount)" :value-style="{ color: '#00A66F' }" /></a-col>
         <a-col :span="8"><a-statistic :title="t('user.walletPage.expiredAmount')" :value="formatAmount(summary.expiredAmount)" /></a-col>
       </a-row>
-      <a-table :columns="columns" :data-source="lots" row-key="id" size="small" :pagination="false" :scroll="{ x: 780 }">
+      <a-table :columns="columns" :data-source="lots" row-key="id" size="small" :pagination="{ current: page, pageSize: 20, total, showSizeChanger: false, onChange: changePage }" :scroll="{ x: 780 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'change_type'">{{ t(`user.walletPage.lotSources.${record.change_type}`) }}</template>
           <template v-else-if="column.dataIndex === 'amount'">{{ formatAmount(record.amount) }}</template>

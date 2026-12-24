@@ -104,8 +104,8 @@ final class BookingEarnings
     public static function refund(array $order, string $reference, bool $full): void
     {
         $rows = Db::table('consumer_affiliate_earning')->where('order_id', $order['id'])->orderBy('affiliate_id')->get();
-        if ($rows->isEmpty()) return;
         $fraction = $full ? 0 : self::remainingFraction($order);
+        InfluencerPayout::refund($order, $reference, $fraction);
         foreach ($rows as $row) {
             ConsumerPayout::lockProfile((int) $row->site_id, (int) $row->affiliate_id);
             $next = self::eligibleAmount($row->mode, (float) $row->rate, (float) $row->base, $fraction);

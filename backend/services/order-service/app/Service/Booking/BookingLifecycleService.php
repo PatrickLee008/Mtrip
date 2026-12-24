@@ -426,7 +426,7 @@ class BookingLifecycleService
         [$order, $changed] = Db::transaction(function () use ($orderId, $operatorId, $operatorName, $waiveFee, $waiveReason) {
             $order = $this->lockOrder($orderId);
             if ((int) $order['booking_status'] === BookingConst::STATUS_NO_SHOW) {
-                return [$order, false]; // 幂等重试仍在事务后补处理未完成退款
+                return [$order, false];
             }
             if ((int) $order['booking_status'] !== BookingConst::STATUS_CONFIRMED) {
                 throw new BusinessException(ErrorCode::DATA_CONFLICT, '仅已确认预订可标记 No-show');
@@ -437,14 +437,17 @@ class BookingLifecycleService
             }
             $fee = $this->noShowFee($order);
             if ((int) ($order['pay_at_hotel'] ?? 0) === 1) {
-                $refundedDeposit = (float) Db::table('order_refund')->where('order_id', $orderId)
-                    ->where('status', 3)->where('late_pay', 0)->whereNull('deleted_at')
-                    ->sum('refund_hotel_deposit');
-                $fee = min($fee, max(0.0, round((float) $order['hotel_deposit'] - $refundedDeposit, 2)));
-                $terms = $this->jsonPolicy($order['hotel_terms_snapshot'] ?? null);
-                if (is_array($terms['commercialTerms'] ?? null)) {
-                    $fee = max(0.0, round((float) $order['hotel_deposit'] - $refundedDeposit, 2));
+                if ($waiveFee) {
+                    throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Pay at hotel No-show cannot be waived');
                 }
+                $pending = Db::table('order_refund')->where('order_id', $orderId)->where('late_pay', 0)
+                    ->whereNull('deleted_at')->whereIn('status', [0, 1, 2])->exists();
+                if ($pending) {
+                    throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Resolve the pending refund before No-show');
+                }
+                $refundedDeposit = (float) Db::table('order_refund')->where('order_id', $orderId)
+                    ->where('status', 3)->where('late_pay', 0)->whereNull('deleted_at')->sum('refund_hotel_deposit');
+                $fee = max(0.0, round((float) $order['hotel_deposit'] - $refundedDeposit, 2));
             }
             if ($waiveFee) {
                 $fee = 0.0;
@@ -463,14 +466,6 @@ class BookingLifecycleService
             ]);
             return [$order, true];
         });
-        if ((int) ($order['pay_at_hotel'] ?? 0) === 1
-            && in_array((int) $order['payment_status'], [BookingConst::PAY_PAID, BookingConst::PAY_PARTIAL_REFUNDED], true)
-            && ! Db::table('order_refund')->where('order_id', (int) $order['id'])
-                ->where('status', 2)->where('late_pay', 0)->whereNull('deleted_at')->exists()
-            && $this->refunds->quote($order)['refundable'] > 0) {
-            $this->refunds->apply($order, $operatorId, $operatorName, null, 'No-show 预收差额及附加服务退款');
-            $order = (array) Db::table('order_main')->where('id', (int) $order['id'])->first();
-        }
         if ($changed) {
             $this->notifyQuietly($order, '预订标记为 No-show', "预订「{$order['goods_name']}」(订单 {$order['order_no']})住客未到店,已标记 No-show。");
         }

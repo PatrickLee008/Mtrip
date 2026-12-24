@@ -107,6 +107,7 @@ export default function BookingDetailScreen() {
   /** Trip 主单的实付(多房间要显示整单金额,不是代表单的) */
   const [tripPayAmount, setTripPayAmount] = useState<number | null>(null);
   /** 整个 Trip 的应付(多酒店时 `tripPayAmount` 只是这一段;支付按整车,钱包抵扣要按整车算) */
+  const [bookingAmounts, setBookingAmounts] = useState<number[]>([]);
   const [tripTotal, setTripTotal] = useState<number | null>(null);
   const [hotel, setHotel] = useState<GoodsDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -131,6 +132,7 @@ export default function BookingDetailScreen() {
         const sameStay = all.filter((row) => stayKeyOf(row) === key);
         const single = groupStays(all).length <= 1;
         setBookings(sameStay);
+        setBookingAmounts(all.map((row) => Number(row.pay_amount)));
         setTripTotal(Number(trip.pay_amount) || 0);
         setTripPayAmount(
           single
@@ -185,6 +187,7 @@ export default function BookingDetailScreen() {
     try {
       const target = { orderId: order.id, tripId: tripId && tripId > 0 ? tripId : undefined };
       const outcome = await payPendingWithWallet(target, {
+        bookingAmounts: target.tripId ? bookingAmounts : undefined,
         payable: target.tripId ? (tripTotal ?? 0) : Number(order.pay_amount) || 0,
         balance: Number(profile?.balance ?? 0),
         methods: payMethods,
@@ -214,7 +217,7 @@ export default function BookingDetailScreen() {
   };
 
   /**
-   * 站点渠道表(渠道接口失败 = null:不开 MMQR,只保留余额支付;钱包规则按默认 自动抵扣 / 不限额)。
+   * 站点渠道表(渠道接口失败 = null:不开 MMQR,只保留余额支付;钱包规则按默认自动抵扣 / 每笔 100,000 MMK)。
    * 待支付时顺手刷一次本地余额,钱包够不够要按最新余额判断。
    */
   const [payMethods, setPayMethods] = useState<PayMethodOption[] | null>(null);

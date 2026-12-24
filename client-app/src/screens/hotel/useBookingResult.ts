@@ -218,11 +218,15 @@ export function useBookingResult(p: BookingResultParams): BookingResult {
       await refreshProfile().catch(() => undefined);
       const methods = await getPayMethods(currency || undefined).catch(() => null);
       const list = Array.isArray(methods) ? methods : null;
+      const trip = target.tripId && (tripPayAmount == null || !bookings.length)
+        ? await fetchTripDetail(target.tripId)
+        : undefined;
       const payable = target.tripId
-        ? (tripPayAmount ?? Number((await fetchTripDetail(target.tripId)).pay_amount)) || 0
+        ? Number(trip?.pay_amount ?? tripPayAmount) || 0
         : Number(order?.pay_amount ?? (await fetchOrderDetail(target.orderId as number)).pay_amount) || 0;
       const outcome = await payPendingWithWallet(target, {
         payable,
+        bookingAmounts: target.tripId ? (trip?.bookings ?? bookings).map((row) => Number(row.pay_amount)) : undefined,
         balance: Number(useUserStore.getState().profile?.balance ?? 0),
         methods: list,
         mmqrEnabled: isMethodEnabled(list, PAY_METHOD.MMQR, currency || undefined),
@@ -264,7 +268,7 @@ export function useBookingResult(p: BookingResultParams): BookingResult {
       inFlight.current = false;
       setPaying(false);
     }
-  }, [p.orderId, p.tripId, refreshProfile, load, currency, tripPayAmount, order, navigation, t, expired]);
+  }, [p.orderId, p.tripId, refreshProfile, load, currency, tripPayAmount, bookings, order, navigation, t, expired]);
 
   return {
     status,

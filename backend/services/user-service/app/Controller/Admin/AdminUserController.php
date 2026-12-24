@@ -145,21 +145,25 @@ class AdminUserController extends AbstractAdminController
     public function walletLots(): array
     {
         $userId = $this->requireId('userId');
-        $user = $this->findScoped($userId);
-        $rows = Db::table('user_wallet_lot')->where('user_id', $userId)
-            ->orderByRaw('status = 1 DESC, expires_at IS NULL, expires_at, id')
-            ->limit(200)->get()->map(static fn ($r) => (array) $r)->all();
-        $sum = static fn (int $status, string $col) => WalletLedger::money(array_sum(array_map(
-            static fn ($r) => (int) $r['status'] === $status ? WalletLedger::cents($r[$col]) : 0,
-            $rows,
-        )));
-        return Result::success([
-            'balance' => WalletLedger::money(WalletLedger::cents($user['balance'])),
-            'activeAmount' => $sum(WalletLedger::LOT_ACTIVE, 'remaining'),
-            'expiredAmount' => WalletLedger::money(WalletLedger::cents(Db::table('user_balance_log')
-                ->where('user_id', $userId)->where('change_type', WalletLedger::TYPE_EXPIRED)->sum('amount')) * -1),
-            'lots' => $rows,
-        ]);
+        $this->findScoped($userId);
+        [$page, $size] = $this->pageParams();
+        return Db::transaction(static function () use ($userId, $page, $size) {
+            $available = WalletLedger::availableLocked($userId);
+            $query = Db::table('user_wallet_lot')->where('user_id', $userId);
+            $total = (clone $query)->count();
+            $active = (clone $query)->where('status', WalletLedger::LOT_ACTIVE)->sum('remaining');
+            $rows = $query->orderByRaw('status = 1 DESC, expires_at IS NULL, expires_at, id')
+                ->forPage($page, $size)->get()->map(static fn ($r) => (array) $r)->all();
+            $result = Result::page($rows, $total, $page, $size);
+            $result['data'] += [
+                'balance' => WalletLedger::money(WalletLedger::cents($available)),
+                'activeAmount' => WalletLedger::money(WalletLedger::cents($active)),
+                'expiredAmount' => WalletLedger::money(-WalletLedger::cents(Db::table('user_balance_log')
+                    ->where('user_id', $userId)->where('change_type', WalletLedger::TYPE_EXPIRED)->sum('amount'))),
+                'lots' => $rows,
+            ];
+            return $result;
+        });
     }
 
     /** 用户详情:含余额/积分流水摘要;超管可见明文手机号 */

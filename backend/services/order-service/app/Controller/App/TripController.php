@@ -275,7 +275,7 @@ class TripController extends AbstractController
 
     /**
      * 支付整个 Trip(单笔支付):确认其下所有预订,券消耗一次。
-     * useWallet=1 钱包部分抵扣,口径同 OrderController::pay(Trip 只含酒店,按酒店单笔限额;抵扣额按预订应付比例分摊)。
+     * useWallet=1 钱包部分抵扣,口径同 OrderController::pay(Trip 只含酒店,按各预订单笔封顶后的应付金额分摊)。
      */
     public function pay(): array
     {
@@ -296,17 +296,17 @@ class TripController extends AbstractController
         $snapshots = Db::table('order_main')->where('trip_id', $tripId)->where('site_id', $siteId)
             ->where('user_id', UserContext::userId())->whereNull('deleted_at')->orderBy('id')->get()
             ->map(static fn ($row) => (array) $row)->all();
-        $cap = WalletConfig::maxUse('hotel');
         $payable = round((float) $tripSnapshot->pay_amount, 2);
         if ($payable <= 0) {
             $payMethod = 3;
             $useWallet = false;
         }
-        if ($payMethod === 3 && $cap > 0 && $payable - $cap > 0.005) {
+        $cap = ($payable > 0 && ($payMethod === 3 || $useWallet)) ? WalletHoldService::tripCap($snapshots, WalletConfig::maxUse('hotel')) : 0;
+        if ($payMethod === 3 && $payable - $cap > 0.005) {
             throw new BusinessException(ErrorCode::DATA_CONFLICT, '超出钱包单笔可用限额,请用其他支付方式补足');
         }
-        if ($useWallet && $payMethod !== 3) {
-            $balance = round((float) Db::table('user_info')->where('id', UserContext::userId())->value('balance'), 2);
+        if ($useWallet && $payMethod !== 3 && (int) $tripSnapshot->wallet_hold_status !== WalletHoldService::HELD) {
+            $balance = \Mtrip\Shared\Wallet\WalletLedger::spendable(UserContext::userId());
             if (WalletHoldService::portion($balance, $cap, $payable) + 0.005 >= $payable) {
                 $payMethod = 3; // 钱包够付全额就直接钱包支付
             }
@@ -350,6 +350,10 @@ class TripController extends AbstractController
             $couponRec = $this->pricingService->lockCouponForPay((int) $trip['coupon_id']);
             $tripPayAmount = round((float) $trip['pay_amount'], 2);
             $orders = array_map(static fn ($x) => (array) $x, $bookings->all());
+            // 切换支付方式前退回原冻结，全额扣款失败则一起回滚。
+            if ((int) $trip['wallet_hold_status'] === WalletHoldService::HELD && ($payMethod === 3 || ! $useWallet)) {
+                $this->walletHold->releaseTrip($trip, '切换支付方式', false);
+            }
             if ($payMethod === 3 && $tripPayAmount > 0) {
                 $this->walletService->debit(
                     $siteId,

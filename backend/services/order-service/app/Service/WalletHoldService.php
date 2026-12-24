@@ -17,9 +17,8 @@ use Mtrip\Shared\Wallet\WalletLedger;
  *
  * 抵扣额在发起支付时就从钱包扣出(wallet_hold_status 1 冻结),其他方式只付 pay_amount - wallet_amount;
  *   - 其他方式付清 → markPaid(2 已支付);mock 渠道当场付清;
- *   - 未付清就取消 / 超时 → release(3 已退回),抵扣额重新入账(新批次、按配置重新起算有效期);
+ *   - 未付清就取消 / 超时 → release(3 已退回),恢复原批次及到期时间;
  *   - 超时取消后其他方式迟到到账要恢复预订 → rehold 重新扣钱包,余额不够则抛错,由调用方转原路退款。
- * 部分抵扣的订单退款一律退回钱包(OrderController::refundChannelOf / BookingRefundService)。
  * 所有方法都须在已行锁订单(及 Trip)的事务内调用。
  */
 class WalletHoldService
@@ -32,16 +31,13 @@ class WalletHoldService
     /** 订单类型 → 钱包限额类型(order_type:1 酒店 2 门票;汽车订单上线后在此映射) */
     public static function limitType(int $orderType): string
     {
-        return $orderType === 1 ? 'hotel' : '';
+        return match ($orderType) { 1 => 'hotel', 2 => 'ticket', default => '' };
     }
 
-    /** 本次可抵扣金额 = min(可用余额, 单笔限额(0 不限), 应付) */
+    /** 本次可抵扣金额 = min(可用余额, 单笔限额, 应付) */
     public static function portion(float $available, float $cap, float $payable): float
     {
-        $amount = min($available, $payable);
-        if ($cap > 0) {
-            $amount = min($amount, $cap);
-        }
+        $amount = min($available, $payable, $cap);
         return max(0.0, round($amount, 2));
     }
 
@@ -52,7 +48,7 @@ class WalletHoldService
     public function holdOrder(array $order, bool $useWallet): float
     {
         $orderId = (int) $order['id'];
-        $row = (array) Db::table('order_main')->where('id', $orderId)->first(['wallet_amount', 'wallet_hold_status']);
+        $row = (array) Db::table('order_main')->where('id', $orderId)->lockForUpdate()->first(['wallet_amount', 'wallet_hold_status']);
         if ((int) $row['wallet_hold_status'] === self::HELD) {
             if ($useWallet) {
                 return (float) $row['wallet_amount'];
@@ -72,20 +68,20 @@ class WalletHoldService
             return 0.0;
         }
         WalletLedger::debit((int) $order['site_id'], (int) $order['user_id'], $amount, WalletLedger::TYPE_SPEND, $orderId,
-            "订单 {$order['order_no']} 钱包抵扣");
+            "订单 {$order['order_no']} 钱包抵扣", 0, 'order');
         Db::table('order_main')->where('id', $orderId)->update(['wallet_amount' => $amount, 'wallet_hold_status' => self::HELD]);
         return $amount;
     }
 
     /**
-     * Trip 整单:冻结抵扣额记在 order_trip,并按各预订应付比例分摊到 order_main.wallet_amount(末单吸收尾差)。
+     * Trip 整单:冻结抵扣额记在 order_trip,并按各预订封顶后的应付比例分摊到 order_main.wallet_amount(末单吸收尾差)。
      *
      * @param list<array> $bookings 已行锁的预订行
      */
     public function holdTrip(array $trip, array $bookings, bool $useWallet): float
     {
         $tripId = (int) $trip['id'];
-        $row = (array) Db::table('order_trip')->where('id', $tripId)->first(['wallet_amount', 'wallet_hold_status']);
+        $row = (array) Db::table('order_trip')->where('id', $tripId)->lockForUpdate()->first(['wallet_amount', 'wallet_hold_status']);
         if ((int) $row['wallet_hold_status'] === self::HELD) {
             if ($useWallet) {
                 return (float) $row['wallet_amount'];
@@ -96,19 +92,19 @@ class WalletHoldService
             return 0.0;
         }
         $payable = round((float) $trip['pay_amount'], 2);
-        // Trip 目前只含酒店预订,按酒店限额
+        $limit = WalletConfig::maxUse('hotel');
         $amount = self::portion(
             WalletLedger::availableLocked((int) $trip['user_id']),
-            WalletConfig::maxUse('hotel'),
+            self::tripCap($bookings, $limit),
             $payable,
         );
         if ($amount <= 0) {
             return 0.0;
         }
         WalletLedger::debit((int) $trip['site_id'], (int) $trip['user_id'], $amount, WalletLedger::TYPE_SPEND, $tripId,
-            "行程 {$trip['trip_no']} 钱包抵扣");
+            "行程 {$trip['trip_no']} 钱包抵扣", 0, 'trip');
         Db::table('order_trip')->where('id', $tripId)->update(['wallet_amount' => $amount, 'wallet_hold_status' => self::HELD]);
-        foreach (self::splitByPay($bookings, $amount) as $orderId => $share) {
+        foreach (self::splitByPay($bookings, $amount, $limit) as $orderId => $share) {
             Db::table('order_main')->where('id', $orderId)->update(['wallet_amount' => $share, 'wallet_hold_status' => self::HELD]);
         }
         return $amount;
@@ -151,14 +147,14 @@ class WalletHoldService
      */
     public function releaseOrder(array $order, string $reason, bool $keepAmount = true): void
     {
-        $row = (array) Db::table('order_main')->where('id', (int) $order['id'])->first(['wallet_amount', 'wallet_hold_status', 'trip_id']);
+        $row = (array) Db::table('order_main')->where('id', (int) $order['id'])->lockForUpdate()->first(['wallet_amount', 'wallet_hold_status', 'trip_id']);
         if ((int) $row['wallet_hold_status'] !== self::HELD || (int) $row['trip_id'] > 0) {
             return; // Trip 预订的抵扣挂在 Trip 上,由 releaseTrip 统一退
         }
         $amount = round((float) $row['wallet_amount'], 2);
         if ($amount > 0) {
-            WalletLedger::credit((int) $order['site_id'], (int) $order['user_id'], $amount, WalletLedger::TYPE_REFUND,
-                (int) $order['id'], 0, "订单 {$order['order_no']} 未付清,钱包抵扣退回({$reason})");
+            WalletLedger::release((int) $order['site_id'], (int) $order['user_id'], 'order',
+                (int) $order['id'], $amount, "订单 {$order['order_no']} 未付清,钱包抵扣退回({$reason})");
         }
         Db::table('order_main')->where('id', (int) $order['id'])
             ->update($keepAmount ? ['wallet_hold_status' => self::RELEASED] : ['wallet_hold_status' => self::NONE, 'wallet_amount' => 0]);
@@ -166,14 +162,14 @@ class WalletHoldService
 
     public function releaseTrip(array $trip, string $reason, bool $keepAmount = true): void
     {
-        $row = (array) Db::table('order_trip')->where('id', (int) $trip['id'])->first(['wallet_amount', 'wallet_hold_status']);
+        $row = (array) Db::table('order_trip')->where('id', (int) $trip['id'])->lockForUpdate()->first(['wallet_amount', 'wallet_hold_status']);
         if ((int) $row['wallet_hold_status'] !== self::HELD) {
             return;
         }
         $amount = round((float) $row['wallet_amount'], 2);
         if ($amount > 0) {
-            WalletLedger::credit((int) $trip['site_id'], (int) $trip['user_id'], $amount, WalletLedger::TYPE_REFUND,
-                (int) $trip['id'], 0, "行程 {$trip['trip_no']} 未付清,钱包抵扣退回({$reason})");
+            WalletLedger::release((int) $trip['site_id'], (int) $trip['user_id'], 'trip',
+                (int) $trip['id'], $amount, "行程 {$trip['trip_no']} 未付清,钱包抵扣退回({$reason})");
         }
         $after = $keepAmount ? ['wallet_hold_status' => self::RELEASED] : ['wallet_hold_status' => self::NONE, 'wallet_amount' => 0];
         Db::table('order_trip')->where('id', (int) $trip['id'])->update($after);
@@ -188,7 +184,7 @@ class WalletHoldService
     public function rehold(?array $trip, array $orders): void
     {
         if ($trip !== null) {
-            $row = (array) Db::table('order_trip')->where('id', (int) $trip['id'])->first(['wallet_amount', 'wallet_hold_status']);
+            $row = (array) Db::table('order_trip')->where('id', (int) $trip['id'])->lockForUpdate()->first(['wallet_amount', 'wallet_hold_status']);
             if ((int) $row['wallet_hold_status'] === self::RELEASED && (float) $row['wallet_amount'] > 0) {
                 WalletLedger::debit((int) $trip['site_id'], (int) $trip['user_id'], (float) $row['wallet_amount'], WalletLedger::TYPE_SPEND,
                     (int) $trip['id'], "行程 {$trip['trip_no']} 迟到付清,钱包抵扣重新扣回");
@@ -199,7 +195,7 @@ class WalletHoldService
             return;
         }
         foreach ($orders as $o) {
-            $row = (array) Db::table('order_main')->where('id', (int) $o['id'])->first(['wallet_amount', 'wallet_hold_status']);
+            $row = (array) Db::table('order_main')->where('id', (int) $o['id'])->lockForUpdate()->first(['wallet_amount', 'wallet_hold_status']);
             if ((int) $row['wallet_hold_status'] === self::RELEASED && (float) $row['wallet_amount'] > 0) {
                 WalletLedger::debit((int) $o['site_id'], (int) $o['user_id'], (float) $row['wallet_amount'], WalletLedger::TYPE_SPEND,
                     (int) $o['id'], "订单 {$o['order_no']} 迟到付清,钱包抵扣重新扣回");
@@ -215,25 +211,30 @@ class WalletHoldService
             ? round((float) ($row['wallet_amount'] ?? 0), 2) : 0.0;
     }
 
-    /**
-     * 抵扣额按各预订应付比例分摊(纯函数口径:分为单位,末单吸收尾差)。
-     *
-     * @param list<array> $bookings
-     * @return array<int, float> orderId => 分摊额
-     */
-    public static function splitByPay(array $bookings, float $amount): array
+    public static function tripCap(array $bookings, float $limit): float
     {
-        $total = array_sum(array_map(static fn ($b) => WalletLedger::cents($b['pay_amount']), $bookings));
+        $cents = 0;
+        foreach ($bookings as $b) {
+            $cents += min(WalletLedger::cents($limit), WalletLedger::cents($b['pay_amount']));
+        }
+        return $cents / 100;
+    }
+
+    /** Allocate by capped booking amounts, keeping even the rounding remainder within the booking cap. */
+    public static function splitByPay(array $bookings, float $amount, float $limit): array
+    {
+        $total = WalletLedger::cents(self::tripCap($bookings, $limit));
         $left = WalletLedger::cents($amount);
+        if ($left < 0 || $left > $total) {
+            throw new BusinessException(ErrorCode::DATA_CONFLICT, 'Wallet amount exceeds booking limits');
+        }
         $out = [];
-        $n = count($bookings);
-        foreach (array_values($bookings) as $i => $b) {
-            $share = $i === $n - 1 || $total <= 0
-                ? $left
-                : (int) floor(WalletLedger::cents($amount) * WalletLedger::cents($b['pay_amount']) / $total);
-            $share = min($share, $left);
+        foreach ($bookings as $b) {
+            $capacity = min(WalletLedger::cents($limit), WalletLedger::cents($b['pay_amount']));
+            $share = $total === $capacity ? $left : (int) floor($left * $capacity / $total);
             $out[(int) $b['id']] = $share / 100;
             $left -= $share;
+            $total -= $capacity;
         }
         return $out;
     }

@@ -129,10 +129,13 @@ export default function OrderDetailScreen() {
     const tripId = Number(order.trip_id) || 0;
     setActing(true);
     try {
-      const payable =
-        tripId > 0 ? Number((await fetchTripDetail(tripId)).pay_amount) || 0 : Number(order.pay_amount) || 0;
+      const trip = tripId > 0 ? await fetchTripDetail(tripId) : undefined;
+      const payable = Number(trip?.pay_amount ?? order.pay_amount) || 0;
       const target = { orderId, tripId: tripId > 0 ? tripId : undefined };
-      const outcome = await payPendingWithWallet(target, { payable, balance, methods: payMethods, mmqrEnabled });
+      const outcome = await payPendingWithWallet(target, {
+        payable, balance, methods: payMethods, mmqrEnabled, orderType: order.order_type,
+        bookingAmounts: trip?.bookings.map((row) => Number(row.pay_amount)),
+      });
       void refreshProfile().catch(() => undefined);
       if (outcome.kind === 'insufficient') {
         showToast(t('order.balanceInsufficient'));

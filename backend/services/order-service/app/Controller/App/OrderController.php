@@ -308,17 +308,17 @@ class OrderController extends AbstractController
         if ((int) ($snapshot['trip_id'] ?? 0) > 0) {
             throw new BusinessException(ErrorCode::DATA_CONFLICT, '该预订属于多预订行程,请整单支付');
         }
-        $cap = WalletConfig::maxUse(WalletHoldService::limitType((int) $snapshot['order_type']));
         $payable = round((float) $snapshot['pay_amount'], 2);
         if ($payable <= 0) {
             $payMethod = 3;
             $useWallet = false;
         }
-        if ($payMethod === 3 && $cap > 0 && $payable - $cap > 0.005) {
+        $cap = ($payable > 0 && ($payMethod === 3 || $useWallet)) ? WalletConfig::maxUse(WalletHoldService::limitType((int) $snapshot['order_type'])) : 0;
+        if ($payMethod === 3 && $payable - $cap > 0.005) {
             throw new BusinessException(ErrorCode::DATA_CONFLICT, '超出钱包单笔可用限额,请用其他支付方式补足');
         }
         // 钱包够付全额(余额与限额都够)就直接钱包支付,不出差额为 0 的码
-        if ($useWallet && $payMethod !== 3
+        if ($useWallet && $payMethod !== 3 && (int) $snapshot['wallet_hold_status'] !== WalletHoldService::HELD
             && WalletHoldService::portion($this->walletBalance(), $cap, $payable) + 0.005 >= $payable) {
             $payMethod = 3;
         }
@@ -351,6 +351,10 @@ class OrderController extends AbstractController
             $payAmount = round((float) $order['pay_amount'], 2);
             $tradeNo = ($payMethod === 3 ? 'WALLET' : 'MOCK') . OrderNoGenerator::flowNo();
             // 余额支付:先真实扣款(余额不足在此抛错回滚),再走统一的支付结果入口
+            // 切换支付方式前退回原冻结，全额扣款失败则一起回滚。
+            if ((int) $order['wallet_hold_status'] === WalletHoldService::HELD && ($payMethod === 3 || ! $useWallet)) {
+                $this->walletHold->releaseOrder($order, '切换支付方式', false);
+            }
             if ($payMethod === 3 && $payAmount > 0) {
                 $this->walletService->debit(
                     (int) $order['site_id'],
@@ -746,7 +750,7 @@ class OrderController extends AbstractController
     /** 当前用户可用钱包余额(无锁预判;扣款时 WalletLedger 会先作废到期额度再复核) */
     private function walletBalance(): float
     {
-        return round((float) Db::table('user_info')->where('id', UserContext::userId())->value('balance'), 2);
+        return \Mtrip\Shared\Wallet\WalletLedger::spendable(UserContext::userId());
     }
 
     /** 阶梯退款:rules=[{hours_before,refund_rate}],按距入住剩余小时命中可满足的最优档 */

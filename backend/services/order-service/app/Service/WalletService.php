@@ -17,9 +17,9 @@ class WalletService
      * 给用户钱包入账(须在事务内调用):开一个按配置有效期到期的额度批次。
      * @return float 入账后余额
      */
-    public function credit(int $siteId, int $userId, float $amount, int $changeType, int $orderId, int $operatorId, string $remark): float
+    public function credit(int $siteId, int $userId, float $amount, int $changeType, int $orderId, int $operatorId, string $remark, bool $referral = false): float
     {
-        return WalletLedger::credit($siteId, $userId, $amount, $changeType, $orderId, $operatorId, $remark)['balance'];
+        return WalletLedger::credit($siteId, $userId, $amount, $changeType, $orderId, $operatorId, $remark, $referral)['balance'];
     }
 
     /**

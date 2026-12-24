@@ -105,8 +105,8 @@ export function apiAffiliateCommissionLog(params: Record<string, unknown>): Prom
 export function apiAffiliateWithdraws(params: Record<string, unknown>): Promise<PageData<Row>> {
   return get<PageData<Row>>('/admin/affiliate/wallet/withdraw-list', params);
 }
-export function apiAffiliateWithdrawPay(id: number): Promise<null> {
-  return post('/admin/affiliate/wallet/withdraw-pay', { id });
+export function apiAffiliateWithdrawPay(id: number, action: string, reference: string, reason: string): Promise<null> {
+  return post('/admin/affiliate/wallet/withdraw-pay', { id, action, reference, reason });
 }
 export function apiAffiliateWalletAdjust(partnerId: number, amount: number): Promise<null> {
   return post('/admin/affiliate/wallet/adjust', { partnerId, amount });
