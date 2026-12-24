@@ -44,8 +44,8 @@ async function search() {
   const term = query.value.trim();
   if (!term || searching.value) return;
   const pair = term.split(/[,，]/).map(part => part.trim());
-  if (pair.length === 2 && pair.every(part => /^[\d.+-]+$/.test(part))) {
-    const point = coordinates(pair[0], pair[1]);
+  if (pair.length >= 2 && /^[\d.+,\s，NSEW-]+$/i.test(term)) {
+    const point = pair.length === 2 && coordinates(pair[0], pair[1]);
     if (point) locate(...point);
     else searchError.value = 'invalidCoordinates';
     return;

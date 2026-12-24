@@ -49,6 +49,7 @@ import HotelLongStay from '../../src/views/properties/components/HotelLongStay.v
 import HotelPolicies from '../../src/views/properties/components/HotelPolicies.vue';
 import HotelNearby from '../../src/views/properties/components/HotelNearby.vue';
 export * from '../../src/views/properties/profileFields.ts';
+export * from '../../src/views/properties/components/amenityIcons.ts';
 import HotelAddonServices from '../../src/views/properties/components/HotelAddonServices.vue';
 import HotelAmenities from '../../src/views/properties/components/HotelAmenities.vue';
 
@@ -280,6 +281,19 @@ async function main() {
     bundle.coordinates('-90', '180')?.join() === '-90,180' && bundle.coordinates('0', '0')?.join() === '0,0'
     && !bundle.coordinates('90.1', '1') && !bundle.coordinates('2', '-180.1')
     && !bundle.coordinates('', '') && !bundle.coordinates('-.', '2') && !bundle.coordinates('1e1', '2'));
+  check('HP_TC_032 查看和编辑都能安全打开官网，裸域名补 HTTPS',
+    bundle.websiteHref(' hotel.example.test/book?room=2 ') === 'https://hotel.example.test/book?room=2'
+    && bundle.websiteHref('http://hotel.example.test') === 'http://hotel.example.test/'
+    && ['', 'not a link', 'javascript:alert(1)', 'data:text/plain,hello', 'ftp://hotel.test', 'https://user@hotel.test'].every(url => !bundle.websiteHref(url))
+    && profile.split(':href="websiteLink" target="_blank" rel="noopener noreferrer"').length === 3);
+  check('HP_TC_046/047 方向前后缀、大小写、正负号和边界',
+    bundle.coordinates(' s 16.8 ', '96.1w')?.join() === '-16.8,-96.1'
+    && bundle.coordinates('+90N', 'E 180')?.join() === '90,180'
+    && bundle.coordinates('-90 s', 'W -180')?.join() === '-90,-180'
+    && bundle.coordinates('.5N', '0E')?.join() === '0.5,0');
+  check('HP_TC_046/047 错轴、重复方向、符号冲突和越界无法保存',
+    ['16W', 'N16S', '-16N', '+16s', '90.1N', '1e1'].every(lat => !bundle.coordinates(bundle.cleanCoordinate(lat), '2'))
+    && ['96S', 'W96W', '-96E', '+96W', '180.01w'].every(lng => !bundle.coordinates('1', bundle.cleanCoordinate(lng))));
   check('Hotel Images: 启用计数和总数上限分开，删除需要确认',
     bundle.IMAGE_LIMIT === 30 && profile.includes('form.imageGallery.length >= IMAGE_LIMIT')
     && profile.includes('active: activeImages.length, total: IMAGE_LIMIT') && profile.includes('@confirm="removeImage(index)"'));
@@ -554,17 +568,30 @@ async function main() {
     && hasDecl(css, '.card-identity', 'padding:24px0', 'gap:8px', 'border-bottom:1pxsolid#e2e8f0'),
     cssRules(css, '.card-identity').join(' | '));
   const editIcons = classesOf(amEdit, 'amenity-icon');
-  check('HP_TC_064 每个编辑卡的 36px 样式挂在实际渲染的 Ant 图标上',
-    editIcons.length === fixtures.amenities.length && editIcons.every(classes => classes.includes('anticon'))
-    && hasDecl(css, '.card-identity .amenity-icon', 'font-size:36px'));
+  check('HP_TC_064 每个编辑卡的 SVG 图标实际宽高随 36px 字号缩放',
+    editIcons.length === fixtures.amenities.length && (amEdit.match(/<svg[^>]*class="[^"]*\bamenity-icon\b/g) ?? []).length === editIcons.length
+    && hasDecl(css, '.card-identity .amenity-icon', 'font-size:36px', 'width:1em', 'height:1em'));
   check('HP_TC_064 设施名称 24px / 600，行高 36px，字距 0.14px',
     hasDecl(css, '.card-identity strong', 'font-size:24px', 'font-weight:600', 'line-height:36px', 'letter-spacing:0.14px'));
-  check('编辑卡不再显示描述(稿面只有图标 + 名称)',
-    !amEdit.includes('Minutes from the temples') && !/card-identity[^>]*>[\s\S]{0,200}<small/.test(amEdit));
+  check('HP_TC_117 仅标签卡显示描述和标签状态',
+    hasText(amEdit, 'Minutes from the temples') && hasText(amEdit, 'Tag Status') && (amEdit.match(/<small\b/g) ?? []).length === 1);
   check('状态行标签 16/600', hasDecl(css, '.card-switch', 'padding:016px', 'font-size:16px', 'font-weight:600'),
     cssRules(css, '.card-switch').join(' | '));
 
   const amenitiesSource = read('merchant-web/src/views/properties/components/HotelAmenities.vue');
+  check('HP_TC_077–080 垃圾桶只在确认后删除',
+    amenitiesSource.includes('@confirm="removeAmenity(item)"') && !amenitiesSource.includes('@click="removeAmenity(item)"'));
+  check('HP_TC_093–097 四组各有默认展开的折叠按钮',
+    (amEdit.match(/aria-expanded="true"/g) ?? []).length === 4 && classesOf(amEdit, 'group-toggle').length === 4);
+  const iconKeys = Object.keys(bundle.iconComponents);
+  check('HP_TC_110–113 设施图标含刀叉且每个图形有中英文名称',
+    iconKeys.length >= 36 && new Set(iconKeys.map(bundle.iconFor)).size === iconKeys.length
+    && en.amenityIcons.restaurant === 'Fork & Knife' && iconKeys.every(key => en.amenityIcons[key] && zh.amenityIcons[key]));
+  check('HP_TC_117 标签名称与短描述分两列', en.tagName === 'Tag Name' && en.tagDescription === 'Short Description'
+    && hasDecl(css, '.tag-fields', 'display:grid', 'grid-template-columns:repeat(2,minmax(0,1fr))'));
+  check('HP_TC_126–129 网格和下拉共享图标，选中按钮高亮',
+    amenitiesSource.includes('v-model:value="amenityForm.icon"') && amenitiesSource.includes(':aria-pressed="amenityForm.icon === option.key"')
+    && amenitiesSource.includes('@click="amenityForm.icon = option.key"') && amenitiesSource.includes('button[aria-pressed="true"]'));
   check('弹窗标题用共享 .mtrip-modal-title(与其它页签同一号 18/600)',
     amenitiesSource.includes('class="mtrip-modal-title"') && indexLessBlock('mtrip-modal-title').includes('font-size:18px'));
   check('弹窗开关行标签 16/600(稿面 865:12004)', hasDecl(css, '.modal-switches label', 'font-size:16px', 'font-weight:600'));
@@ -585,7 +612,7 @@ async function main() {
   check('图标下拉:选中项只渲染图标(VNode label + #option 插槽),不再显示图标+文字',
     /:options="iconSelectOptions"/.test(amenitiesSource)
     && /iconSelectOptions = computed\(\(\) => iconOptions\.value\.map\(\(option\) => \(\{ value: option\.key, label: h\(iconFor\(option\.key\)\) \}\)\)\)/.test(amenitiesSource)
-    && /<template #option="\{ value \}"><component :is="iconFor\(value\)" \/>/.test(amenitiesSource));
+    && /<template #option="\{ value \}">.*<component :is="iconFor\(value\)"/.test(amenitiesSource));
   check('图标下拉:框高 60、图标 32px 居中主色(renderer 图实测 60 / 32x34)',
     hasDecl(css, '.amenity-icon-select .ant-select-selector', 'height:60px!important', 'justify-content:center', 'border-radius:8px!important')
     && hasDecl(css, '.amenity-icon-select .ant-select-selection-item', 'font-size:32px!important', 'color:#4d6cf4!important'),

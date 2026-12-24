@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
-import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, LinkOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { useI18n } from 'vue-i18n';
 import { apiPropertyProfile, apiPropertyProfileImageUpload, apiPropertyProfileSave, apiPropertyPublish, emptyLongStay, emptyPolicies, type NearbyAttraction,
   type NearbyStop, type PropertyAddon, type PropertyAmenity, type PropertyImage, type PropertyLongStay, type PropertyPolicies,
@@ -11,7 +11,7 @@ import { useUserStore } from '@/stores/user';
 import PromoIcon from '@/views/promotions/components/PromoIcon.vue';
 import HotelAmenityList from './components/HotelAmenityList.vue';
 import ProfileSection from './components/ProfileSection.vue';
-import { IMAGE_LIMIT, cleanPhone, cleanCoordinate, validCoordinate } from './profileFields';
+import { IMAGE_LIMIT, cleanPhone, cleanCoordinate, parseCoordinate, websiteHref } from './profileFields';
 import HotelAmenities from './components/HotelAmenities.vue';
 import HotelLongStay from './components/HotelLongStay.vue';
 import HotelNearby from './components/HotelNearby.vue';
@@ -71,6 +71,7 @@ const form = reactive<ProfileForm>({
   longStay: emptyLongStay(), hotelPolicies: emptyPolicies(), addons: [], nearbyAttractions: [],
 });
 let savedForm: ProfileForm = cloneForm(form);
+const websiteLink = computed(() => websiteHref(form.website));
 
 const tabs = computed(() => [
   { key: 'details', label: t('properties.profile.details') },
@@ -311,7 +312,9 @@ function cancelEdit(): void {
 async function save(submit: boolean): Promise<void> {
   if (saving.value || uploading.value) return;
   const version = propertyVersion;
-  if ((form.latitude && !validCoordinate(form.latitude, 90)) || (form.longitude && !validCoordinate(form.longitude, 180))) {
+  const latitude = parseCoordinate(form.latitude, 90);
+  const longitude = parseCoordinate(form.longitude, 180);
+  if ((form.latitude.trim() && latitude === undefined) || (form.longitude.trim() && longitude === undefined)) {
     message.warning(t('properties.profile.invalidCoordinates'));
     return;
   }
@@ -330,7 +333,7 @@ async function save(submit: boolean): Promise<void> {
       phoneNumber1: form.phoneNumber1.trim(), phoneNumber2: form.phoneNumber2.trim(),
       emailAddress: form.emailAddress.trim(), location: form.location.trim(),
       countryCode: form.countryCode.trim().toUpperCase(), cityKey: form.cityKey.trim(),
-      longitude: form.longitude.trim(), latitude: form.latitude.trim(), description: form.description.trim(),
+      longitude: String(longitude ?? ''), latitude: String(latitude ?? ''), description: form.description.trim(),
       starLevel: form.starLevel, website: form.website.trim(), checkinTime: form.checkinTime.trim(),
       checkoutTime: form.checkoutTime.trim(), facilities: facilities.value,
       amenities: form.amenities.map((item) => ({ ...item, name: item.name.trim(), description: item.description.trim() })),
@@ -462,7 +465,13 @@ watch(propertyId, () => {
             <div><dt>{{ t('properties.profile.star') }}</dt><dd>{{ starLabel(form.starLevel) }}</dd></div>
             <div><dt>{{ t('properties.profile.phone') }}</dt><dd>{{ [form.phoneNumber1, form.phoneNumber2].filter(Boolean).join(' / ') || t('properties.profile.notProvided') }}</dd></div>
             <div><dt>{{ t('properties.profile.email') }}</dt><dd>{{ form.emailAddress || t('properties.profile.notProvided') }}</dd></div>
-            <div><dt>{{ t('properties.profile.website') }}</dt><dd>{{ form.website || t('properties.profile.notProvided') }}</dd></div>
+            <div>
+              <dt>{{ t('properties.profile.website') }}</dt>
+              <dd>
+                <a v-if="websiteLink" :href="websiteLink" target="_blank" rel="noopener noreferrer">{{ form.website }} <LinkOutlined /></a>
+                <template v-else>{{ form.website.trim() || t('properties.profile.notProvided') }}</template>
+              </dd>
+            </div>
             <div><dt>{{ t('properties.new.location') }}</dt><dd>{{ form.location || t('properties.profile.notProvided') }}</dd></div>
           </dl>
         </section>
@@ -501,7 +510,13 @@ watch(propertyId, () => {
             <a-form-item :label="t('properties.profile.phone1')"><a-input :value="form.phoneNumber1" type="tel" placeholder="+959" :maxlength="50" @input="filterInput($event, 'phoneNumber1')" /></a-form-item>
             <a-form-item :label="t('properties.profile.phone2')"><a-input :value="form.phoneNumber2" type="tel" placeholder="+959" :maxlength="50" @input="filterInput($event, 'phoneNumber2')" /></a-form-item>
             <a-form-item :label="t('properties.profile.email')"><a-input v-model:value="form.emailAddress" type="email" :maxlength="100" /></a-form-item>
-            <a-form-item :label="t('properties.profile.websiteLink')"><a-input v-model:value="form.website" :maxlength="255" /></a-form-item>
+            <a-form-item :label="t('properties.profile.websiteLink')">
+              <div class="website-field">
+                <a-input v-model:value="form.website" :maxlength="255" inputmode="url" />
+                <a v-if="websiteLink" :href="websiteLink" target="_blank" rel="noopener noreferrer"
+                  :title="t('properties.profile.openWebsite')" :aria-label="t('properties.profile.openWebsite')"><LinkOutlined /></a>
+              </div>
+            </a-form-item>
           </a-form>
         </ProfileSection>
 
@@ -512,8 +527,8 @@ watch(propertyId, () => {
               <HotelLocationMap :latitude="form.latitude" :longitude="form.longitude" @locate="setLocation" />
             </a-form-item>
             <div class="form-grid compact">
-              <a-form-item :label="t('properties.profile.latitude')"><a-input :value="form.latitude" inputmode="decimal" @input="filterInput($event, 'latitude')" /></a-form-item>
-              <a-form-item :label="t('properties.profile.longitude')"><a-input :value="form.longitude" inputmode="decimal" @input="filterInput($event, 'longitude')" /></a-form-item>
+              <a-form-item :label="t('properties.profile.latitude')"><a-input :value="form.latitude" placeholder="16.805 N" @input="filterInput($event, 'latitude')" /></a-form-item>
+              <a-form-item :label="t('properties.profile.longitude')"><a-input :value="form.longitude" placeholder="96.155 E" @input="filterInput($event, 'longitude')" /></a-form-item>
               <a-form-item :label="t('properties.profile.country')"><a-input v-model:value="form.countryCode" :maxlength="2" /></a-form-item>
               <a-form-item :label="t('properties.profile.city')"><a-input v-model:value="form.cityKey" :maxlength="80" /></a-form-item>
             </div>
@@ -609,6 +624,9 @@ watch(propertyId, () => {
 .details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 20px 0 0; font-size: 16px; line-height: 24px; }
 .details-grid dt { margin-bottom: 16px; color: var(--profile-muted); }
 .details-grid dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.website-field { display: flex; align-items: center; gap: 8px; }
+.website-field > a { display: grid; flex: 0 0 40px; height: 40px; place-items: center; border-radius: 6px; background: #eef2ff; font-size: 18px; }
+.website-field > a:hover { background: #dbe4ff; }
 .simple-card h2 { margin-bottom: 16px; color: #7d808b; font-size: 16px; font-weight: 500; }
 .simple-card h2:not(:first-child) { margin-top: 24px; }
 .simple-card p { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }
