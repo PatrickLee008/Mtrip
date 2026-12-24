@@ -3,12 +3,14 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { Modal, message } from 'ant-design-vue';
 import { ReloadOutlined, SaveOutlined } from '@ant-design/icons-vue';
 import { useI18n } from 'vue-i18n';
+import WeekendDays from '../WeekendDays.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import { apiConfigList, apiConfigReset, apiConfigSave, type GroupedConfigs, type Row } from '@/api/config';
 import { useUserStore } from '@/stores/user';
 
 /** 全局参数:按分组 Tab 展示,按 value_type 渲染控件,仅提交变更项;支持按组恢复默认 */
 const { t } = useI18n();
+const weekendReason = ref('');
 const userStore = useUserStore();
 
 const KNOWN_GROUPS = ['base', 'security', 'upload', 'client'];
@@ -159,6 +161,10 @@ async function save(): Promise<void> {
       changed.push({ key: row.config_key, value: current });
     }
   }
+  if (changed.some(item => item.key === 'hotel_weekend_days') && !weekendReason.value.trim()) {
+    message.warning(t('config.site.weekendReason'));
+    return;
+  }
   if (!changed.length) {
     message.info(t('common.info'));
     return;
@@ -179,7 +185,8 @@ async function save(): Promise<void> {
   }
   saving.value = true;
   try {
-    const result = await apiConfigSave(changed);
+    const result = await apiConfigSave(changed, weekendReason.value.trim());
+    weekendReason.value = '';
     message.success(`${t('config.global.saved')} ${result.updated}`);
     await load();
   } finally {
@@ -229,8 +236,12 @@ onMounted(() => {
           <a-tab-pane v-for="tab in GROUP_TABS" :key="tab.key" :tab="tab.label">
             <a-form :label-col="{ style: { width: '200px' } }" style="max-width: 760px; margin-top: 8px">
               <a-form-item v-for="row in groups[tab.key] ?? []" :key="row.config_key" :label="t('config.global.item.' + row.config_key, row.config_name ?? '')">
-                <!-- 布尔:开关 -->
-                <template v-if="row.value_type === 3">
+                <template v-if="row.config_key === 'hotel_weekend_days'">
+                  <WeekendDays :value="String(model[row.config_key] || '')" @update:value="model[row.config_key] = $event" />
+                  <a-input v-if="model[row.config_key] !== original[row.config_key]" v-model:value="weekendReason"
+                    :maxlength="255" :placeholder="t('config.site.weekendReason')" />
+                </template>
+                <template v-else-if="row.value_type === 3">
                   <a-switch
                     v-model:checked="model[row.config_key]"
                     :disabled="merchantTestModeDisabled(row)"

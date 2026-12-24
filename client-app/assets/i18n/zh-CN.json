@@ -814,6 +814,8 @@
     },
     "reset": {
       "title": "设置新密码",
+      "showPassword": "显示密码",
+      "hidePassword": "隐藏密码",
       "newPasswordPlaceholder": "请输入新密码",
       "submit": "继续",
       "heading": "设置新密码",
@@ -1269,6 +1271,7 @@
         "rewarded": "已到账"
       },
       "codeLabel": "你的推荐码",
+      "scanToRegister": "扫码使用我的邀请码注册",
       "linkLabel": "你的推荐链接",
       "copy": "复制",
       "copied": "已复制到剪贴板",

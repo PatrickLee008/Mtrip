@@ -6,7 +6,7 @@
  *
  * 设计稿实测:
  *   房型卡   `2540:19406` 白底 1px --secondary 圆角 24 投影 0/1/2;内层 p24 gap12
- *            房型名 Outfit 600 24/24 + 「N Room ▾」主色药丸(圆角 12 px8 py4,Inter 600 16/24 白)
+ *            单房显示房型名，多房显示总间数。展开入口统一在日期下方的 See Room Detail 行。
  *            日期行 20 日历图标 + Inter 500 16/24 --text-2
  *            住客行 people + 「N Guests」/ bed + 床型,同字号
  *   表单卡   `2540:19537` --tab 底 圆角 24 padding 25 gap16
@@ -17,7 +17,7 @@
  *   加购条   `2540:19593` --secondary 底 1px 主色 圆角 24 px24 py8 投影 DS_AG
  *   退改卡   `2540:19595` --tab 底、**左侧 4px 主色竖条**、圆角 24、pl16 pr12 py12
  *
- * 日期行可打开日期选择器。房间及人数只读，点击房间数展开已选明细。
+ * 日期行可打开日期选择器。房间及人数只读。
  *
  * **「View More」是就地展开**,展开后是加购卡列表(含保险那张,点它跳 `Insurance` 独立页),
  * 不是跳新页 —— 否则保险与加购两条既有链路会断。
@@ -40,7 +40,7 @@ import HomeIcon from '@/components/home/HomeIcon';
 import { formatDayMonth, nightsBetween, nightsLabel } from '@/components/hotel/booking/bookingFormat';
 import { CARD_HEADING, FORM_TEXT, PLACEHOLDER, TINT_CHIP } from '@/components/hotel/booking/bookingShared';
 import { liteBooking } from '@/components/hotel/booking/lite/liteBookingShared';
-import { colors, radius } from '@/config/theme';
+import { colors } from '@/config/theme';
 import { fonts } from '@/config/typography';
 import {
   BOOKING_ADDONS,
@@ -133,37 +133,22 @@ export default function LiteStepConfirm({
   };
 
   const nights = nightsBetween(checkIn, checkOut);
+  const dateLocale = i18n.language === 'en-US' ? 'en-GB' : i18n.language;
   const dateLabel = checkOut
     ? t('hotels.booking.lite.dateRange', {
-        checkIn: formatDayMonth(checkIn, i18n.language),
-        checkOut: formatDayMonth(checkOut, i18n.language),
+        checkIn: formatDayMonth(checkIn, dateLocale),
+        checkOut: formatDayMonth(checkOut, dateLocale),
         nights: nightsLabel(t, nights),
       })
-    : formatDayMonth(checkIn, i18n.language);
+    : formatDayMonth(checkIn, dateLocale);
 
   return (
     <View style={styles.root}>
       {/* ---------------------------------------------------------- 房型摘要卡 */}
       <View style={styles.roomCard}>
-        <View style={liteBooking.rowBetween}>
-          <Text style={styles.roomName}>
-            {rooms > 1 ? t('hotels.booking.review.selectedRooms', { rooms }) : roomName}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            style={({ pressed }) => [styles.roomsPill, pressed && liteBooking.pressed]}
-            onPress={() => setExpanded(v => !v)}
-            hitSlop={6}
-          >
-            <Text style={styles.roomsPillText}>
-              {t(rooms === 1 ? 'hotels.booking.lite.roomsValue.one' : 'hotels.booking.lite.roomsValue.many', { count: rooms })}
-            </Text>
-            <View style={expanded && styles.flipped}>
-              <HomeIcon name="caretDown" size={12} color="#FFFFFF" />
-            </View>
-          </Pressable>
-        </View>
+        <Text style={styles.roomName}>
+          {rooms > 1 ? t('hotels.booking.review.selectedRooms', { rooms }) : roomName}
+        </Text>
 
         <Pressable
           style={({ pressed }) => [liteBooking.row, pressed && liteBooking.pressed]}
@@ -176,27 +161,35 @@ export default function LiteStepConfirm({
           </Text>
         </Pressable>
 
-        <View style={styles.metaRow}>
-          <View style={styles.meta}>
-            <HomeIcon name="people" size={16} color={colors.textSoft} />
-            <Text style={[liteBooking.body, styles.metaText]}>
-              {t('hotels.lite.guestsCount', { count: adults + childCount })}
-            </Text>
-          </View>
-          {bedType ? (
+        {rooms === 1 && (
+          <View style={styles.metaRow}>
             <View style={styles.meta}>
-              <HomeIcon name="bedSize" size={16} color={colors.textSoft} />
+              <HomeIcon name="people" size={16} color={colors.textSoft} />
               <Text style={[liteBooking.body, styles.metaText]}>
-                {bedType}
+                {t('hotels.lite.guestsCount', { count: adults + childCount })}
               </Text>
             </View>
-          ) : null}
-        </View>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-          onPress={() => setExpanded(v => !v)} hitSlop={6}>
-          <Text style={styles.detailLink}>
+            {bedType ? (
+              <View style={styles.meta}>
+                <HomeIcon name="bedSize" size={16} color={colors.textSoft} />
+                <Text style={[liteBooking.body, styles.metaText]}>{bedType}</Text>
+              </View>
+            ) : null}
+          </View>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          aria-expanded={expanded}
+          style={({ pressed }) => [liteBooking.rowBetween, pressed && liteBooking.pressed]}
+          onPress={() => setExpanded(v => !v)}
+          hitSlop={6}
+        >
+          <Text style={[styles.detailLink, liteBooking.flexCol]}>
             {t(expanded ? 'hotels.booking.lite.lessRooms' : 'hotels.booking.lite.seeRooms')}
           </Text>
+          <View style={expanded && styles.flipped}>
+            <HomeIcon name="caretDown" size={24} color={colors.textSoft} />
+          </View>
         </Pressable>
         {expanded && roomItems.map((item, index) => (
           <View key={item.roomKey} style={styles.detailRow}>
@@ -461,7 +454,6 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   roomName: {
-    flex: 1,
     minWidth: 0,
     fontFamily: fonts.outfitSemi,
     fontSize: 24,
@@ -472,16 +464,6 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   roomCover: { height: 76, width: 72, borderRadius: 12 },
   flipped: { transform: [{ rotate: '180deg' }] },
-  roomsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.btn,
-    backgroundColor: colors.primary,
-  },
-  roomsPillText: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: '#FFFFFF' },
   /* 设计稿:两格之间 gap8,格内图标与文字 gap4 */
   metaText: { flexShrink: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },

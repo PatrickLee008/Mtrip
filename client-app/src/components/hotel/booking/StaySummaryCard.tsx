@@ -42,6 +42,10 @@ interface Props {
   onDelete?: () => void;
   /** 「Multi Booking (2 Stay)」;与 stayLabel 二选一 */
   eyebrow?: string | null;
+  breakdown?: {
+    key: string; hotelName: string; dateLabel: string; roomLabel: string; subtotal: string;
+    onViewDetails: () => void;
+  }[];
   hotelName: string;
   dateLabel: string;
   roomLabel: string;
@@ -70,6 +74,7 @@ export default function StaySummaryCard({
   onEdit,
   onDelete,
   eyebrow,
+  breakdown,
   hotelName,
   dateLabel,
   roomLabel,
@@ -105,25 +110,25 @@ export default function StaySummaryCard({
       ) : null}
       {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
 
-      <Text style={styles.hotel}>{hotelName}</Text>
-
-      <View style={styles.dateRow}>
-        <HomeIcon name="calendar" width={10.5} height={11.667} color={FORM_TEXT} />
-        <Text style={styles.dateText}>{dateLabel}</Text>
-      </View>
-
-      <View style={styles.roomRow}>
-        <Text style={styles.roomText} numberOfLines={1}>
-          {roomLabel}
-        </Text>
-        <Pressable onPress={onViewDetails} hitSlop={8}>
-          {({ pressed }) => (
-            <Text style={[styles.link, pressed && bookingShared.pressed]}>{viewDetailsLabel}</Text>
-          )}
-        </Pressable>
-      </View>
-
-      <View style={styles.divider} />
+      {(breakdown ?? [{ key: 'single', hotelName, dateLabel, roomLabel, onViewDetails, subtotal: '' }]).map(row => (
+        <View key={row.key} style={styles.card}>
+          <Text style={styles.hotel}>{row.hotelName}</Text>
+          <View style={styles.dateRow}>
+            <HomeIcon name="calendar" width={10.5} height={11.667} color={FORM_TEXT} />
+            <Text style={styles.dateText}>{row.dateLabel}</Text>
+          </View>
+          <View style={styles.roomRow}>
+            <Text style={styles.roomText}>{row.roomLabel}</Text>
+            <Pressable onPress={row.onViewDetails} hitSlop={8}>
+              {({ pressed }) => (
+                <Text style={[styles.link, pressed && bookingShared.pressed]}>{viewDetailsLabel}</Text>
+              )}
+            </Pressable>
+          </View>
+          {row.subtotal ? <Text style={styles.walletLineValue}>{row.subtotal}</Text> : null}
+          <View style={styles.divider} />
+        </View>
+      ))}
 
       {payWithin ? (
         <>
@@ -189,7 +194,7 @@ const styles = StyleSheet.create({
   hotel: { fontFamily: fonts.interSemi, fontSize: 24, lineHeight: 32, color: CARD_HEADING },
 
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dateText: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: FORM_TEXT },
+  dateText: { flexShrink: 1, fontFamily: fonts.inter, fontSize: 16, lineHeight: 24, color: FORM_TEXT },
 
   roomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   roomText: {

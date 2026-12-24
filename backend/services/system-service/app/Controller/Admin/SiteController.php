@@ -10,6 +10,9 @@ use App\Model\SysAdmin;
 use App\Model\SysSite;
 use App\Model\SysSiteConfig;
 use App\Support\TreeHelper;
+use App\Support\WeekendConfig;
+use Hyperf\DbConnection\Db;
+use Mtrip\Shared\Support\HotelWeekend;
 use Mtrip\Shared\Annotation\Permission;
 use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Context\AdminContext;
@@ -136,6 +139,11 @@ class SiteController extends AbstractController
         if (! is_array($configs) || $configs === []) {
             throw new BusinessException(ErrorCode::PARAM_ERROR, '参数 configs 不能为空');
         }
+        return Db::transaction(fn () => $this->saveSiteRows($site, $configs));
+    }
+
+    private function saveSiteRows(SysSite $site, array $configs): array
+    {
         $saved = 0;
         foreach ($configs as $item) {
             $key = trim((string) ($item['key'] ?? ''));
@@ -143,8 +151,13 @@ class SiteController extends AbstractController
                 continue;
             }
             /** @var SysSiteConfig $config */
-            $config = SysSiteConfig::query()->where('site_id', $site->id)->where('config_key', $key)->first()
+            $config = SysSiteConfig::query()->where('site_id', $site->id)->where('config_key', $key)->lockForUpdate()->first()
                 ?? new SysSiteConfig(['site_id' => (int) $site->id, 'config_key' => $key]);
+            if (str_starts_with(strtolower($key), HotelWeekend::MERCHANT_PREFIX)) {
+                if (strtolower($key) !== $key) throw new BusinessException(ErrorCode::PARAM_ERROR, '配置键须为小写');
+                WeekendConfig::record((int) $site->id, $key, (string) $config->config_value, (string) ($item['value'] ?? ''), $this->strInput('weekendReason'));
+                $item['group'] = 'operate';
+            }
             $config->config_group = (string) ($item['group'] ?? ($config->config_group ?: 'local'));
             $config->config_value = (string) ($item['value'] ?? '');
             if (($name = trim((string) ($item['name'] ?? ''))) !== '') {

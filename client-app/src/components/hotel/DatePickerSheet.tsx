@@ -27,6 +27,7 @@
  */
 
 import { formatCalendarDate, myanmarDigits } from '@/utils/format';
+import type { TFunction } from 'i18next';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -56,6 +57,11 @@ export interface DateRangeValue {
 }
 
 /** 设计稿的弹性日期档 */
+export function dateModeLabel(t: TFunction, days = 0): string {
+  return days === 0 ? t('hotels.datePicker.exactDates')
+    : t(days === 1 ? 'hotels.datePicker.flexDay' : 'hotels.datePicker.flexDays', { days });
+}
+
 const FLEX_DAYS = [0, 1, 2, 3, 7] as const;
 
 /** 节假日(键为 MM-DD,值为 i18n 键)。后端暂无节假日接口,先按设计稿静态值 */
@@ -402,6 +408,8 @@ export default function DatePickerSheet({
                 return (
                   <Pressable
                     key={days}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
                     style={({ pressed }) => [
                       styles.flexChip,
                       days > 0 && styles.flexChipGrow,
@@ -411,11 +419,7 @@ export default function DatePickerSheet({
                     onPress={() => setDraft((d) => ({ ...d, flexDays: days }))}
                   >
                     <Text style={[styles.flexChipText, active && styles.flexChipTextActive]}>
-                      {days === 0
-                        ? t('hotels.datePicker.exactDates')
-                        : t(days === 1 ? 'hotels.datePicker.flexDay' : 'hotels.datePicker.flexDays', {
-                            days,
-                          })}
+                      {dateModeLabel(t, days)}
                     </Text>
                   </Pressable>
                 );
@@ -603,7 +607,7 @@ const styles = StyleSheet.create({
     color: colors.heading,
   },
 
-  flexRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  flexRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   flexChip: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -613,8 +617,8 @@ const styles = StyleSheet.create({
     borderColor: colors.softBlue,
   },
   /* 设计稿里 Exact Dates 按内容宽,其余四档均分剩余宽度 */
-  flexChipGrow: { flex: 1 },
-  flexChipActive: { borderColor: colors.primary },
+  flexChipGrow: { flexGrow: 1 },
+  flexChipActive: { borderColor: colors.primary, backgroundColor: colors.tintBg },
   flexChipText: {
     fontFamily: fonts.inter,
     fontSize: 12,

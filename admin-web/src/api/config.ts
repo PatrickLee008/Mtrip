@@ -10,8 +10,8 @@ export type GroupedConfigs = Record<string, Row[]>;
 
 // ---------- 全局参数 ----------
 export const apiConfigList = (group?: string) => get<GroupedConfigs>('/admin/sys/config/list', group ? { group } : undefined);
-export const apiConfigSave = (configs: { key: string; value: string }[]) =>
-  post<{ updated: number }>('/admin/sys/config/save', { configs });
+export const apiConfigSave = (configs: { key: string; value: string }[], weekendReason?: string) =>
+  post<{ updated: number }>('/admin/sys/config/save', { configs, weekendReason });
 export const apiConfigReset = (payload: { keys?: string[]; group?: string }) =>
   post<{ reset: number }>('/admin/sys/config/reset', payload);
 
@@ -22,8 +22,8 @@ export const apiSiteUpdate = (data: Params) => post<null>('/admin/site/update', 
 export const apiSiteDelete = (id: number) => post<null>('/admin/site/delete', { id });
 export const apiSiteToggleStatus = (id: number) => post<{ status: number }>('/admin/site/toggle-status', { id });
 export const apiSiteConfigs = (siteId: number) => get<GroupedConfigs>('/admin/site/configs', { siteId });
-export const apiSiteSaveConfigs = (siteId: number, configs: Row[]) =>
-  post<{ saved: number }>('/admin/site/save-configs', { siteId, configs });
+export const apiSiteSaveConfigs = (siteId: number, configs: Row[], weekendReason?: string) =>
+  post<{ saved: number }>('/admin/site/save-configs', { siteId, configs, weekendReason });
 
 // ---------- 文件存储 ----------
 export const apiStorageList = (params: Params) => get<PageData<Row>>('/admin/sys/storage/list', params);

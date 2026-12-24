@@ -7,6 +7,7 @@ namespace App\Controller\Merchant;
 use App\Controller\Admin\AbstractAdminController;
 use Hyperf\Database\Query\Builder;
 use Hyperf\DbConnection\Db;
+use Mtrip\Shared\Support\HotelWeekend;
 use Mtrip\Shared\Support\RoomDefaults;
 use Mtrip\Shared\Annotation\Permission;
 use Mtrip\Shared\Constants\ErrorCode;
@@ -186,6 +187,7 @@ class AvailabilityController extends AbstractAdminController
                 'p.store_name as property_name', 'p.merchant_id', 'p.images as property_images', 'p.address',
             ])->map(static fn ($row) => (array) $row)->all();
 
+        $weekends = HotelWeekend::byProperty(MerchantContext::siteId(), array_unique(array_column($rows, 'property_id')));
         $hotels = [];
         foreach ($rows as $row) {
             $hotelId = (int) $row['property_id'];
@@ -207,6 +209,7 @@ class AvailabilityController extends AbstractAdminController
                 'bed_type' => (string) $row['bed_type'],
                 'base_price' => (float) $row['base_price'],
                 'weekend_price' => (float) $row['weekend_price'],
+                'weekend_days' => $weekends[$hotelId] ?? [],
                 'base_stock' => (int) $row['base_stock'],
                 'launch_stock' => (int) $row['launch_stock'],
                 'status' => (int) $row['status'],
@@ -229,7 +232,9 @@ class AvailabilityController extends AbstractAdminController
         if ($roomIds !== []) {
             $query->whereIn('r.id', $roomIds);
         }
-        return $query->get(['r.*', 'p.merchant_id'])->map(static fn ($row) => (array) $row)->all();
+        $rooms = $query->get(['r.*', 'p.merchant_id'])->map(static fn ($row) => (array) $row)->all();
+        $weekends = HotelWeekend::byProperty(MerchantContext::siteId(), array_unique(array_column($rooms, 'property_id')));
+        return array_map(static fn ($room) => $room + ['weekend_days' => $weekends[$room['property_id']] ?? []], $rooms);
     }
 
     private function resolveRoom(): array
@@ -250,6 +255,7 @@ class AvailabilityController extends AbstractAdminController
             throw new BusinessException(ErrorCode::NOT_FOUND, '房型不存在');
         }
         $room = (array) $row;
+        $room['weekend_days'] = HotelWeekend::byProperty(MerchantContext::siteId(), [$propertyId])[$propertyId] ?? [];
         MerchantContext::assertPropertyAccess((int) $room['property_id']);
         return [['id' => $propertyId, 'site_id' => (int) $room['site_id']], $room];
     }
@@ -257,8 +263,8 @@ class AvailabilityController extends AbstractAdminController
     private function collectStockFields(?array $room, bool $partial = false): array
     {
         $fields = [];
-        if ($this->input('price') !== null || ! $partial) {
-            $price = $this->input('price') !== null ? round($this->floatInput('price'), 2) : (float) ($room['base_price'] ?? 0);
+        if ($this->input('price') !== null) {
+            $price = round($this->floatInput('price'), 2);
             if ($price < 0) {
                 throw new BusinessException(ErrorCode::PARAM_ERROR, '参数 price 不能为负');
             }
@@ -306,6 +312,16 @@ class AvailabilityController extends AbstractAdminController
                 ->lockForUpdate()
                 ->first();
             $data = $payload;
+            // Updating stock alone must not turn an automatic price into a calendar override.
+            if (array_key_exists('price', $data)) {
+                if (!isset($data['source']) || in_array($data['source'], [RoomDefaults::DEFAULT_SOURCE, 'base'], true)) {
+                    $data['source'] = 'manual';
+                }
+            } elseif (!$row || $row->source === RoomDefaults::DEFAULT_SOURCE) {
+                $data['source'] = RoomDefaults::DEFAULT_SOURCE;
+            } elseif (($data['source'] ?? '') === RoomDefaults::DEFAULT_SOURCE) {
+                unset($data['source']);
+            }
             $newTotal = array_key_exists('stock_total', $data) ? (int) $data['stock_total'] : ($row !== null ? (int) $row->stock_total : RoomDefaults::stock($room));
             $occupied = $row !== null ? (int) $row->stock_sold + (int) $row->stock_locked : 0;
             if ($newTotal < $occupied) {
@@ -350,7 +366,7 @@ class AvailabilityController extends AbstractAdminController
         $locked = (int) $row['stock_locked'];
         return [
             'date' => (string) $row['stock_date'],
-            'price' => (float) $row['price'],
+            'price' => RoomDefaults::nightlyPrice($room, (string) $row['stock_date'], false, $row),
             'stockTotal' => $total,
             'stockSold' => $sold,
             'stockLocked' => $locked,

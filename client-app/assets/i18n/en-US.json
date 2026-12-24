@@ -814,6 +814,8 @@
     },
     "reset": {
       "title": "Set New Password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
       "newPasswordPlaceholder": "enter new password",
       "submit": "Continue",
       "heading": "Set your new password",
@@ -1269,6 +1271,7 @@
         "rewarded": "Rewarded"
       },
       "codeLabel": "Your Referral Code",
+      "scanToRegister": "Scan to register with my referral code",
       "linkLabel": "Your Referral Link",
       "copy": "Copy",
       "copied": "Copied to clipboard",

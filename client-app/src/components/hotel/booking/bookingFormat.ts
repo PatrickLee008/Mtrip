@@ -3,7 +3,7 @@
  *
  * 设计稿里同一个日期有四种写法:
  *   「Thu, 4 Jun」摘要条与复核卡 /「4 Jun」支付页汇总 /「Thu, 4 Jun 2025」成功页 /「Jun 2, 2024」取消政策
- * 都走 `toLocaleDateString` 跟随当前语言,不硬写英文月份(同日期选择器的既有做法)。
+ * 跟随当前语言。短日期复用日历的缅文月份，兼容缺少缅文日期数据的设备。
  *
  * 晚数不走 i18next 的复数机制 —— 本仓库既有约定是避开保留字 `count`,
  * 所以用 `nights.one` / `nights.many` 两个显式键(见 `hotels.booking.nights`)。
@@ -11,6 +11,7 @@
 
 import type { TFunction } from 'i18next';
 import type { GoodsSku } from '@/types/models';
+import { formatCalendarDate } from '@/utils/format';
 
 export const DEFAULT_STAY_NIGHTS = 1;
 
@@ -82,7 +83,7 @@ export function formatWeekdayDate(key: string, locale: string): string {
 
 /** 「4 Jun」 */
 export function formatDayMonth(key: string, locale: string): string {
-  return parseDateKey(key).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  return formatCalendarDate(parseDateKey(key), locale, { day: 'numeric', month: 'short' });
 }
 
 /** 「Thu, 4 Jun 2025」 */

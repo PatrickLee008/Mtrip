@@ -37,6 +37,8 @@ import HotelFilterSheet, {
   HotelFilterValue,
   filterToParams,
 } from '@/components/hotel/HotelFilterSheet';
+import { dateModeLabel } from '@/components/hotel/DatePickerSheet';
+import { formatCalendarDate } from '@/utils/format';
 import LiteHotelCard from '@/components/hotel/lite/LiteHotelCard';
 import { PAGE_PADDING, colors, radius } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -163,7 +165,7 @@ export default function HotelResultsLiteScreen() {
   const formatDay = (key?: string) => {
     if (!key) return '';
     const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(i18n.language, {
+    return formatCalendarDate(new Date(y, m - 1, d), i18n.language, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -192,8 +194,8 @@ export default function HotelResultsLiteScreen() {
                 {params.keyword || t('hotels.lite.anywhere')}
               </Text>
               {dateLabel ? (
-                <Text style={styles.destDates} numberOfLines={1}>
-                  {dateLabel}
+                <Text style={styles.destDates}>
+                  {dateLabel} · {dateModeLabel(t, params.flexDays)}
                 </Text>
               ) : null}
             </View>
@@ -233,6 +235,11 @@ export default function HotelResultsLiteScreen() {
             renderItem={({ item, index }) => (
               <LiteHotelCard
                 goods={item}
+                availableLabel={item.availableCheckIn && item.availableCheckOut &&
+                  (item.availableCheckIn !== params.checkIn || item.availableCheckOut !== params.checkOut)
+                  ? t('hotels.results.availableDates', {
+                      from: formatDay(item.availableCheckIn), to: formatDay(item.availableCheckOut),
+                    }) : undefined}
                 rooms={scope.rooms}
                 /* 接口暂时没有可用封面,轮流用设计稿临时图兜底(与完整模式同一套) */
                 coverSource={tempCoverFor(index)}
@@ -294,7 +301,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    height: 64,
+    minHeight: 64,
     padding: 12,
     borderRadius: 16,
     backgroundColor: colors.tintBg,

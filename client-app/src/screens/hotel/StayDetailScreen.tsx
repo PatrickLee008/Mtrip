@@ -86,6 +86,8 @@ export default function StayDetailScreen() {
   const cartHotelName = useRoomCartStore((s) => s.hotelName);
   const cartCheckIn = useRoomCartStore((s) => s.checkIn);
   const cartCheckOut = useRoomCartStore((s) => s.checkOut);
+  const cartCitizen = useRoomCartStore((s) => s.citizen);
+  const price = route.params?.price;
   const tripStay = useMemo(
     () =>
       combineTripStays({
@@ -94,9 +96,10 @@ export default function StayDetailScreen() {
         hotelName: cartHotelName,
         checkIn: cartCheckIn,
         checkOut: cartCheckOut,
+        citizen: cartCitizen,
         items: cartItems,
       })[index] ?? null,
-    [tripStays, cartPropertyId, cartHotelName, cartCheckIn, cartCheckOut, cartItems, index],
+    [tripStays, cartPropertyId, cartHotelName, cartCheckIn, cartCheckOut, cartCitizen, cartItems, index],
   );
 
   /* 地址与退改规则按物业拉一次 */
@@ -126,7 +129,7 @@ export default function StayDetailScreen() {
         : [],
     [tripStay],
   );
-  const { itemsQuote } = useTripQuote(quoteItems, 0, isLogin && quoteItems.length > 0);
+  const { itemsQuote } = useTripQuote(quoteItems, 0, !price && isLogin && quoteItems.length > 0);
   const estimate = tripStay
     ? tripStay.items.reduce(
         (sum, room) => sum + room.price * room.quantity * nightsBetween(tripStay.checkIn, tripStay.checkOut),
@@ -207,8 +210,9 @@ export default function StayDetailScreen() {
         <ReviewBody
           stay={stay}
           cartRooms={tripStay.items}
-          roomTotal={itemsQuote?.original ?? estimate}
-          longstayDiscount={itemsQuote?.longstayDiscount ?? 0}
+          roomTotal={price?.original ?? itemsQuote?.original ?? estimate}
+          longstayDiscount={price?.longstayDiscount ?? itemsQuote?.longstayDiscount ?? 0}
+          addonAmount={price?.addonAmount ?? itemsQuote?.addonAmount ?? 0}
           refundRules={refundRules}
           onEditRooms={tripStay.key === 'active' ? () => navigation.navigate('RoomCart') : comingSoon}
           onComingSoon={comingSoon}

@@ -13,6 +13,7 @@ use Mtrip\Shared\Support\JwtHelper;
 use Mtrip\Shared\Support\MaskHelper;
 use Mtrip\Shared\Support\OrderNoGenerator;
 use Mtrip\Shared\Support\Result;
+use Mtrip\Shared\Support\HotelWeekend;
 use Mtrip\Shared\Support\RoomDefaults;
 
 // ---------- Result ----------
@@ -248,9 +249,22 @@ MiniTest::add('RoomDefaults::stock 显式配额优先,0 视为未设置回退物
 });
 
 MiniTest::add('RoomDefaults::price 周末价优先,为 0 时回退基础价', static function (): void {
-    $room = ['base_price' => 1000, 'weekend_price' => 1200];
+    $room = ['base_price' => 1000, 'weekend_price' => 1200, 'weekend_days' => [5, 6]];
     MiniTest::assertSame(1200.0, RoomDefaults::price($room, '2026-09-18'), '周五用周末价');
     MiniTest::assertSame(1200.0, RoomDefaults::price($room, '2026-09-19'), '周六用周末价');
     MiniTest::assertSame(1000.0, RoomDefaults::price($room, '2026-09-20'), '周日用基础价');
-    MiniTest::assertSame(1000.0, RoomDefaults::price(['base_price' => 1000, 'weekend_price' => 0], '2026-09-18'), '周末价 0 回退基础价');
+    MiniTest::assertSame(1000.0, RoomDefaults::price(['base_price' => 1000, 'weekend_price' => 0, 'weekend_days' => [5]], '2026-09-18'), '周末价 0 回退基础价');
+});
+
+MiniTest::add('HotelWeekend: empty default, merchant replaces global, stock overrides and checkout excluded', static function (): void {
+    $room = ['base_price' => 50000, 'weekend_price' => 60000];
+    foreach ([['', null, 100000], ['6,7', '', 110000], ['6,7', '5,6', 120000], ['5,6', 'none', 100000],
+        ['5,6', '7', 100000], ['5,6', '1,5', 110000]] as [$global, $override, $total]) {
+        $room['weekend_days'] = HotelWeekend::resolve($global, $override);
+        $result = RoomDefaults::stayPrices($room, [], '2026-12-25', 2, false, true);
+        MiniTest::assertSame((float) $total, $result['stay_total_price']);
+    }
+    MiniTest::assertSame(60000.0, RoomDefaults::nightlyPrice($room, '2026-12-25', false, ['source' => RoomDefaults::DEFAULT_SOURCE, 'price' => 50000]));
+    MiniTest::assertSame(55000.0, RoomDefaults::nightlyPrice($room, '2026-12-25', false, ['source' => 'manual', 'price' => 55000]));
+    foreach (['0', '5,5', '7,8', '5,', 'x'] as $bad) MiniTest::assertSame(false, HotelWeekend::valid($bad));
 });

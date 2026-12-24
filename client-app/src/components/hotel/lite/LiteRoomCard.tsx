@@ -28,6 +28,7 @@ import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } fr
 import { useTranslation } from 'react-i18next';
 
 import NightlyRates from '@/components/hotel/NightlyRates';
+import LiteHotelHighlights, { type HotelHighlights } from './LiteHotelHighlights';
 import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -43,6 +44,7 @@ const THUMB = 90;
 
 interface Props {
   sku: GoodsSku;
+  highlights?: HotelHighlights;
   /** 房型没有可用图时的兜底图(设计稿临时素材) */
   coverSource?: ImageSourcePropType;
   /** 房型名右侧角标,如 Bestseller;不传不画(设计稿只有第一张卡有) */
@@ -65,6 +67,7 @@ interface Props {
 
 export default function LiteRoomCard({
   sku,
+  highlights = [],
   coverSource,
   badge,
   quantity = 0,
@@ -131,16 +134,17 @@ export default function LiteRoomCard({
             ) : null}
             {sku.bed_type ? <Meta icon="bedSize" text={sku.bed_type} /> : null}
             {sku.breakfast === 1 || sku.breakfast === 0 ? (
-              <Meta icon="breakfast" text={t(sku.breakfast ? 'hotels.detail.rooms.breakfast' : 'hotels.lite.room.noBreakfast')} />
+              <Meta icon="breakfast" text={t(sku.breakfast ? 'hotels.lite.room.breakfastTitle' : 'hotels.lite.room.noBreakfast')} />
             ) : null}
-            {/* 设计稿第二张卡还有 Wifi —— 接口的 `facilities` 是自由文本数组,命中才画 */}
-            {(sku.facilities ?? []).some((f) => /wifi/i.test(f)) ? (
+            {!highlights.some(item => item.icon === 'wifiFilled') &&
+              (sku.facilities ?? []).some(f => /wi[ -]?fi/i.test(f)) ? (
               <Meta icon="wifiFilled" text={t('hotels.detail.rooms.facilities.wifi')} />
             ) : null}
           </View>
         </View>
       </View>
 
+      <LiteHotelHighlights items={highlights} />
       <View style={styles.divider} />
 
       {/* 底行:价格 + Choose / 加减器 */}

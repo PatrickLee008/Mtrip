@@ -34,7 +34,7 @@ export default function ReferralDownload({
 
   const url = android ? referralPlayStoreUrl(code, propertyId) : iosStore;
   useEffect(() => {
-    if (!url || !autoRedirect || ios) return;
+    if (!url || !autoRedirect) return;
     try {
       const key = `referral_store_opened:${code}:${propertyId ?? ''}`;
       if (window.sessionStorage.getItem(key)) return;
@@ -43,7 +43,7 @@ export default function ReferralDownload({
     } catch {
       // A manual link is still available when the browser restricts automatic navigation.
     }
-  }, [autoRedirect, code, ios, propertyId, url]);
+  }, [autoRedirect, code, propertyId, url]);
 
   const openStore = async () => {
     if (ios) {

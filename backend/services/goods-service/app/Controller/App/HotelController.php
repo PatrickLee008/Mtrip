@@ -8,6 +8,7 @@ use App\Controller\AbstractController;
 use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Support\HotelAddons;
 use Mtrip\Shared\Support\LongStayOffer;
+use Mtrip\Shared\Support\HotelWeekend;
 use Mtrip\Shared\Support\RoomDefaults;
 use Mtrip\Shared\Constants\ErrorCode;
 use Mtrip\Shared\Context\UserContext;
@@ -229,13 +230,14 @@ final class HotelController extends AbstractController
             || LongStayOffer::tier($tiers, $propertyId, $nights));
         $citizen = $this->intInput('citizen') === 1;
         $stocks = $eligible ? self::stockMap($siteId, [$propertyId], $checkIn, self::shiftDate($checkOut, -1)) : null;
+        $weekend = $eligible ? (HotelWeekend::byProperty($siteId, [$propertyId])[$propertyId] ?? []) : [];
         $breakdown = $this->intInput('includeNightlyRates') === 1;
-        return array_map(static function (array $room) use ($valid, $stocks, $checkIn, $nights, $citizen, $tiers, $propertyId, $breakdown): array {
+        return array_map(static function (array $room) use ($valid, $stocks, $checkIn, $nights, $citizen, $tiers, $propertyId, $breakdown, $weekend): array {
             if ($valid) $room['available'] = 0;
             if ($stocks !== null && ($nights <= LongStayOffer::ORDINARY_NIGHTS
                 || LongStayOffer::tier($tiers, $propertyId, $nights, (int) $room['id']))) {
                 $room['available'] = self::minAvailable($room, $stocks, $checkIn, $nights);
-                $room += RoomDefaults::stayPrices($room, $stocks[$room['id']] ?? [], $checkIn, $nights, $citizen, $breakdown);
+                $room += RoomDefaults::stayPrices($room + ['weekend_days' => $weekend], $stocks[$room['id']] ?? [], $checkIn, $nights, $citizen, $breakdown);
             }
             unset($room['base_stock'], $room['launch_stock']);
             return $room;
@@ -273,7 +275,11 @@ final class HotelController extends AbstractController
                 'max_adults', 'max_children', 'max_guests'])->map(static fn ($r) => (array) $r)->all();
         $stocks = self::stockMap($siteId, $ids, self::shiftDate($checkIn, min($offsets)), self::shiftDate($checkOut, max($offsets) - 1));
         $byProperty = [];
-        foreach ($rooms as $room) $byProperty[(int) $room['property_id']][] = $room;
+        $weekends = HotelWeekend::byProperty($siteId, $ids);
+        foreach ($rooms as $room) {
+            $room['weekend_days'] = $weekends[$room['property_id']] ?? [];
+            $byProperty[(int) $room['property_id']][] = $room;
+        }
 
         $result = [];
         foreach ($rows as $row) {
@@ -327,9 +333,9 @@ final class HotelController extends AbstractController
         $stocks = [];
         Db::table('goods_daily_stock')->where('site_id', $siteId)->whereIn('property_id', $propertyIds)->where('sku_type', 1)
             ->whereBetween('stock_date', [$from, $to])->whereNull('deleted_at')
-            ->get(['sku_id', 'stock_date', 'stock_total', 'stock_sold', 'stock_locked', 'is_closed', 'price', 'price_citizen'])
+            ->get(['sku_id', 'stock_date', 'stock_total', 'stock_sold', 'stock_locked', 'is_closed', 'price', 'price_citizen', 'source'])
             ->each(static function ($s) use (&$stocks): void {
-                $stocks[(int) $s->sku_id][(string) $s->stock_date] = ['price' => $s->price, 'price_citizen' => $s->price_citizen,
+                $stocks[(int) $s->sku_id][(string) $s->stock_date] = ['source' => $s->source, 'price' => $s->price, 'price_citizen' => $s->price_citizen,
                     'available' => (int) $s->is_closed === 1 ? 0 : max(0, (int) $s->stock_total - (int) $s->stock_sold - (int) $s->stock_locked)];
             });
         return $stocks;
@@ -663,14 +669,15 @@ final class HotelController extends AbstractController
         $stocks = Db::table('goods_daily_stock')->where('site_id', $siteId)->where('property_id', $propertyId)
             ->where('sku_type', 1)->where('sku_id', $roomTypeId)->whereBetween('stock_date', [$start, $end])
             ->whereNull('deleted_at')->get()->keyBy('stock_date');
+        $room['weekend_days'] = HotelWeekend::byProperty($siteId, [$propertyId])[$propertyId] ?? [];
         $calendar = [];
         for ($i = 0; $i < $days; ++$i) {
             $date = date('Y-m-d', $startTime + $i * 86400);
             $stock = $stocks->get($date);
             if ($stock) {
                 $stock = (array) $stock;
-                $price = (float) $stock['price'];
-                $citizen = (float) ($stock['price_citizen'] ?? 0);
+                $price = RoomDefaults::nightlyPrice($room, $date, false, $stock);
+                $citizen = RoomDefaults::nightlyPrice($room, $date, true, $stock);
                 $calendar[] = ['date' => $date, 'price' => $price, 'priceCitizen' => $citizen > 0 ? $citizen : $price,
                     'stock' => (int) $stock['is_closed'] === 1 ? 0 : max(0, (int) $stock['stock_total'] - (int) $stock['stock_sold'] - (int) $stock['stock_locked']),
                     'closed' => (int) $stock['is_closed'] === 1];

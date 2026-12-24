@@ -13,6 +13,7 @@ let summary, list = [], currency = 'EUR', passed = 0;
 const cache = new Map();
 const host = tag => ({ children }) => React.createElement(tag, null, children);
 const native = {
+  Platform: { OS: 'web' },
   View: host('div'), Text: host('span'), Pressable: host('button'), Image: () => null,
   StyleSheet: { create: x => x, absoluteFill: {} },
 };
@@ -27,11 +28,12 @@ function load(relative) {
     if (id === 'react-native') return native;
     if (id === 'react-i18next') return { useTranslation: () => ({ t: i18next.t.bind(i18next) }) };
     if (id === 'react-native-svg') return { __esModule: true, default: () => null, Defs: () => null, LinearGradient: () => null, Rect: () => null, Stop: () => null };
+    if (id === 'react-native-qrcode-svg') return { __esModule: true, default: ({ value }) => React.createElement('svg', { 'data-code': value }) };
     if (id === 'expo-clipboard') return { setStringAsync: async () => {} };
     if (id === '@react-navigation/native') return { useNavigation: () => ({ navigate() {} }) };
     if (id === '@/api/user') return { REFERRAL_STATUS: { PENDING: 0, REWARDED: 1 } };
     if (id === '@/screens/more/useReferralData') return {
-      useReferralSummary: () => ({ summary, link: 'https://example.test/ref', isLogin: true }),
+      useReferralSummary: () => ({ summary, link: summary.referralCode ? 'https://example.test/r/' + summary.referralCode : '', isLogin: true }),
       useReferralInvitees: () => ({ list }),
       refereeDescKey: status => status === 1 ? 'rewarded' : 'waitingBooking',
       refereeDoneUntil: status => status === 1 ? 5 : 2,
@@ -43,6 +45,7 @@ function load(relative) {
     if (id === '@/components/common/SegmentedTabs') return { __esModule: true, default: ({ tabs, label }) => React.createElement('div', null, ...tabs.map(x => React.createElement('span', { key: x }, label(x)))) };
     if (id === '@/assets/tempImages') return { TEMP_REFERRAL_BANNER: {} };
     if (id.startsWith('@/')) return load(id.slice(2) + '.ts' + (fs.existsSync(path.join(root, 'client-app/src', id.slice(2) + '.tsx')) ? 'x' : ''));
+    if (id === '../../../client-shared') return load('../../client-shared/money.ts');
     return fromApp(id);
   };
   cache.set(filename, item);
@@ -69,6 +72,10 @@ function check(name, condition) {
     summary = { referralCode: 'QA', inviteeCount: 2, pendingCount: 1, rewardedCount: 0, rewardTotal: 0, noRewardCount: 1,
       program: { inviterAmount: 12345, inviteeAmount: 2000, currency: 'MMK' } };
     let html = render('screens/more/ReferralScreen.tsx');
+    check(lang + ': QR uses the invitation link', html.includes('data-code="https://example.test/r/QA"'));
+    summary.referralCode = '';
+    check(lang + ': no blank QR while loading', !render('screens/more/ReferralScreen.tsx').includes('data-code='));
+    summary.referralCode = 'QA';
     check(lang + ': banner shows configured amount and currency', html.includes('12,345') && html.includes('MMK') && !html.includes('50,000'));
     html = render('components/more/ReferralStatsCard.tsx');
     check(lang + ': zero history is explicitly explained', html.includes(i18next.t('more.referral.noRewardNote', { count: 1 })));

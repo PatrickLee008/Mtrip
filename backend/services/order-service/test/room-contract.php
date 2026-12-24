@@ -14,12 +14,12 @@ $room['base_stock'] = 8; $room['launch_stock'] = 3; $room['base_price'] = 1000; 
 $stock = new OrderStockService();
 Db::transaction(function () use ($stock, $id, $propertyId, $room) {
     [$price] = $stock->lock(992, $propertyId, 0, 1, $id, $room, ['2026-09-18'], 2);
-    check($price === 2400.0, 'order uses weekend price for missing day');
+    check($price === 2000.0, 'unconfigured Friday uses base price');
     $day = (array) Db::table('goods_daily_stock')->where('sku_id', $id)->where('stock_date', '2026-09-18')->first();
     check((int) $day['stock_total'] === 3 && (int) $day['stock_locked'] === 2, 'order locks default sellable quota');
     rejects(40901, fn () => $stock->lock(992, $propertyId, 0, 1, $id, $room, ['2026-09-18'], 2), 'cannot sell physical rooms beyond configured quota');
 });
-Db::table('goods_daily_stock')->where('sku_id', $id)->where('stock_date', '2026-09-18')->update(['stock_total' => 8, 'price' => 888]);
+Db::table('goods_daily_stock')->where('sku_id', $id)->where('stock_date', '2026-09-18')->update(['stock_total' => 8, 'price' => 888, 'source' => 'manual']);
 Db::transaction(function () use ($stock, $id, $propertyId, $room) {
     [$price] = $stock->lock(992, $propertyId, 0, 1, $id, $room, ['2026-09-18'], 1);
     check($price === 888.0, 'order preserves explicit price override');

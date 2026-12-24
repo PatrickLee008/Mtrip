@@ -34,7 +34,7 @@ $service->audit($created['revisionId'], 1, 'ok');
 $room = (array) Db::table('hotel_room_type')->where('id', $id)->first();
 check($room['currency'] === 'MMK' && (int) $room['bed_count'] === 3, 'site MMK and multiple bedding published');
 check((int) Db::table('goods_refund_rule')->where('sku_id', $id)->value('rule_type') === 3, 'approval updates executable refund rule');
-check(RoomDefaults::stock($room) === 3 && RoomDefaults::price($room, '2026-09-18') === 1200.0 && RoomDefaults::price($room, '2026-09-20') === 1000.0, 'default quota and Friday/Saturday pricing');
+check(RoomDefaults::stock($room) === 3 && RoomDefaults::price($room, '2026-09-18') === 1000.0 && RoomDefaults::price($room, '2026-09-20') === 1000.0, 'default quota and empty weekend pricing');
 Db::table('goods_daily_stock')->insert(['site_id' => 992, 'property_id' => $propertyId, 'sku_type' => 1, 'sku_id' => $id, 'stock_date' => '2026-09-18', 'stock_total' => 7, 'price' => 900]);
 $update = $service->save($property, $id, array_replace($payload, ['room_name' => 'New name', 'launch_stock' => 1]), true);
 Db::table('hotel_room_type')->where('id', $id)->update(['status' => 2, 'status_version' => 1]);

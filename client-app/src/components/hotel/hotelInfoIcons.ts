@@ -43,6 +43,19 @@ export function hotelInfoIcon(name: string, key?: string, fallback: HomeIconName
   return names.find(([pattern]) => pattern.test(name))?.[1] ?? fallback;
 }
 
+/** 酒店重点设施按商户顺序展示，忽略停用、空白和重名项。 */
+export function hotelHighlights(amenities?: HotelAmenity[]) {
+  const seen = new Set<string>();
+  return (amenities ?? []).flatMap(item => {
+    const label = item.name?.trim();
+    if (!item.highlighted || item.enabled === false || !label) return [];
+    const key = label.toLowerCase();
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ label, icon: hotelInfoIcon(label, item.icon) }];
+  });
+}
+
 // 商户房型编辑器的标准设施代码。旧版自定义名称保留原文。
 const roomIcons: Record<string, HomeIconName> = {
   wifi: 'wifiFilled',

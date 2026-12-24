@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 import { PlusOutlined, ReloadOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons-vue';
 import { useI18n } from 'vue-i18n';
+import WeekendDays from '../WeekendDays.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import SiteTreeSelect from '@/components/SiteTreeSelect.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -20,6 +21,7 @@ import {
 
 /** 站点管理:SaaS 多站点(国家/区域/城市)+ 站点差异化配置 */
 const { t } = useI18n();
+const weekendReason = ref('');
 
 const SITE_TYPE = computed<Record<number, { text: string; color: string }>>(() => ({
   1: { text: t('config.site.typeCountry'), color: 'blue' },
@@ -159,6 +161,14 @@ const cfgRows = ref<{ group: string; key: string; value: string; name: string }[
  * 留空 = 继承全局 sys_config(默认 30)。save-configs 只做 upsert 不删除,
  * 所以「清空已有覆盖」提交空串,由读取方把空值视为未覆盖。
  */
+const weekendPrefix = 'hotel_weekend_merchant_';
+type Override = { id: number | null; original: string; value: string; existing: boolean };
+const overrides = ref<Override[]>([]);
+const changedOverrides = computed(() => overrides.value.filter(row => row.value !== row.original));
+function addWeekend() {
+  overrides.value.push({ id: null, original: '', value: 'none', existing: false });
+}
+
 const PAYMENT_WINDOW_KEY = 'payment_window_minutes';
 const paymentWindow = ref<number | null>(null);
 const paymentWindowGroup = ref('operate');
@@ -169,6 +179,8 @@ async function openConfigs(row: TableRow): Promise<void> {
   cfgGroup.value = 'local';
   cfgOpen.value = true;
   cfgLoading.value = true;
+  overrides.value = [];
+  weekendReason.value = '';
   paymentWindow.value = null;
   paymentWindowGroup.value = 'operate';
   paymentWindowExisted.value = false;
@@ -189,7 +201,10 @@ async function openConfigs(row: TableRow): Promise<void> {
       const minutes = Number(windowRow.value);
       paymentWindow.value = windowRow.value.trim() !== '' && Number.isInteger(minutes) ? minutes : null;
     }
-    cfgRows.value = all.filter((item) => item.key !== PAYMENT_WINDOW_KEY);
+    overrides.value = all.filter(item => item.key.startsWith(weekendPrefix)).map(item => ({
+      id: Number(item.key.slice(weekendPrefix.length)), original: item.value, value: item.value, existing: true,
+    }));
+    cfgRows.value = all.filter(item => item.key !== PAYMENT_WINDOW_KEY && !item.key.startsWith(weekendPrefix));
   } finally {
     cfgLoading.value = false;
   }
@@ -212,6 +227,15 @@ async function saveConfigs(): Promise<void> {
     message.warning(t('config.site.configKeyRule'));
     return;
   }
+  if (rows.some(row => row.key.trim().toLowerCase().startsWith(weekendPrefix))
+      || changedOverrides.value.some(row => !row.id || overrides.value.filter(other => other.id === row.id).length > 1)) {
+    message.warning(t('config.site.weekendMerchant'));
+    return;
+  }
+  if (changedOverrides.value.length && !weekendReason.value.trim()) {
+    message.warning(t('config.site.weekendReason'));
+    return;
+  }
   const minutes = paymentWindow.value;
   if (minutes !== null && minutes !== undefined && (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) {
     message.warning(t('config.global.paymentWindowRange'));
@@ -230,13 +254,16 @@ async function saveConfigs(): Promise<void> {
       name: t('config.site.paymentWindow'),
     });
   }
+  for (const row of changedOverrides.value) {
+    payload.push({ group: 'operate', key: weekendPrefix + row.id, value: row.value, name: t('config.site.weekendOverride') });
+  }
   if (!payload.length) {
     cfgOpen.value = false;
     return;
   }
   cfgSaving.value = true;
   try {
-    const result = await apiSiteSaveConfigs(cfgSite.value.id, payload);
+    const result = await apiSiteSaveConfigs(cfgSite.value.id, payload, weekendReason.value.trim());
     message.success(t('config.site.configSaved', { count: result.saved }));
     cfgOpen.value = false;
   } finally {
@@ -427,6 +454,20 @@ onMounted(() => {
               :placeholder="t('config.site.paymentWindowPlaceholder')"
               style="width: 220px"
             />
+          </a-form-item>
+          <a-form-item :label="t('config.site.weekendOverride')" :extra="t('config.site.weekendHelp')">
+            <div v-for="(row, index) in overrides" :key="index" style="margin-bottom: 12px">
+              <a-space>
+                <a-input-number v-model:value="row.id" :min="1" :precision="0" :disabled="row.existing"
+                  :placeholder="t('config.site.weekendMerchant')" style="width: 180px" />
+                <a-button v-if="row.existing" @click="row.value = ''">{{ t('config.site.inheritWeekend') }}</a-button>
+                <a-button v-else @click="overrides.splice(index, 1)">{{ t('common.delete') }}</a-button>
+                <span v-if="!row.value">{{ t('config.site.inherited') }}</span>
+              </a-space>
+              <div><WeekendDays :value="row.value === 'none' ? '' : row.value" @update:value="row.value = $event || 'none'" /></div>
+            </div>
+            <a-button type="dashed" @click="addWeekend">+ {{ t('config.site.weekendOverride') }}</a-button>
+            <a-input v-if="changedOverrides.length" v-model:value="weekendReason" :maxlength="255" :placeholder="t('config.site.weekendReason')" />
           </a-form-item>
         </a-form>
         <a-tabs v-model:active-key="cfgGroup">

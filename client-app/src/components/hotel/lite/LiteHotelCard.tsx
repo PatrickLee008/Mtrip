@@ -41,6 +41,7 @@ interface Props {
   coverSource?: ImageSourcePropType;
   favorite?: boolean;
   rooms?: number;
+  availableLabel?: string;
   /** 勾了 Myanmar Citizen:有公民价时按公民价展示,并把原价划掉 */
   citizen?: boolean;
   onPress: (goods: GoodsItem) => void;
@@ -52,6 +53,7 @@ export default function LiteHotelCard({
   coverSource,
   favorite = false,
   rooms = 1,
+  availableLabel,
   citizen = false,
   onPress,
   onToggleFavorite,
@@ -119,6 +121,7 @@ export default function LiteHotelCard({
           {goods.goods_name}
         </Text>
 
+        {availableLabel ? <Text style={styles.available}>{availableLabel}</Text> : null}
         {goods.longStay ? <LongStayPrice quote={goods.longStay} /> : null}
         <View style={styles.priceRow}>
           <View style={styles.priceCol}>
@@ -214,6 +217,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.14,
     color: colors.cardTitle,
   },
+  available: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',

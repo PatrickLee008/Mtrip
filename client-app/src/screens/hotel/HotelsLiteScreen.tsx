@@ -39,6 +39,7 @@ import HomeIcon from '@/components/home/HomeIcon';
 import HotelGuideOverlay from '@/components/hotel/guide/HotelGuideOverlay';
 import LongStayDeals, { LongStayLabel } from '@/components/hotel/LongStayDeals';
 import DatePickerSheet, {
+  dateModeLabel,
   DateRangeValue,
   defaultDateRange,
 } from '@/components/hotel/DatePickerSheet';
@@ -262,6 +263,8 @@ export default function HotelsLiteScreen() {
                 </View>
               </Pressable>
             </View>
+
+            <Text style={styles.fieldLabel}>{dateModeLabel(t, range.flexDays)}</Text>
 
             <Pressable
               style={({ pressed }) => [styles.field, styles.guestField, pressed && styles.pressed]}

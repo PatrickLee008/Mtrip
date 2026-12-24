@@ -58,7 +58,8 @@ export function useRoomSelection(detail: GoodsDetail | null, params: RootStackPa
       return false;
     }
     useRoomCartStore.setState({
-      propertyId: goodsId, hotelName: detail.goods_name, checkIn, checkOut, citizen, items: lines,
+      propertyId: goodsId, hotelName: detail.goods_name, hotelAmenities: detail.amenities,
+      checkIn, checkOut, citizen, items: lines,
     });
     return true;
   }

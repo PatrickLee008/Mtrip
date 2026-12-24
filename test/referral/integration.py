@@ -86,7 +86,10 @@ def affiliate_checks(marketing):
                                    affiliateType='agent', reason='Isolated affiliate verification'))
 
     def access(uid=60, site=7):
-        return http_json(BASE + '/api/v1/app/user/affiliate/access', uid, site)['data']
+        result = http_json(BASE + '/api/v1/app/user/affiliate/access', uid, site)
+        if result['code'] != 0:
+            raise AssertionError((uid, site, result['code'], result['message']))
+        return result['data']
 
     def open_invitation(code, property_id=None, site=7):
         payload = {'code': code}
@@ -106,7 +109,9 @@ def affiliate_checks(marketing):
           first['code'] == 0 and retry['data']['profileId'] == profile_id
           and profile['profile']['id'] == profile_id and len(profile['history']) == 1)
     check('only the same active consumer and site see the profile',
-          access()['affiliateId'] == profile_id and not access(59)['active'] and not access(site=6)['active'])
+          access()['affiliateId'] == profile_id and not access(59)['active'] and not access(61, site=6)['active'])
+    check('cross-site account token is rejected before affiliate lookup',
+          http_json(BASE + '/api/v1/app/user/affiliate/access', 60, 6)['code'] == 40101)
     check('affiliate QR codes use the same code that ordinary invitations and registration already use',
           access()['referralCode'] == request('my', 60)['data']['referralCode'] == 'REFQA60')
     mysql(f"INSERT INTO `{BUSINESS}`.merchant_store (id,site_id,merchant_id,store_name,business_type) "
@@ -157,7 +162,7 @@ def affiliate_checks(marketing):
            for entry in admin_read()['data']['history']] == [(3, 1, 101, True), (2, 3, 101, True), (1, 2, 101, True), (0, 1, 101, True)])
 
 
-def register(mobile, referral='', password='Referral123456789', property_id=None):
+def register(mobile, referral='', password='Referral123456789!', property_id=None):
     payload = dict(mobile=mobile, password=password, referralCode=referral)
     if property_id is not None:
         payload['referralPropertyId'] = property_id

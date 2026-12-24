@@ -170,7 +170,10 @@ export type RootStackParamList = {
   /** 旅行保险(1675:5900),向导第 1 步加购卡的落地页 */
   Insurance: undefined;
   /** Trip 里单段住宿的复核页(1675:9677);index 从 0 起 */
-  StayDetail: { index?: number } | undefined;
+  StayDetail: {
+    index?: number;
+    price?: { original: number; longstayDiscount: number; addonAmount: number };
+  } | undefined;
   /**
    * 预订结果页(Figma `2659:13475` 多房间 / `224:3826` 单房间)。
    * 真实下单后带上订单结果,缺省则显示设计稿演示值。

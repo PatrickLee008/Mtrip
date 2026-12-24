@@ -30,7 +30,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import HotelReferralActions from '@/components/hotel/HotelReferralActions';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +42,7 @@ import { tempCoverFor } from '@/assets/tempImages';
 import { ErrorView, LoadingView } from '@/components/common/StateViews';
 import HomeIcon from '@/components/home/HomeIcon';
 import { realRoomCartEntry } from '@/components/hotel/HotelRoomsTab';
+import { hotelHighlights } from '@/components/hotel/hotelInfoIcons';
 import LiteRoomCard from '@/components/hotel/lite/LiteRoomCard';
 import { PAGE_PADDING, colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -103,18 +104,20 @@ export default function HotelDetailLiteScreen() {
     void recordRecentHotel({ propertyId: params.id, name: detail.goods_name, image: detail.cover_image || detail.images?.[0] || '', address: detail.address || '' });
   }, [params.id, detail?.goods_name, detail?.cover_image, detail?.images, detail?.address]);
 
-  /** 换了酒店 setContext 会清空车(跨物业没法下一单),同一家保留已选;购物车页的酒店名与日期也从这里来 */
-  useEffect(() => {
+  // 返回栈中的酒店时也要恢复当前住宿条件。后台页面加载完成不能改写正在选的房间。
+  useFocusEffect(useCallback(() => {
     setCartContext({
       propertyId: params.id,
       hotelName: detail?.goods_name ?? '',
+      hotelAmenities: detail?.amenities,
       checkIn: params.checkIn,
       checkOut: params.checkOut,
       citizen: params.citizen,
     });
-  }, [params.id, detail?.goods_name, params.checkIn, params.checkOut, params.citizen, setCartContext]);
+  }, [params.id, detail?.goods_name, detail?.amenities, params.checkIn, params.checkOut, params.citizen, setCartContext]));
 
   const rooms = useMemo(() => detail?.skus ?? [], [detail]);
+  const highlights = hotelHighlights(detail?.amenities);
   /** 房型 id → 车内间数(卡片加减器读它) */
   const picked = useMemo(
     () => Object.fromEntries(cartItems.filter((item) => item.sku).map((item) => [item.sku!.id, item.quantity])),
@@ -226,6 +229,7 @@ export default function HotelDetailLiteScreen() {
               <LiteRoomCard
                 key={sku.id}
                 sku={sku}
+                highlights={highlights}
                 /* 房型没有图时轮流用设计稿临时图兜底(与结果页同一套) */
                 coverSource={tempCoverFor(index)}
                 /* 设计稿第一张卡挂 Bestseller;接口没有这个标记,按「排序最前」等价处理 */

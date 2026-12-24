@@ -13,7 +13,7 @@
  *
  * 对设计稿的偏离:
  *   - 密码提示依据消费者 PRD 19.4.6，与注册共用新密码校验。
- *   - 稿里密码框没有眼睛图标;两次盲输新密码容易输错,沿用登录页的明文切换(右侧 eye-off 16)。
+ *   - 稿里密码框没有眼睛图标;两次盲输新密码容易输错,两栏可分别切换明文，点击区 44 × 44。
  *   - 占位符稿面是 Inter Light Italic,同第一步说明,用常规体。
  *
  * `verifyToken` 由验证码页透传,是 scene=reset 的一次性票据(后端 10 分钟有效):
@@ -54,8 +54,8 @@ export default function ResetPasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
-  /* 稿面空表单时 Continue 是实色;规则不满足交给 submit 里的 Toast */
-  const canSubmit = !submitting && !done;
+  const canSubmit = !submitting && !done && password.length > 0 && confirm.length > 0
+    && (params.method !== 'password' || oldPassword.length > 0);
 
   const submit = async () => {
     if (!isPassword(password)) {
@@ -119,8 +119,13 @@ export default function ResetPasswordScreen() {
             secureTextEntry={securePwd}
             autoCapitalize="none"
           />
-          <Pressable onPress={() => setSecurePwd((v) => !v)} hitSlop={10}>
-            <HomeIcon name={securePwd ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(securePwd ? 'user.reset.showPassword' : 'user.reset.hidePassword')}
+            style={styles.toggle}
+            onPress={() => setSecurePwd((v) => !v)}
+          >
+            <HomeIcon name={securePwd ? 'eyeOff' : 'eye'} size={22} color={securePwd ? colors.body : colors.primary} />
           </Pressable>
         </View>
 
@@ -135,8 +140,13 @@ export default function ResetPasswordScreen() {
             secureTextEntry={secureConfirm}
             autoCapitalize="none"
           />
-          <Pressable onPress={() => setSecureConfirm((v) => !v)} hitSlop={10}>
-            <HomeIcon name={secureConfirm ? 'eyeOff' : 'eye'} size={16} color={colors.body} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(secureConfirm ? 'user.reset.showPassword' : 'user.reset.hidePassword')}
+            style={styles.toggle}
+            onPress={() => setSecureConfirm((v) => !v)}
+          >
+            <HomeIcon name={secureConfirm ? 'eyeOff' : 'eye'} size={22} color={secureConfirm ? colors.body : colors.primary} />
           </Pressable>
         </View>
 
@@ -194,6 +204,7 @@ const styles = StyleSheet.create({
   /* minWidth 0 同登录页:web 端 <input> 的 min-width:auto 会把右侧眼睛图标挤出去 */
   input: { flex: 1, minWidth: 0, fontFamily: fonts.inter, fontSize: 16, color: colors.heading },
 
+  toggle: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   hint: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 26, color: colors.textSoft },
 
   cta: {

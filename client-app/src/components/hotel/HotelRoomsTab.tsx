@@ -32,7 +32,7 @@ import { fonts } from '@/config/typography';
 import { DETAIL_ROOMS, ROOM_FACILITY_ICONS } from '@/screens/hotel/detailDemo';
 import { priceCurrency } from '@/components/hotel/hotelPricing';
 import { useSiteStore } from '@/store/siteStore';
-import { hotelInfoIcon, roomFacility } from './hotelInfoIcons';
+import { hotelHighlights, roomFacility } from './hotelInfoIcons';
 import type { GoodsSku, HotelAmenity } from '@/types/models';
 import { formatMoney } from '@/utils/format';
 import { resolveMediaUri } from '@/utils/media';
@@ -101,7 +101,7 @@ export function realRoomCartEntry(room: GoodsSku, index: number, t: TFunction) {
         attr('guests', 'guests', t('hotels.detail.rooms.guests', { guests: room.max_guests ?? 2 })),
         attr('bed', 'bedSize', room.bed_type || '–'),
         ...(room.breakfast === 1 || room.breakfast === 0
-          ? [attr('breakfast', 'breakfast', t(room.breakfast ? 'hotels.detail.rooms.breakfast' : 'hotels.lite.room.noBreakfast'))]
+          ? [attr('breakfast', 'breakfast', t(room.breakfast ? 'hotels.lite.room.breakfastTitle' : 'hotels.lite.room.noBreakfast'))]
           : []),
       ],
     },
@@ -123,9 +123,7 @@ export default function HotelRoomsTab({
   const currency = useSiteStore((s) => s.currency);
   const [unit, setUnit] = useState<'sqm' | 'sqft'>('sqm');
   const realMode = Array.isArray(rooms);
-  const highlights = (amenities ?? [])
-    .filter(item => item.highlighted && item.enabled !== false && item.name?.trim())
-    .map(item => ({ label: item.name, icon: hotelInfoIcon(item.name, item.icon) }));
+  const highlights = hotelHighlights(amenities);
 
   return (
     <View style={styles.root}>

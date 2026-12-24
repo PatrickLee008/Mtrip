@@ -38,6 +38,8 @@ import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import { EmptyView } from '@/components/common/StateViews';
 import HomeIcon from '@/components/home/HomeIcon';
+import { hotelHighlights } from '@/components/hotel/hotelInfoIcons';
+import LiteHotelHighlights from '@/components/hotel/lite/LiteHotelHighlights';
 import RoomStepper from '@/components/hotel/RoomStepper';
 import { colors, radius, shadows } from '@/config/theme';
 import { fonts } from '@/config/typography';
@@ -63,12 +65,13 @@ export default function RoomCartScreen() {
   const insets = useSafeAreaInsets();
   const currency = useSiteStore((s) => s.currency);
 
-  const { propertyId, hotelName, checkIn, checkOut, citizen, items, setQuantity, remove } =
+  const { propertyId, hotelName, hotelAmenities, checkIn, checkOut, citizen, items, setQuantity, remove } =
     useRoomCartStore();
   /** 待确认移除的房型(设计稿 Alert Overlay 2659:12483) */
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
 
   const liteMode = useCommonStore((s) => s.liteMode);
+  const highlights = liteMode ? hotelHighlights(hotelAmenities) : [];
 
   const nights = nightsBetween(checkIn, checkOut);
   const roomCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -224,10 +227,11 @@ export default function RoomCartScreen() {
                     </View>
                   </View>
 
+                  {liteMode && <LiteHotelHighlights items={highlights} />}
                   <View style={styles.divider} />
 
                   <View style={styles.roomBottom}>
-                    <View>
+                    <View style={styles.priceBlock}>
                       {item.strike || item.promoKey ? (
                         <View style={styles.promoRow}>
                           {item.strike ? (
@@ -239,8 +243,10 @@ export default function RoomCartScreen() {
                         </View>
                       ) : null}
                       <View style={styles.priceRow}>
-                        <Text style={styles.price}>{formatMoney(item.price, currency)}</Text>
-                        <Text style={styles.perNight}>{t('hotels.detail.rooms.perNight')}</Text>
+                        <Text style={styles.price}>{formatMoney(
+                          quote?.items[index]?.original ?? item.price * item.quantity * nights, currency,
+                        )}</Text>
+                        <Text style={styles.perNight}>{roomSubtotalLabel(t, item.quantity, nights)}</Text>
                       </View>
                     </View>
 
@@ -470,6 +476,7 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.softBlue },
 
   roomBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  priceBlock: { flex: 1, minWidth: 0 },
   promoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   strike: {
     fontFamily: fonts.interSemi,
@@ -479,9 +486,9 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
   },
   promo: { fontFamily: fonts.interSemi, fontSize: 10, lineHeight: 10, color: colors.primary },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   price: { fontFamily: fonts.interSemi, fontSize: 16, lineHeight: 24, color: colors.primary },
-  perNight: { fontFamily: fonts.inter, fontSize: 10, lineHeight: 15, color: colors.textSoft },
+  perNight: { maxWidth: '100%', fontFamily: fonts.inter, fontSize: 10, lineHeight: 15, color: colors.textSoft },
 
   /* ---- Add Another Room ---- */
   addRoom: {

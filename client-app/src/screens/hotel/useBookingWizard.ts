@@ -321,7 +321,7 @@ export function useBookingWizard({
     walletApplied: number;
     /** 建单时的各段住宿与小计(第 2 步 Stay 卡片;车清空后仍按它显示) */
     stays: TripStay[];
-    stayTotals: number[];
+    stayPrices: { original: number; longstayDiscount: number; addonAmount: number; total: number }[];
   } | null>(null);
 
   /**
@@ -604,16 +604,19 @@ export function useBookingWizard({
    * 各段住宿的小计(第 2 步 Stay 卡片的 TOTAL AMOUNT):试算行按下标对上各段(日历价 − 长住优惠,不含券),
    * 没有试算时按 单价 × 间数 × 该段晚数 预估。
    */
-  const stayTotals = useMemo(() => {
+  const stayPrices = useMemo(() => {
     let offset = 0;
     return hotelStays.map((stay) => {
-      const nights = Math.max(1, nightsBetween(stay.checkIn, stay.checkOut));
-      const sum = stay.items.reduce((acc, room, k) => {
-        const line = cartQuote?.items[offset + k];
-        return acc + (line ? line.original - line.longstayDiscount + (line.addonAmount ?? 0) : room.price * room.quantity * nights);
-      }, 0);
-      offset += stay.items.length;
-      return Math.round(sum * 100) / 100;
+      const nights = nightsBetween(stay.checkIn, stay.checkOut);
+      let original = 0, longstayDiscount = 0, addonAmount = 0;
+      for (const room of stay.items) {
+        const line = cartQuote?.items[offset++];
+        original += line?.original ?? room.price * room.quantity * nights;
+        longstayDiscount += line?.longstayDiscount ?? 0;
+        addonAmount += line?.addonAmount ?? 0;
+      }
+      const total = Math.round((original - longstayDiscount + addonAmount) * 100) / 100;
+      return { original, longstayDiscount, addonAmount, total };
     });
   }, [hotelStays, cartQuote]);
   /** 向导各处要用的房费口径:试算有值取日历价合计;否则多房间看车、单房型看当前住宿的预估 */
@@ -1018,7 +1021,7 @@ export function useBookingWizard({
           walletCovers,
           walletApplied: tripSplit.wallet,
           stays: hotelStays,
-          stayTotals,
+          stayPrices,
         });
         checkoutCart();
         const first = trip.bookings[0];
@@ -1262,7 +1265,7 @@ export function useBookingWizard({
    */
   const stayCardFor = (stay: TripStay) => {
     const rooms = stay.items.reduce((sum, room) => sum + room.quantity, 0);
-    const guests = current.adults + current.childCount;
+    const guests = stay.guestCount ?? current.adults + current.childCount;
     return {
       dateLabel: t('hotels.booking.payment.summaryRange', {
         checkIn: formatDayMonth(stay.checkIn, i18n.language),
@@ -1397,7 +1400,8 @@ export function useBookingWizard({
     walletCovers,
     /* 多酒店行程:各段住宿与小计(建单后读快照) */
     hotelStays: priceSnapshot?.stays ?? hotelStays,
-    stayTotals: priceSnapshot?.stayTotals ?? stayTotals,
+    stayPrices: priceSnapshot?.stayPrices ?? stayPrices,
+    hasStayQuote: Boolean(cartQuote || priceSnapshot),
     removeStay,
     stayCardFor,
     primaryLabel,
@@ -1414,6 +1418,7 @@ export function useBookingWizard({
     tripRooms,
     roomsTotal,
     roomCount,
+    activeRoomCount,
     request,
     setRequest,
     agreed,

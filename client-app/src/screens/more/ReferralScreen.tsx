@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import QRCode from 'react-native-qrcode-svg';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
@@ -105,6 +106,12 @@ export default function ReferralScreen() {
         {renderCopyCard(t('more.referral.codeLabel'), summary.referralCode)}
         {renderCopyCard(t('more.referral.linkLabel'), link, true)}
 
+        {link ? (
+          <View style={[moreShared.panel, styles.qrPanel]}>
+            <Text style={styles.copyLabel}>{t('more.referral.scanToRegister')}</Text>
+            <QRCode value={link} size={160} quietZone={12} />
+          </View>
+        ) : null}
         <View style={styles.entryRow}>
           <Pressable
             style={({ pressed }) => [styles.entryCard, pressed && moreShared.pressed]}
@@ -125,6 +132,7 @@ export default function ReferralScreen() {
 }
 
 const styles = StyleSheet.create({
+  qrPanel: { alignItems: 'center', gap: 8, padding: 12 },
   banner: {
     width: '100%',
     aspectRatio: 370 / 274,

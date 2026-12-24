@@ -31,7 +31,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import HotelReferralActions from '@/components/hotel/HotelReferralActions';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
@@ -135,19 +135,17 @@ export default function HotelDetailScreen() {
     if (next) setTab(next);
   }, [route.params?.tab]);
 
-  /**
-   * 同步购物车上下文:换了酒店 `setContext` 会清空车(跨物业没法下一单),
-   * 同一家则保留已选。购物车页的酒店名与日期也从这里来。
-   */
-  useEffect(() => {
+  // 返回栈中的酒店时也要恢复当前住宿条件。后台页面加载完成不能改写正在选的房间。
+  useFocusEffect(useCallback(() => {
     setCartContext({
       propertyId,
       hotelName: detail?.goods_name ?? '',
+      hotelAmenities: detail?.amenities,
       checkIn: route.params?.checkIn,
       checkOut: route.params?.checkOut,
       citizen,
     });
-  }, [propertyId, detail?.goods_name, route.params?.checkIn, route.params?.checkOut, citizen, setCartContext]);
+  }, [propertyId, detail?.goods_name, detail?.amenities, route.params?.checkIn, route.params?.checkOut, citizen, setCartContext]));
 
   const comingSoon = () => showToast(t('home.comingSoon'));
   /**

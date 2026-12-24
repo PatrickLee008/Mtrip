@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use Hyperf\DbConnection\Db;
+use Mtrip\Shared\Support\HotelWeekend;
 use Mtrip\Shared\Support\RoomDefaults;
 use Mtrip\Shared\Support\LongStayOffer;
 use Mtrip\Shared\Constants\ErrorCode;
@@ -53,6 +54,9 @@ class OrderStockService
      */
     public function lock(int $siteId, int $propertyId, int $goodsId, int $skuType, int $skuId, array $sku, array $dates, int $qty, bool $isCitizen = false, bool $dryRun = false): array
     {
+        if ($skuType === 1) {
+            $sku['weekend_days'] = HotelWeekend::byProperty($siteId, [$propertyId])[$propertyId] ?? [];
+        }
         $total = 0.0;
         $changes = [];
         foreach ($dates as $date) {
@@ -214,6 +218,7 @@ class OrderStockService
     private function defaultRow(int $skuType, array $sku, string $date): array
     {
         return [
+            ...($skuType === 1 ? ['source' => RoomDefaults::DEFAULT_SOURCE] : []),
             'price' => $skuType === 1 ? RoomDefaults::price($sku, $date) : $sku['base_price'],
             'price_citizen' => $sku['base_price_citizen'] ?? 0,
             'stock_total' => $skuType === 1 ? RoomDefaults::stock($sku) : $sku['base_stock'],

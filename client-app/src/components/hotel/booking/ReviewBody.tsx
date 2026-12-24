@@ -49,6 +49,7 @@ interface Props {
    * 不传就按 `stay` 那一间算 —— Stay 明细页 / 关怀模式 / 演示模式走这条路,数值与从前一致。
    */
   roomTotal?: number;
+  stayRoomPrices?: { checkIn: string; checkOut: string; original: number }[];
   /**
    * 长住优惠(多房间由 `trip/quote` 试算给出;PRD 302-309 价格明细要单列一行)。
    * 不传或为 0 不渲染该行,合计也不扣。
@@ -86,6 +87,7 @@ export default function ReviewBody({
   onEditRooms,
   hotelName,
   roomTotal,
+  stayRoomPrices,
   longstayDiscount = 0,
   addonAmount = 0,
   refundRules = [],
@@ -134,11 +136,18 @@ export default function ReviewBody({
         },
       ]
     : [
-        {
-          key: 'room',
-          label: t('hotels.booking.review.roomPrice', { nights: nightsText }),
-          value: formatAmount(roomPrice, currency),
-        },
+        ...(stayRoomPrices
+          ? stayRoomPrices.map((part, i) => ({
+              key: 'room-' + i,
+              label: t('hotels.booking.trip.stay', { index: i + 1 }) + ' · ' +
+                t('hotels.booking.review.roomPrice', { nights: nightsLowerLabel(t, nightsBetween(part.checkIn, part.checkOut)) }),
+              value: formatAmount(part.original, currency),
+            }))
+          : [{
+              key: 'room',
+              label: t('hotels.booking.review.roomPrice', { nights: nightsText }),
+              value: formatAmount(roomPrice, currency),
+            }]),
         ...(longstayDiscount > 0
           ? [
               {
@@ -209,36 +218,39 @@ export default function ReviewBody({
         />
       ))}
 
-      <StayDetailsGrid
-        rows={[
-          {
-            key: 'dates',
-            icon: 'calendar',
-            iconWidth: 18,
-            iconHeight: 20,
-            label: t('hotels.booking.review.checkInOut'),
-            value: t('hotels.booking.review.checkInOutValue', {
-              checkIn: formatWeekdayDate(stay.checkIn, i18n.language),
-              checkOut: formatWeekdayDate(stay.checkOut, i18n.language),
-            }) + ' (' + nightsText + ')',
-          },
-          {
-            key: 'guests',
-            icon: 'travelers',
-            iconWidth: 22,
-            iconHeight: 16,
-            label: t('hotels.booking.review.guestsRooms'),
-            /* 多房间模式下间数是车里的总间数,不是这一段住宿的计数器 */
-            value: guestRoomLabel(t, {
-              adults: stay.adults,
-              children: stay.childCount,
-              rooms: hasCart
-                ? (cartRooms ?? []).reduce((sum, room) => sum + room.quantity, 0)
-                : stay.rooms,
-            }),
-          },
-        ]}
-      />
+      {/* 每段卡片已分别列出日期、房间和人数，不能给整单再套用最后一段日期。 */}
+      {!stayRoomPrices ? (
+        <StayDetailsGrid
+          rows={[
+            {
+              key: 'dates',
+              icon: 'calendar',
+              iconWidth: 18,
+              iconHeight: 20,
+              label: t('hotels.booking.review.checkInOut'),
+              value: t('hotels.booking.review.checkInOutValue', {
+                checkIn: formatWeekdayDate(stay.checkIn, i18n.language),
+                checkOut: formatWeekdayDate(stay.checkOut, i18n.language),
+              }) + ' (' + nightsText + ')',
+            },
+            {
+              key: 'guests',
+              icon: 'travelers',
+              iconWidth: 22,
+              iconHeight: 16,
+              label: t('hotels.booking.review.guestsRooms'),
+              /* 多房间模式下间数是车里的总间数,不是这一段住宿的计数器 */
+              value: guestRoomLabel(t, {
+                adults: stay.adults,
+                children: stay.childCount,
+                rooms: hasCart
+                  ? (cartRooms ?? []).reduce((sum, room) => sum + room.quantity, 0)
+                  : stay.rooms,
+              }),
+            },
+          ]}
+        />
+      ) : null}
 
       {hasCart && !topSlot ? (
         <SelectedRoomsCard rooms={cartRooms ?? []} onEdit={onEditRooms ?? onComingSoon} />

@@ -7,6 +7,8 @@ namespace App\Controller\Admin;
 use App\Controller\AbstractController;
 
 use App\Model\SysConfig;
+use App\Support\WeekendConfig;
+use Mtrip\Shared\Support\HotelWeekend;
 use Hyperf\DbConnection\Db;
 use Mtrip\Shared\Annotation\Permission;
 use Mtrip\Shared\Constants\ErrorCode;
@@ -94,11 +96,15 @@ class GlobalConfigController extends AbstractController
             if ($config->value_type === 4 && json_decode($value, true) === null && $value !== 'null') {
                 throw new BusinessException(ErrorCode::PARAM_VALIDATE_FAIL, "配置项 {$key} 须为合法JSON");
             }
-            $updates[] = ['id' => (int) $config->id, 'value' => $value];
+            $updates[] = ['id' => (int) $config->id, 'key' => $key, 'value' => $value];
         }
         $updated = Db::transaction(function () use ($updates): int {
             $count = 0;
             foreach ($updates as $update) {
+                if ($update['key'] === HotelWeekend::GLOBAL_KEY) {
+                    $old = SysConfig::query()->where('id', $update['id'])->lockForUpdate()->firstOrFail();
+                    WeekendConfig::record(0, $update['key'], (string) $old->config_value, $update['value'], $this->strInput('weekendReason'));
+                }
                 Db::table('sys_config')->where('id', $update['id'])->whereNull('deleted_at')
                     ->update(['config_value' => $update['value']]);
                 ++$count;
@@ -148,12 +154,17 @@ class GlobalConfigController extends AbstractController
         if (! AdminContext::isSuper() && $configs->contains('config_key', self::MERCHANT_AUTH_TEST_MODE)) {
             throw new BusinessException(ErrorCode::FORBIDDEN, '仅超级管理员可修改商户认证测试模式');
         }
-        $count = 0;
-        foreach ($configs as $config) {
-            $config->config_value = $config->default_value;
-            $config->save();
-            ++$count;
-        }
+        $count = Db::transaction(static function () use ($query): int {
+            $locked = $query->lockForUpdate()->get();
+            foreach ($locked as $config) {
+                if ($config->config_key === HotelWeekend::GLOBAL_KEY) {
+                    WeekendConfig::record(0, $config->config_key, (string) $config->config_value, (string) $config->default_value, 'Reset to platform defaults');
+                }
+                $config->config_value = $config->default_value;
+                $config->save();
+            }
+            return $locked->count();
+        });
         return Result::success(['reset' => $count], '已恢复系统默认值');
     }
 }

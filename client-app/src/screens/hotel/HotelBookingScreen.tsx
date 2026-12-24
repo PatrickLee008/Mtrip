@@ -76,7 +76,8 @@ export default function HotelBookingScreen() {
     cartMode,
     walletCovers,
     hotelStays,
-    stayTotals,
+    stayPrices,
+    hasStayQuote,
     removeStay,
     stayCardFor,
     tripRooms,
@@ -86,7 +87,7 @@ export default function HotelBookingScreen() {
     current,
     multi,
     loadingGoods,
-    roomCount,
+    activeRoomCount,
     request,
     setRequest,
     form,
@@ -140,6 +141,9 @@ export default function HotelBookingScreen() {
   } = useBookingWizard({ params: route.params, successRoute: 'BookingSuccess' });
   /** 多酒店行程:两段及以上住宿(第 2 步 Stay 卡片、第 3 步首卡眉头) */
   const multiHotel = hotelStays.length > 1;
+  const viewStay = (index: number) => navigation.navigate('StayDetail', {
+    index, price: hasStayQuote ? stayPrices[index] : undefined,
+  });
 
   /* ---------------------------------------------------------------- 钱包部分抵扣 */
   /** 真实下单态才提示余额问题(演示 / 未登录的余额是设计稿数值) */
@@ -166,7 +170,7 @@ export default function HotelBookingScreen() {
             checkOut={current.checkOut}
             adults={current.adults}
             childCount={current.childCount}
-            rooms={roomCount}
+            rooms={activeRoomCount}
             form={form}
             onChangeForm={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
             onSelectTraveler={() => setSelectingGuest(true)}
@@ -214,10 +218,10 @@ export default function HotelBookingScreen() {
                           dateLabel={card.dateLabel}
                           roomLabel={card.roomLabel}
                           viewDetailsLabel={t('hotels.booking.payment.viewDetails')}
-                          onViewDetails={() => navigation.navigate('StayDetail', { index: i })}
+                          onViewDetails={() => viewStay(i)}
                           totalLabel={t('hotels.booking.review.totalAmount')}
                           pointsLabel={t('hotels.booking.review.earnPoints', { points: 0 })}
-                          total={formatMoney(stayTotals[i] ?? 0, currency)}
+                          total={formatMoney(stayPrices[i]?.total ?? 0, currency)}
                         />
                       );
                     })}
@@ -227,6 +231,9 @@ export default function HotelBookingScreen() {
               hotelName={cartHotelName}
               /* 房费以试算为准:多房间按整车,单房型试算到了才覆盖(否则按这一段住宿预估) */
               roomTotal={reviewRoomTotal}
+              stayRoomPrices={multiHotel ? hotelStays.map((stay, i) => ({
+                checkIn: stay.checkIn, checkOut: stay.checkOut, original: stayPrices[i].original,
+              })) : undefined}
               /* 长住优惠来自 trip/quote 试算(与下单同口径),单房型链路为 0 不显示 */
               longstayDiscount={longstayDiscount}
               /* 附加服务(不进券与长住折扣,取消全额退),试算到了取试算,否则按同公式预估 */
@@ -335,8 +342,22 @@ export default function HotelBookingScreen() {
         );
       case 'payment': {
         const parts = summaryFor(current);
-        /* 多酒店(Figma 1675:9158):首卡眉头「Multi Booking (N Stay)」,正文是第 1 段住宿,View Details 看各段 */
-        const firstStay = multiHotel ? stayCardFor(hotelStays[0]) : null;
+        // 多段行程逐段展示券前小计，整单应付、钱包和倒计时只显示一次。
+        const breakdown = multiHotel ? hotelStays.map((stay, i) => ({
+          key: stay.key, hotelName: stay.hotelName, ...stayCardFor(stay),
+          subtotal: formatMoney(stayPrices[i]?.total ?? 0, currency),
+          onViewDetails: () => viewStay(i),
+        })) : undefined;
+        const adjustments = [];
+        if (multiHotel && appliedCoupon && appliedCoupon.discount > 0) {
+          adjustments.push({ key: 'coupon', label: appliedCoupon.name, value: `- ${formatMoney(appliedCoupon.discount, currency)}`, accent: true });
+        }
+        if (walletApplied > 0 && (multiHotel || remainingDue > 0)) {
+          adjustments.push(
+            { key: 'orderTotal', label: t('hotels.booking.wallet.orderTotal'), value: formatMoney(payableTotal, currency) },
+            { key: 'wallet', label: t('hotels.booking.review.walletCredit'), value: `- ${formatMoney(walletApplied, currency)}`, accent: true },
+          );
+        }
         return (
           <BookingStepPayment
             summary={
@@ -348,11 +369,12 @@ export default function HotelBookingScreen() {
                       ? t('hotels.booking.trip.multiBooking', { stays: stays.length })
                       : null
                 }
-                hotelName={multiHotel ? hotelStays[0].hotelName : hotelNameOf(current)}
-                dateLabel={firstStay ? firstStay.dateLabel : parts.dateLabel}
-                roomLabel={firstStay ? firstStay.roomLabel : parts.roomLabel}
+                breakdown={breakdown}
+                hotelName={hotelNameOf(current)}
+                dateLabel={parts.dateLabel}
+                roomLabel={parts.roomLabel}
                 viewDetailsLabel={t('hotels.booking.payment.viewDetails')}
-                onViewDetails={() => navigation.navigate('StayDetail', { index: 0 })}
+                onViewDetails={() => viewStay(0)}
                 totalLabel={t('hotels.booking.review.totalAmount')}
                 /* 用了钱包:主色「Wallet applied」胶囊(3465:9461);否则多房间不显示、单房型显示积分 */
                 pointsLabel={
@@ -364,23 +386,7 @@ export default function HotelBookingScreen() {
                 }
                 pointsAccent={walletApplied > 0}
                 /* 部分抵扣:合计上方列订单总额与钱包抵扣,合计是还需另付的部分 */
-                walletLines={
-                  walletApplied > 0 && remainingDue > 0
-                    ? [
-                        {
-                          key: 'orderTotal',
-                          label: t('hotels.booking.wallet.orderTotal'),
-                          value: formatMoney(payableTotal, currency),
-                        },
-                        {
-                          key: 'wallet',
-                          label: t('hotels.booking.review.walletCredit'),
-                          value: `- ${formatMoney(walletApplied, currency)}`,
-                          accent: true,
-                        },
-                      ]
-                    : null
-                }
+                walletLines={adjustments}
                 totalTag={walletCovers && walletApplied > 0 ? t('hotels.booking.wallet.zeroOutOfPocket') : null}
                 payWithin={
                   cartMode
@@ -435,7 +441,7 @@ export default function HotelBookingScreen() {
             checkOut={current.checkOut}
             adults={current.adults}
             childCount={current.childCount}
-            rooms={roomCount}
+            rooms={activeRoomCount}
             addons={current.addons}
             request={request}
             onChangeDates={(checkIn, checkOut) => patchStay({ checkIn, checkOut })}

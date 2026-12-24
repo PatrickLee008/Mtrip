@@ -4,12 +4,8 @@
  * 酒店详情 Rooms 页签加购、`RoomCart` 页管理数量与结算,两处必须是同一份数据,
  * 所以提到 store 里(与 `siteStore` / `userStore` 同为 zustand)。
  *
- * **换酒店即清空**:`order/create` 与 `trip/create` 都不接受跨物业的一单,
- * 车里混进两家酒店的房型在结算那一步必然失败,不如在进详情页时就清干净。
- * 判定以 `propertyId` 为准;演示模式(没有真实物业)统一用 `undefined`,同样只保留一份。
- *
- * 单价存的是**每晚单价**(`hotel_room_type.base_price`),合计 = Σ 单价 × 间数 × 晚数;
- * 晚数由入离日期算,没选日期时按 1 晚(与详情页起价口径一致)。
+ * 仅同一物业、入离日期和公民价条件下复用当前选择，避免旧价、旧房量混进新的搜索。
+ * 已转存的多段行程各自保留原日期，不随当前选择清空。
  *
  * **多酒店行程**(Figma `1675:9406` / `1675:9158`):订房向导第 2 步点「Add Hotel and Homestay」时,
  * 当前这家酒店的车连同入离日期整段转存进 `tripStays`,车清空后回搜索页挑下一家;
@@ -22,7 +18,7 @@ import type { ImageSourcePropType } from 'react-native';
 
 import type { HomeIconName } from '@/components/home/HomeIcon';
 import type { BookingAddonKey, LeadGuestForm } from '@/screens/hotel/bookingDemo';
-import type { GoodsSku } from '@/types/models';
+import type { GoodsSku, HotelAmenity } from '@/types/models';
 
 export interface CartRoom {
   /** 真实房型 `room-<id>`,设计稿演示房型是其 key */
@@ -75,6 +71,8 @@ interface RoomCartState {
   /** 车属于哪家酒店(演示模式为 undefined) */
   propertyId?: number;
   hotelName: string;
+  /** 当前酒店的公共设施，独立于房价包含的服务。 */
+  hotelAmenities?: HotelAmenity[];
   checkIn?: string;
   checkOut?: string;
   citizen?: boolean;
@@ -89,10 +87,11 @@ interface RoomCartState {
   tripStays: TripStay[];
   tripDraft: TripDraft | null;
 
-  /** 进详情页时调用:换了酒店就清空,同一家则保留已选 */
+  /** 进详情页时调用:只在相同住宿条件下保留已选 */
   setContext: (ctx: {
     propertyId?: number;
     hotelName: string;
+    hotelAmenities?: HotelAmenity[];
     checkIn?: string;
     checkOut?: string;
     citizen?: boolean;
@@ -177,14 +176,17 @@ export const useRoomCartStore = create<RoomCartState>((set, get) => ({
   tripDraft: null,
 
   setContext: (ctx) => {
-    const sameHotel = get().propertyId === ctx.propertyId;
+    const prev = get();
+    const sameStay = prev.propertyId === ctx.propertyId && prev.checkIn === ctx.checkIn &&
+      prev.checkOut === ctx.checkOut && Boolean(prev.citizen) === Boolean(ctx.citizen);
     set({
       propertyId: ctx.propertyId,
       hotelName: ctx.hotelName,
+      hotelAmenities: ctx.hotelAmenities,
       checkIn: ctx.checkIn,
       checkOut: ctx.checkOut,
       citizen: ctx.citizen,
-      items: sameHotel ? get().items : [],
+      items: sameStay ? prev.items : [],
     });
   },
 
