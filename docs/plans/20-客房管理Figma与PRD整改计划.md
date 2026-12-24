@@ -4,6 +4,15 @@
 > 授权：2026-09-16 用户确认五项决策，要求按阶段推进；不修改两个 App。
 > 基线：当前工作区，包含既有未提交的 Hotel Details / Hotel Amenities 实现。它们不是本轮新成果。
 
+## 2026-12-24 商户端 Room Type 复测
+
+依据 [Room Type 测试表](https://docs.google.com/spreadsheets/d/1Zu-b3QU5euNPA-C1Wl0cVw-hd1GJzLhFn7qzUh73UA0/edit?gid=1816226644#gid=1816226644) 和 [More Details 原型](https://www.figma.com/design/fsK2rrl2sadcowrxspvGV8/mTrip_Merchant?node-id=990-15594&m=dev)，本轮仅修改商户 Web。
+
+- **Need Enhancement**（`RT_TC_001` 至 `RT_TC_005`、`RT_TC_019`）补齐首页、当前酒店资料和房型面包屑，切换酒店后同步列表和链接。侧栏使用床型图标和选中态，卡片调整人数、床型及面积图标。封面移除省略号，复制、启停和删除或申请下线移到详情的 Actions 中。沿用本计划的统计约定，暂不显示没有销量依据的 Bestseller。
+- **Not Pass**（`RT_TC_010`、`RT_TC_020`）增加受权限控制的 Tutorial Videos 入口。详情按原型重排房型名、状态、每晚价格、图库、规格和设施，保留交互平面图、媒体、政策及审核版本，补齐卧室数中英文词条。
+- **验证** 通过 `node merchant-web/scripts/check-room-type.mjs`、物业搜索、Hotel Profile（308/308）、物业关联房型（19 项）检查，以及商户和后台构建、客户端类型检查、PHP 语法检查和 shared 测试（301/301）。隔离页面验证导航、跨酒店刷新、桌面与 390px 窄屏、零张至多张照片、预览切图、热点、待审及历史版本、中文只读权限。本机 8091 返回的页面入口与新构建一致。
+- **待 QA 复测** 编辑入口仅核对代码绑定，未实点进入编辑器，未提交真实商户写操作。未部署到远端，未修改 QA 表。
+
 ## 1. 结论与范围
 
 建议在现有 `hotel_room_type + hotel_room_type_revision` 体系上整改，不重建客房模块。已有基础字段、图片上传、草稿、审核、驳回、历史、复制和停售能力应继续复用。整改重点是原型界面、复合床型、面积单位、媒体三步骤，以及房型配置与库存、订单实际行为的一致性。

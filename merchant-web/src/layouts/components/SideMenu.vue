@@ -4,6 +4,7 @@ import { useChatStore } from '@/stores/chat';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import * as Icons from '@ant-design/icons-vue';
+import { BedDouble } from '@lucide/vue';
 import type { MenuNode } from '@/api/types';
 import { useUserStore } from '@/stores/user';
 import { menuTitle } from '@/locales/menuI18n';
@@ -55,6 +56,7 @@ const groups = computed(() => {
   if (!userStore.profile?.impersonation && userStore.hasPerm('mch:support:guides')) authorized.set('/support/guides', { route_path: '/support/guides', menu_name: t('support.guides'), icon: 'BookOutlined' } as MenuNode);
   const label: Record<string, string> = {
     '/properties': t('sidebar.allProperties'),
+    '/rooms': t('menu.rooms'),
     '/earnings': t('sidebar.dashboardEarnings'),
     '/account/list': t('sidebar.staffManagement'),
     '/settings': t('sidebar.settingsSecurity'),
@@ -92,6 +94,7 @@ const groups = computed(() => {
 /** 当前高亮项:物业详情页由「酒店资料」自己高亮,「所有物业」不再重复高亮 */
 function isActive(entry: MenuItem): boolean {
   if (route.path === entry.path) return true;
+  if (entry.path === '/rooms' && route.path.startsWith('/rooms/')) return true;
   return entry.path === '/properties' && route.path.startsWith('/properties/') && !/^\/properties\/\d+\/profile$/.test(route.path);
 }
 
@@ -111,7 +114,8 @@ function resolveIcon(name: string) {
         :class="['menu-item', { active: isActive(entry) }]"
         @click="router.push(entry.path)"
       >
-        <component :is="resolveIcon(entry.icon)" class="item-icon" />
+        <BedDouble v-if="entry.path === '/rooms'" class="item-icon room-icon" aria-hidden="true" />
+        <component v-else :is="resolveIcon(entry.icon)" class="item-icon" />
         <span class="item-label">{{ entry.label }}</span><span v-if="entry.path === '/guest-messaging' && chatStore.unread" class="chat-badge">{{ chatStore.unread > 99 ? '99+' : chatStore.unread }}</span>
       </button>
     </section>
@@ -128,5 +132,6 @@ function resolveIcon(name: string) {
 .menu-item:hover { background: var(--mtrip-bg-hover); }
 .menu-item.active { background: rgba(65, 105, 237, 0.08); color: var(--mtrip-primary); }
 .item-icon { width: 15px; height: 15px; flex-shrink: 0; font-size: 15px; }
+.room-icon { width: 18px; height: 18px; }
 .item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

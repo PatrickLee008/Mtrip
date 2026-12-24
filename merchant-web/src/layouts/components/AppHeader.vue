@@ -28,6 +28,9 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const unreadCount = ref(0);
+const isRoomList = computed(() => route.path === '/rooms');
+const roomHotel = computed(() => isRoomList.value && userStore.selectedProperty?.business_type === 'hotel'
+  ? userStore.selectedProperty : null);
 const propertySearch = computed({
   get: () => typeof route.query.search === 'string' ? route.query.search : '',
   set: (value: string) => {
@@ -122,8 +125,16 @@ onMounted(() => {
 
 <template>
   <div class="app-header">
-    <!-- 面包屑(原型:mTrip › 当前页) -->
-    <div class="breadcrumb">
+    <nav v-if="isRoomList" class="breadcrumb room-breadcrumb" :aria-label="t('rooms.title')">
+      <RouterLink to="/dashboard">mTrip</RouterLink>
+      <RightOutlined class="crumb-arrow" />
+      <template v-if="roomHotel">
+        <RouterLink :to="`/properties/${roomHotel.id}/profile`" class="crumb-hotel" :title="roomHotel.business_name">{{ roomHotel.business_name }}</RouterLink>
+        <RightOutlined class="crumb-arrow" />
+      </template>
+      <span class="crumb-current" aria-current="page">{{ t('rooms.columns.roomType') }}</span>
+    </nav>
+    <div v-else class="breadcrumb">
       <span class="crumb-root">mTrip</span>
       <RightOutlined class="crumb-arrow" />
       <span class="crumb-current">{{ currentPage }}</span>
@@ -242,6 +253,13 @@ onMounted(() => {
     font-weight: 600;
     color: var(--mtrip-text-main);
   }
+}
+
+.room-breadcrumb {
+  min-width: 0;
+  a { color: var(--mtrip-text-aux); }
+  a:hover { color: var(--mtrip-primary); text-decoration: underline; }
+  .crumb-hotel { overflow: hidden; text-overflow: ellipsis; }
 }
 
 .header-space {

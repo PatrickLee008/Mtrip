@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Modal } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
@@ -27,12 +27,14 @@ const router = useRouter();
 
 const switcherOpen = ref(false);
 const mobileMenuOpen = ref(false);
+watch(() => route.path, () => { mobileMenuOpen.value = false; });
 const isPropertyProfile = computed(() => /^\/properties\/\d+\/profile$/.test(route.path));
 const isPortfolio = computed(() => route.path === '/properties' || route.path === '/properties/new');
+const isRooms = computed(() => route.path === '/rooms' || route.path.startsWith('/rooms/'));
 const isDashboard = computed(() => route.path === '/dashboard');
 const isMessaging = computed(() => route.path === '/guest-messaging');
 const isNotifications = computed(() => route.path === '/notifications');
-const usesMobileNavigation = computed(() => isPortfolio.value || isDashboard.value || isPropertyProfile.value || isMessaging.value || isNotifications.value || route.path.startsWith('/support') || route.path === '/settings' || route.path.startsWith('/promotions'));
+const usesMobileNavigation = computed(() => isRooms.value || isPortfolio.value || isDashboard.value || isPropertyProfile.value || isMessaging.value || isNotifications.value || route.path.startsWith('/support') || route.path === '/settings' || route.path.startsWith('/promotions'));
 const currentProperty = computed(() => userStore.selectedProperty);
 const propertyGroups = computed(() => {
   const groups = new Map<string, MerchantProperty[]>();
@@ -61,6 +63,14 @@ function selectProperty(id: number | null): void {
   userStore.selectProperty(id);
   switcherOpen.value = false;
   const path = route.path;
+  if (isRooms.value) {
+    mobileMenuOpen.value = false;
+    // 从酒店资料页进入时 URL 带有物业 ID，切换后刷新也应保持当前酒店。
+    if (path === '/rooms' && route.query.propertyId && id && isMenuPathVisible(path, userStore.selectedProperty) && containsPath(userStore.visibleMenus, path)) {
+      void router.replace({ path, query: { ...route.query, propertyId: id } });
+      return;
+    }
+  }
   // Hotel Profile 是 `/properties/:id/profile`,资料挂在**路由参数**上 —— 切物业必须跟着换路由,
   // 否则页面还停在旧物业(用户报的缺陷);清掉选中物业则回「所有物业」。
   if (route.name === 'PropertyProfile') {
@@ -101,7 +111,7 @@ function onLogout(): void {
 </script>
 
 <template>
-  <div :class="['layout-container', { 'dashboard-layout': isDashboard, 'portfolio-layout': isPortfolio, 'property-profile-layout': isPropertyProfile, 'messaging-layout': isMessaging, 'notifications-layout': isNotifications, 'support-layout': route.path.startsWith('/support'), 'settings-layout': route.path === '/settings', 'promotions-layout': route.path.startsWith('/promotions'), 'mobile-menu-open': mobileMenuOpen }]" @keydown.esc="mobileMenuOpen = false">
+  <div :class="['layout-container', { 'rooms-layout': isRooms, 'dashboard-layout': isDashboard, 'portfolio-layout': isPortfolio, 'property-profile-layout': isPropertyProfile, 'messaging-layout': isMessaging, 'notifications-layout': isNotifications, 'support-layout': route.path.startsWith('/support'), 'settings-layout': route.path === '/settings', 'promotions-layout': route.path.startsWith('/promotions'), 'mobile-menu-open': mobileMenuOpen }]" @keydown.esc="mobileMenuOpen = false">
     <button v-if="usesMobileNavigation && mobileMenuOpen" class="mobile-menu-backdrop" :aria-label="t('properties.profile.closeNavigation')" @click="mobileMenuOpen = false" />
     <!-- 侧边栏:贯穿整个页面高度(原型 228px 白底) -->
     <aside class="layout-sidebar">
@@ -191,7 +201,7 @@ function onLogout(): void {
 
     <!-- 右侧主区域 -->
     <a-layout class="layout-main">
-      <a-layout-header class="layout-header">
+      <a-layout-header class="layout-header" :class="{ 'room-list-header': route.path === '/rooms' }">
         <button v-if="usesMobileNavigation" class="mobile-menu-toggle" type="button" :aria-label="t('properties.profile.navigation')" :aria-expanded="mobileMenuOpen" @click="mobileMenuOpen = !mobileMenuOpen"><MenuOutlined /></button>
         <AppHeader />
       </a-layout-header>
@@ -493,6 +503,19 @@ function onLogout(): void {
     :deep(.header-search) { flex: 1; }
   }
 }
+@media (max-width: 1150px) {
+  .rooms-layout {
+    :deep(.header-search), :deep(.lang-name), :deep(.user-name), :deep(.guide-label) { display: none; }
+    :deep(.app-header) { gap: 8px; padding: 0 12px; }
+  }
+}
+@media (max-width: 800px) {
+  .rooms-layout {
+    .room-list-header { position: relative; height: 92px; align-items: flex-start; }
+    :deep(.room-breadcrumb) { position: absolute; inset: 56px 16px auto; line-height: 30px; }
+    .mobile-menu-toggle { margin-top: 8px; }
+  }
+}
 @media (max-width: 1000px) {
   .dashboard-layout {
     :deep(.header-search), :deep(.lang-name), :deep(.user-name), :deep(.guide-label) { display: none; }
@@ -503,7 +526,7 @@ function onLogout(): void {
   .messaging-layout, .notifications-layout, .support-layout, .settings-layout, .promotions-layout {
     :deep(.lang-name), :deep(.user-name), :deep(.guide-label) { display: none; }
   }
-  .portfolio-layout, .property-profile-layout, .messaging-layout, .notifications-layout, .support-layout, .settings-layout, .promotions-layout, .dashboard-layout {
+  .rooms-layout, .portfolio-layout, .property-profile-layout, .messaging-layout, .notifications-layout, .support-layout, .settings-layout, .promotions-layout, .dashboard-layout {
     .layout-sidebar { display: none; }
     &.mobile-menu-open .layout-sidebar { display: flex; position: fixed; inset: 0 auto 0 0; z-index: 1001; width: 228px; }
     .mobile-menu-backdrop { display: block; position: fixed; inset: 0; z-index: 1000; border: 0; background: rgb(15 23 42 / 35%); }
@@ -511,7 +534,7 @@ function onLogout(): void {
     .mobile-menu-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; margin-left: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--mtrip-text-main); cursor: pointer; }
     .mobile-menu-close { display: block; position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: var(--mtrip-bg-soft); cursor: pointer; }
     :deep(.app-header) { flex: 1; min-width: 0; padding: 0 10px; gap: 8px; }
-    &:not(.portfolio-layout) :deep(.header-search), :deep(.crumb-root), :deep(.crumb-arrow) { display: none; }
+    &:not(.portfolio-layout) :deep(.header-search), :deep(.crumb-root), &:not(.rooms-layout) :deep(.crumb-arrow) { display: none; }
   }
 }
 </style>

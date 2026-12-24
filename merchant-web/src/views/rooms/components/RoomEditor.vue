@@ -100,5 +100,4 @@ onBeforeUnmount(() => { active = false; window.removeEventListener('beforeunload
 .room-editor-modal .ant-modal-body > .ant-spin-nested-loading > .ant-spin-container{height:min(680px,calc(100dvh - 115px));display:flex;flex-direction:column}
 .room-editor-modal .editor-scroll{flex:1;min-height:0;max-height:none}
 .room-editor-modal .status-line,.room-editor-modal .steps,.room-editor-modal .editor-footer{flex-shrink:0}
-.room-detail-modal .ant-modal-body{max-height:calc(100dvh - 180px);overflow:auto}
 </style>

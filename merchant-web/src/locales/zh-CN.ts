@@ -1439,6 +1439,7 @@ export default {
       maxGuests: '最多入住人数',
       bedType: '床型',
       bedCount: '床数量',
+      bedroomCount: '卧室数',
       area: '房间面积(平方米)',
       floorName: '楼层',
       roomView: '房间景观',

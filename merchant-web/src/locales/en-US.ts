@@ -1440,6 +1440,7 @@ export default {
       maxGuests: 'Maximum Guests',
       bedType: 'Bed Type',
       bedCount: 'Number of Beds',
+      bedroomCount: 'Bedrooms',
       area: 'Room Size (sqm)',
       floorName: 'Floor',
       roomView: 'Room View',
